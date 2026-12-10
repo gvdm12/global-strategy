@@ -86,17 +86,21 @@ func _draw() -> void:
 		draw_string(ThemeDB.fallback_font, Vector2(30, 60), "Загрузка карты стран...", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#f0e8d2"))
 		return
 
+	var projected_shapes: Array[Dictionary] = []
 	for country in country_shapes:
 		var source_points: PackedVector2Array = country["points"]
 		var screen_points := PackedVector2Array()
 		for point in source_points:
 			screen_points.append(_project_point(point, map_rect))
-
 		draw_colored_polygon(screen_points, country["color"])
+		projected_shapes.append({"points": screen_points})
 
-		var border_points := screen_points.duplicate()
-		border_points.append(screen_points[0])
-		draw_polyline(border_points, Color("#655d4d"), 0.9 * zoom_level, true)
+	_draw_map_grain(map_rect)
+
+	for shape in projected_shapes:
+		var border_points: PackedVector2Array = shape["points"]
+		border_points.append(border_points[0])
+		draw_polyline(border_points, Color("#655d4d"), maxf(0.65, 0.9 * zoom_level), true)
 
 func _get_map_size() -> Vector2:
 	var map_width := minf(size.x, size.y * 2.0)
@@ -131,16 +135,19 @@ func _draw_ocean_details(map_rect: Rect2) -> void:
 		var right := _project_point(Vector2(180.0, latitude), map_rect)
 		draw_line(left, right, grid_color, 1.0)
 
+func _draw_map_grain(map_rect: Rect2) -> void:
+	var transformed_position := size * 0.5 + map_offset + (map_rect.position - size * 0.5) * zoom_level
+	var transformed_size := map_rect.size * zoom_level
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 481516
-	for i in range(900):
-		var dot := transformed_rect.position + Vector2(
-			rng.randf() * transformed_rect.size.x,
-			rng.randf() * transformed_rect.size.y
+	for i in range(1500):
+		var dot := transformed_position + Vector2(
+			rng.randf() * transformed_size.x,
+			rng.randf() * transformed_size.y
 		)
 		var grain := Color("#e0d9bd") if i % 2 == 0 else Color("#344b4c")
-		grain.a = 0.055
-		draw_circle(dot, 0.7, grain)
+		grain.a = 0.045
+		draw_circle(dot, 0.65, grain)
 
 func zoom_in() -> void:
 	zoom_level = minf(zoom_level * 1.25, 5.0)
