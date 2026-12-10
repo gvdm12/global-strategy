@@ -259,10 +259,9 @@ func _build_cities() -> void:
 		city_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		city_row.add_child(city_label)
 		var choose := _button("ВЫБРАТЬ")
-		choose.pressed.connect(func(): selected_city = city; _show_page("Строительство"))
+		choose.pressed.connect(_select_city.bind(city))
 		city_row.add_child(choose)
 		card.add_child(city_row)
-	page_body.add_child(card)
 	var totals := _card("ГОРОДСКАЯ ИНФРАСТРУКТУРА")
 	totals.add_child(_label("Всего построек: %d" % GameState.buildings.size(), 15, "#e4e9e1"))
 	for city_name in GameState.city_buildings.keys():
@@ -368,6 +367,10 @@ func _refresh_log() -> void:
 		child.queue_free()
 	for message in GameState.event_log:
 		log_body.add_child(_label("• " + message, 11, "#b8c8c6"))
+
+func _select_city(city: String) -> void:
+	selected_city = city
+	_show_page("Строительство")
 
 func _on_build_requested(building: Dictionary) -> void:
 	GameState.build_in_city(selected_city, building)
