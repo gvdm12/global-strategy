@@ -77,6 +77,7 @@ func _build_interface() -> void:
 	map_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	map_view.mouse_filter = Control.MOUSE_FILTER_STOP
 	map_view.set("selected_country", str(GameState.country_profile.get("map_name", GameState.country_state.country_name)))
+	map_view.connect("country_selected", _on_campaign_country_selected)
 	add_child(map_view)
 
 	# Compact top HUD.
@@ -395,7 +396,13 @@ func _build_diplomacy() -> void:
 	var aid_button := _button("ОТПРАВИТЬ ГУМАНИТАРНУЮ ПОМОЩЬ • 50 млн")
 	card.add_child(trade_button)
 	card.add_child(aid_button)
-	selected_diplomacy_id = str(GameState.relations[0].get("id", ""))
+	var selected_index := 0
+	for index in range(GameState.relations.size()):
+		if str(GameState.relations[index].get("id", "")) == selected_diplomacy_id:
+			selected_index = index
+			break
+	if selected_diplomacy_id.is_empty():
+		selected_diplomacy_id = str(GameState.relations[0].get("id", ""))
 	var update_selection := func(index: int) -> void:
 		if index < 0 or index >= GameState.relations.size():
 			return
@@ -416,10 +423,22 @@ func _build_diplomacy() -> void:
 	leader_button.pressed.connect(func(): GameState.appoint_foreign_leader(selected_diplomacy_id, leader_input.text))
 	trade_button.pressed.connect(func(): GameState.establish_trade(selected_diplomacy_id))
 	aid_button.pressed.connect(func(): GameState.send_humanitarian_aid(selected_diplomacy_id))
-	update_selection.call(0)
+	country_select.select(selected_index)
+	update_selection.call(selected_index)
 	var info := _card("ДИПЛОМАТИЧЕСКАЯ СИСТЕМА")
 	info.add_child(_label("В этой версии доступны торговые соглашения и гуманитарные программы со всеми странами из базы. Значения отношений — игровые, не отражают реальные дипломатические позиции.", 13, "#aebfbd"))
 
+
+func _on_campaign_country_selected(country_name: String) -> void:
+	var own_country := str(GameState.country_profile.get("map_name", GameState.country_state.country_name))
+	if country_name == own_country:
+		_show_page("Обзор")
+		return
+	for relation in GameState.relations:
+		if str(relation.get("map_name", "")) == country_name:
+			selected_diplomacy_id = str(relation.get("id", ""))
+			_show_page("Дипломатия")
+			return
 
 func _build_research() -> void:
 	var card := _card("ТЕХНОЛОГИИ И ИССЛЕДОВАНИЯ")
