@@ -5,6 +5,7 @@ var render_shapes: Array[Dictionary] = []
 var map_metrics: Dictionary = {}
 var map_mode: String = "political"
 var region_borders: Array = []
+var region_shapes: Array[Dictionary] = []
 
 func _shape_color(shape: Dictionary) -> Color:
 	if map_mode == "political":
@@ -41,6 +42,10 @@ func _draw() -> void:
 	for shape in render_shapes:
 		for triangle in shape["triangles"]:
 			draw_colored_polygon(triangle, _shape_color(shape))
+	for region_shape in region_shapes:
+		var fill_color: Color = region_shape.get("color", Color("#d0a6a6", 0.4))
+		for triangle in region_shape.get("triangles", []):
+			draw_colored_polygon(triangle, fill_color)
 	for shape in render_shapes:
 		draw_polyline(shape["border"], Color("#273e45", 0.9), 1.45, true)
 		draw_polyline(shape["border"], Color("#d7d1b8", 0.42), 0.55, true)
