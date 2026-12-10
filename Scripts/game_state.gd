@@ -384,6 +384,7 @@ func advance_month() -> void:
 		var employment_change := -0.03 if balance >= 0.0 and country_state.industry >= 45 else 0.04
 		country_state.unemployment_percent = clampf(country_state.unemployment_percent + employment_change, 0.5, 35.0)
 	_process_foreign_turn()
+	_process_domestic_events()
 	if active_research != "":
 		research_progress += 25
 		if research_progress >= 100:
@@ -398,6 +399,33 @@ func advance_month() -> void:
 	])
 	_calculate_budget()
 	state_changed.emit()
+
+func _process_domestic_events() -> void:
+	# A small, deterministic event system keeps each campaign reproducible.
+	var event_roll := posmod(absi(hash(str(country_state.country_id) + str(current_year) + str(current_month))), 100)
+	if event_roll >= 18:
+		return
+	match event_roll % 4:
+		0:
+			country_state.agriculture = mini(100, country_state.agriculture + 1)
+			happiness = mini(100, happiness + 2)
+			_add_log("Хороший урожай укрепил продовольственную безопасность.")
+		1:
+			country_state.industry = mini(100, country_state.industry + 1)
+			country_state.apply_gdp_growth(0.08)
+			_add_log("Частные инвестиции поддержали промышленность и экономический рост.")
+		2:
+			if happiness < 55:
+				country_state.change_stability(-2)
+				government_trust = maxi(0, government_trust - 2)
+				_add_log("Общественное недовольство снизило стабильность и доверие.")
+			else:
+				happiness = mini(100, happiness + 1)
+				_add_log("Общественная программа немного повысила уровень удовлетворённости.")
+		3:
+			country_state.development = mini(100, country_state.development + 1)
+			government_trust = mini(100, government_trust + 1)
+			_add_log("Образовательная инициатива улучшила человеческий капитал.")
 
 func _complete_research() -> void:
 	for technology in technologies:
