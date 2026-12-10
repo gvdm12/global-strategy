@@ -393,8 +393,12 @@ func _build_diplomacy() -> void:
 	var leader_button := _button("СОХРАНИТЬ ИМЯ РУКОВОДИТЕЛЯ")
 	card.add_child(leader_button)
 	var trade_button := _button("ПРЕДЛОЖИТЬ ТОРГОВОЕ СОГЛАШЕНИЕ")
+	var nap_button := _button("ПРЕДЛОЖИТЬ ПАКТ О НЕНАПАДЕНИИ")
+	var alliance_button := _button("ПРЕДЛОЖИТЬ СОЮЗ")
 	var aid_button := _button("ОТПРАВИТЬ ГУМАНИТАРНУЮ ПОМОЩЬ • 50 млн")
 	card.add_child(trade_button)
+	card.add_child(nap_button)
+	card.add_child(alliance_button)
 	card.add_child(aid_button)
 	var selected_index := 0
 	for index in range(GameState.relations.size()):
@@ -408,20 +412,29 @@ func _build_diplomacy() -> void:
 			return
 		var relation: Dictionary = GameState.relations[index]
 		selected_diplomacy_id = str(relation.get("id", ""))
-		var trade_status := "соглашение действует" if bool(relation.get("trade", false)) else "нет торгового соглашения"
+		var trade_status := "есть" if bool(relation.get("trade", false)) else "нет"
+		var nap_status := "есть" if bool(relation.get("non_aggression", false)) else "нет"
+		var alliance_status := "есть" if bool(relation.get("alliance", false)) else "нет"
 		leader_input.text = str(relation.get("leader_name", "Не назначен"))
 		var neighbor_status := "Сухопутный сосед" if bool(relation.get("is_neighbor", false)) else "Другое государство"
-		relation_info.text = "%s\nОтношения: %d/100\nГосударство: %s\nТорговля: %s" % [
+		relation_info.text = "%s\nОтношения: %d/100\nГосударство: %s\nТорговля: %s\nПакт о ненападении: %s\nСоюз: %s\nПоследнее действие: %s" % [
 			neighbor_status,
 			roundi(_number_or(relation.get("relation", 50), 50.0)),
 			str(relation.get("name", "")),
-			trade_status
+			trade_status,
+			nap_status,
+			alliance_status,
+			str(relation.get("last_action", "Нет соглашений"))
 		]
 		trade_button.disabled = bool(relation.get("trade", false))
+		nap_button.disabled = bool(relation.get("non_aggression", false))
+		alliance_button.disabled = bool(relation.get("alliance", false)) or not bool(relation.get("trade", false)) or not bool(relation.get("non_aggression", false))
 		aid_button.disabled = GameState.country_state.treasury < 50.0
 	country_select.item_selected.connect(update_selection)
 	leader_button.pressed.connect(func(): GameState.appoint_foreign_leader(selected_diplomacy_id, leader_input.text))
 	trade_button.pressed.connect(func(): GameState.establish_trade(selected_diplomacy_id))
+	nap_button.pressed.connect(func(): GameState.sign_non_aggression(selected_diplomacy_id))
+	alliance_button.pressed.connect(func(): GameState.form_alliance(selected_diplomacy_id))
 	aid_button.pressed.connect(func(): GameState.send_humanitarian_aid(selected_diplomacy_id))
 	country_select.select(selected_index)
 	update_selection.call(selected_index)
