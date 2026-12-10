@@ -58,11 +58,7 @@ func _create_country_info_panel() -> void:
 func _on_country_selected(country_name: String) -> void:
 	var aliases := {
 		"United Republic of Tanzania": "Tanzania",
-		"eSwatini": "Eswatini",
-		"Republic of the Congo": "Congo",
-		"Côte d'Ivoire": "Ivory Coast",
-		"Czechia": "Czech Republic",
-		"United States of America": "United States"
+		"Côte d'Ivoire": "Ivory Coast"
 	}
 	var lookup_name: String = str(aliases.get(country_name, country_name))
 	var capital := "не указана"
