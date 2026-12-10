@@ -86,6 +86,7 @@ func _build_interface() -> void:
 	map_view.mouse_filter = Control.MOUSE_FILTER_STOP
 	map_view.set("selected_country", str(GameState.country_profile.get("map_name", GameState.country_state.country_name)))
 	map_view.connect("country_selected", _on_campaign_country_selected)
+	map_view.connect("regions_loaded", _on_regions_loaded)
 	add_child(map_view)
 
 	# Compact top HUD.
@@ -135,7 +136,7 @@ func _build_interface() -> void:
 	navigation.add_theme_constant_override("separation", 5)
 	navigation_panel.add_child(navigation)
 	navigation.add_child(_label("ГОСУДАРСТВО", 11, "#91b8bd"))
-	for page in ["Обзор", "Рейтинг", "Политика", "Экономика", "Города", "Строительство", "Дипломатия", "Исследования"]:
+	for page in ["Обзор", "Рейтинг", "Политика", "Экономика", "Города", "Регионы", "Строительство", "Дипломатия", "Исследования"]:
 		var nav_button := _button(page)
 		nav_button.toggle_mode = true
 		nav_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -279,6 +280,8 @@ func _show_page(page: String) -> void:
 			_build_economy()
 		"Города":
 			_build_cities()
+		"Регионы":
+			_build_regions()
 		"Строительство":
 			_build_construction()
 		"Дипломатия":
@@ -290,7 +293,9 @@ func _show_page(page: String) -> void:
 func _build_overview() -> void:
 	var state = GameState.country_state
 	var stats := _card("СОСТОЯНИЕ ГОСУДАРСТВА")
-	stats.add_child(_label("Глава государства: " + GameState.president_name, 15, "#e4e9e1"))
+	stats.add_child(_label("%s: %s" % [GameState.head_of_state_title, GameState.president_name], 15, "#e4e9e1"))
+	if not GameState.head_of_government_name.is_empty():
+		stats.add_child(_label("%s: %s" % [GameState.head_of_government_title, GameState.head_of_government_name], 13, "#b8c8c6"))
 	stats.add_child(_label("Правительство: " + GameState.government_name, 13, "#b8c8c6"))
 	stats.add_child(_label("Политический курс: " + GameState.political_course, 13, "#b8c8c6"))
 	stats.add_child(_label("Население: " + _format_number(state.population) + " человек", 14, "#e4e9e1"))
@@ -359,8 +364,10 @@ func _open_ranked_country(map_name: String) -> void:
 
 func _build_politics() -> void:
 	var card := _card("ПОЛИТИЧЕСКОЕ УПРАВЛЕНИЕ")
-	card.add_child(_label("Глава государства: " + GameState.president_name, 15, "#e4e9e1"))
-	card.add_child(_label("Укажи главу государства для своей игровой кампании. Реальные действующие руководители будут добавлены отдельной проверенной базой.", 13, "#aebfbd"))
+	card.add_child(_label("%s: %s" % [GameState.head_of_state_title, GameState.president_name], 15, "#e4e9e1"))
+	if not GameState.head_of_government_name.is_empty():
+		card.add_child(_label("%s: %s" % [GameState.head_of_government_title, GameState.head_of_government_name], 13, "#b8c8c6"))
+	card.add_child(_label("Справочный снимок руководителей датирован 8 декабря 2026 года. Если страна не входит в набор данных, имя не подменяется вымышленным.", 12, "#aebfbd"))
 	var president_input := LineEdit.new()
 	president_input.placeholder_text = "Имя главы государства"
 	president_input.text = GameState.president_name if GameState.president_name != "Глава государства не назначен" else ""
@@ -523,8 +530,14 @@ func _build_diplomacy() -> void:
 		var population_text := _format_number(roundi(_number_or(world_state.get("population", 0), 0.0))) if not world_state.is_empty() else "нет данных"
 		var economy_text := "%.1f/100" % _number_or(world_state.get("economy_index", 0.0), 0.0) if not world_state.is_empty() else "нет данных"
 		var development_text := str(roundi(_number_or(world_state.get("development", 0), 0.0))) if not world_state.is_empty() else "нет данных"
-		relation_info.text = "%s\nОтношения: %d/100   •   Развитие: %s/100\nНаселение: %s\nЭкономический индекс: %s\nТорговля: %s   •   Пакт: %s   •   Союз: %s\nПоследнее действие: %s" % [
+		var state_leader := str(relation.get("head_of_state", ""))
+		var government_leader := str(relation.get("head_of_government", ""))
+		var leaders_text := "Глава государства: " + (state_leader if not state_leader.is_empty() else "нет данных")
+		if not government_leader.is_empty() and government_leader != state_leader:
+			leaders_text += "\nГлава правительства: " + government_leader
+		relation_info.text = "%s\n%s\nОтношения: %d/100   •   Развитие: %s/100\nНаселение: %s\nЭкономический индекс: %s\nТорговля: %s   •   Пакт: %s   •   Союз: %s\nПоследнее действие: %s" % [
 			neighbor_status,
+			leaders_text,
 			roundi(_number_or(relation.get("relation", 50), 50.0)),
 			population_text,
 			economy_text,
@@ -560,6 +573,47 @@ func _on_campaign_country_selected(country_name: String) -> void:
 			selected_diplomacy_id = str(relation.get("id", ""))
 			_show_page("Дипломатия")
 			return
+
+func _on_regions_loaded(country_name: String, regions: Array) -> void:
+	var own_map_name := str(GameState.country_profile.get("map_name", GameState.country_state.country_name))
+	if country_name == own_map_name:
+		GameState.initialize_regions(country_name, regions, map_view.get("city_points"))
+
+func _build_regions() -> void:
+	var summary := _card("АДМИНИСТРАТИВНЫЕ РЕГИОНЫ")
+	summary.add_child(_label("Настоящие границы регионов загружаются отдельно для выбранной страны и сохраняются в локальный кэш. Инвестиции влияют на показатели каждого региона.", 12, "#aebfbd"))
+	summary.add_child(_label("Регионов в базе: %d   •   Инвестиции в казне: %.0f млн" % [GameState.region_states.size(), GameState.country_state.treasury], 13, "#d9e7d8"))
+	if GameState.region_states.is_empty():
+		summary.add_child(_label("Ожидается загрузка ADM1. Проверь подключение к интернету и выбери свою страну на карте, если список не появился.", 12, "#e4c98c"))
+		return
+	var ordered_regions: Array = GameState.region_states.values()
+	ordered_regions.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return str(a.get("name", "")) < str(b.get("name", ""))
+	)
+	for region_value in ordered_regions:
+		var region: Dictionary = region_value
+		var region_id := str(region.get("id", ""))
+		var region_card := _card(str(region.get("name", "Регион")).to_upper())
+		var city_count := roundi(_number_or(region.get("city_count", 0), 0.0))
+		var population := roundi(_number_or(region.get("population", 0), 0.0))
+		region_card.add_child(_label("Население учтённых городов: %s   •   Городов: %d" % [_format_number(population), city_count], 12, "#e4e9e1"))
+		region_card.add_child(_label("Развитие %d/100   •   Промышленность %d/100   •   Инфраструктура %d/100" % [
+			roundi(_number_or(region.get("development", 0), 0.0)),
+			roundi(_number_or(region.get("industry", 0), 0.0)),
+			roundi(_number_or(region.get("infrastructure", 0), 0.0))
+		], 11, "#b8c8c6"))
+		region_card.add_child(_label("Проведено инвестиций: %d" % roundi(_number_or(region.get("investments", 0), 0.0)), 11, "#9fb3b3"))
+		var actions := HBoxContainer.new()
+		var infrastructure_button := _button("ДОРОГИ • 110")
+		infrastructure_button.pressed.connect(GameState.invest_in_region.bind(region_id, "infrastructure"))
+		actions.add_child(infrastructure_button)
+		var education_button := _button("ОБРАЗОВАНИЕ • 130")
+		education_button.pressed.connect(GameState.invest_in_region.bind(region_id, "education"))
+		actions.add_child(education_button)
+		var industry_button := _button("ПРОМЫШЛЕННОСТЬ • 160")
+		industry_button.pressed.connect(GameState.invest_in_region.bind(region_id, "industry"))
+		actions.add_child(industry_button)
+		region_card.add_child(actions)
 
 func _build_research() -> void:
 	var card := _card("ТЕХНОЛОГИИ И ИССЛЕДОВАНИЯ")
