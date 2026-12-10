@@ -33,6 +33,7 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	country_profile = profile.duplicate(true)
 	country_profiles = all_profiles.duplicate(true)
 	country_state = COUNTRY_STATE_MODEL.from_profile(country_profile)
+	country_state.treasury = maxf(500.0, 600.0 + (country_state.population / 1000000.0) * 20.0)
 	current_turn = 1
 	current_year = 2026
 	current_month = 1
@@ -77,12 +78,22 @@ func _build_relations() -> void:
 				})
 				break
 
+func _number_or(value: Variant, fallback: float) -> float:
+	var value_type := typeof(value)
+	if value_type == TYPE_INT or value_type == TYPE_FLOAT:
+		return value
+	if value_type == TYPE_STRING:
+		var text_value: String = value
+		if text_value.is_valid_float():
+			return text_value.to_float()
+	return fallback
+
 func _calculate_budget() -> void:
 	if country_state == null:
 		return
-	var population_millions: float = float(country_state.population) / 1000000.0
-	monthly_income = 35.0 + population_millions * float(tax_rate) * 0.22 + float(country_state.industry) * 0.55 + trade_bonus
-	monthly_expenses = 42.0 + population_millions * 1.15 + float(country_state.infrastructure) * 0.24 + float(buildings.size()) * 1.8
+	var population_millions: float = country_state.population / 1000000.0
+	monthly_income = 35.0 + population_millions * tax_rate * 0.22 + country_state.industry * 0.55 + trade_bonus
+	monthly_expenses = 42.0 + population_millions * 1.15 + country_state.infrastructure * 0.24 + float(buildings.size()) * 1.8
 	monthly_income = maxf(0.0, monthly_income)
 	monthly_expenses = maxf(0.0, monthly_expenses)
 
@@ -120,7 +131,7 @@ func apply_policy(policy: String) -> void:
 func build_in_city(city_name: String, building: Dictionary) -> bool:
 	if country_state == null:
 		return false
-	var cost: float = float(building.get("cost", 0.0))
+	var cost: float = _number_or(building.get("cost", 0.0), 0.0)
 	if cost <= 0.0 or country_state.treasury < cost:
 		_add_log("Недостаточно средств для строительства: %s." % str(building.get("name", "объект")))
 		state_changed.emit()
@@ -166,7 +177,7 @@ func establish_trade(neighbor_id: String) -> void:
 				_add_log("Торговое соглашение уже действует.")
 			else:
 				relation["trade"] = true
-				relation["relation"] = mini(100, int(relation.get("relation", 50)) + 8)
+				relation["relation"] = mini(100, roundi(_number_or(relation.get("relation", 50), 50.0)) + 8)
 				trade_bonus += 12.0
 				_add_log("Подписано торговое соглашение с %s." % str(relation.get("name", "соседом")))
 			_calculate_budget()
@@ -194,7 +205,7 @@ func start_research(technology_id: String) -> void:
 		return
 	for technology in technologies:
 		if str(technology.get("id", "")) == technology_id and not completed_research.has(technology_id):
-			var cost: float = float(technology.get("cost", 0))
+			var cost: float = _number_or(technology.get("cost", 0), 0.0)
 			if country_state.treasury < cost:
 				_add_log("Недостаточно средств для исследования.")
 				state_changed.emit()
@@ -232,8 +243,8 @@ func advance_month() -> void:
 	if current_month > 12:
 		current_month = 1
 		current_year += 1
-	_add_log("Итоги месяца: %s%.1f млн. Баланс бюджета: %s%.1f млн." % [
-		"+" if balance >= 0.0 else "", balance, "+" if balance >= 0.0 else "", balance
+	_add_log("Месячный баланс бюджета: %s%.1f млн игровых единиц." % [
+		"+" if balance >= 0.0 else "", balance
 	])
 	_calculate_budget()
 	state_changed.emit()
