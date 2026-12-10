@@ -452,10 +452,16 @@ func _build_diplomacy() -> void:
 		var alliance_status := "есть" if bool(relation.get("alliance", false)) else "нет"
 		leader_input.text = str(relation.get("leader_name", "Не назначен"))
 		var neighbor_status := "Сухопутный сосед" if bool(relation.get("is_neighbor", false)) else "Другое государство"
-		relation_info.text = "%s\nОтношения: %d/100\nГосударство: %s\nТорговля: %s\nПакт о ненападении: %s\nСоюз: %s\nПоследнее действие: %s" % [
+		var world_state := GameState.get_world_state_for_map_name(str(relation.get("map_name", "")))
+		var population_text := _format_number(roundi(_number_or(world_state.get("population", 0), 0.0))) if not world_state.is_empty() else "нет данных"
+		var economy_text := "%.1f/100" % _number_or(world_state.get("economy_index", 0.0), 0.0) if not world_state.is_empty() else "нет данных"
+		var development_text := str(roundi(_number_or(world_state.get("development", 0), 0.0))) if not world_state.is_empty() else "нет данных"
+		relation_info.text = "%s\nОТНОШЕНИЯ  %d/100\nНАСЕЛЕНИЕ  %s\nЭКОНОМИЧЕСКИЙ ИНДЕКС  %s\nРАЗВИТИЕ  %s/100\n\nТОРГОВЛЯ  %s\nПАКТ О НЕНАПАДЕНИИ  %s\nСОЮЗ  %s\nПОСЛЕДНЕЕ ДЕЙСТВИЕ  %s" % [
 			neighbor_status,
 			roundi(_number_or(relation.get("relation", 50), 50.0)),
-			str(relation.get("name", "")),
+			population_text,
+			economy_text,
+			development_text,
 			trade_status,
 			nap_status,
 			alliance_status,
@@ -589,7 +595,30 @@ func _button(text_value: String) -> Button:
 	var button := Button.new()
 	button.text = text_value
 	button.custom_minimum_size.y = 38
-	button.add_theme_font_size_override("font_size", 12)
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 11)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color("#263b48")
+	normal.border_color = Color("#536d78")
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(4)
+	normal.content_margin_left = 8
+	normal.content_margin_right = 8
+	normal.content_margin_top = 5
+	normal.content_margin_bottom = 5
+	var hover := normal.duplicate()
+	hover.bg_color = Color("#345363")
+	hover.border_color = Color("#9cb7b1")
+	var pressed := normal.duplicate()
+	pressed.bg_color = Color("#526b60")
+	pressed.border_color = Color("#d1bc7a")
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("hover_pressed", pressed)
+	button.add_theme_color_override("font_color", Color("#e8eee8"))
+	button.add_theme_color_override("font_hover_color", Color("#ffffff"))
+	button.add_theme_color_override("font_pressed_color", Color("#fff3d1"))
 	return button
 
 func _apply_panel_style(panel: PanelContainer, background: String, border_color: String) -> void:
