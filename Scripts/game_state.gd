@@ -30,6 +30,16 @@ var completed_research: Array[String] = []
 var technologies: Array[Dictionary] = []
 var event_log: Array[String] = []
 
+const SAVE_PATH := "user://global_strategy_save.json"
+
+func _ready() -> void:
+	if not state_changed.is_connected(save_game):
+		state_changed.connect(save_game)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
+		save_game()
+
 func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	country_profile = profile.duplicate(true)
 	country_profiles = all_profiles.duplicate(true)
@@ -68,17 +78,20 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 
 func _build_relations() -> void:
 	var neighbor_ids: Array = country_profile.get("neighbors", [])
-	for neighbor_id in neighbor_ids:
-		for profile in country_profiles:
-			if str(profile.get("id", "")) == str(neighbor_id):
-				relations.append({
-					"id": str(profile.get("id", "")),
-					"name": str(profile.get("name", "Неизвестная страна")),
-					"relation": 50,
-					"trade": false,
-					"aid_received": 0
-				})
-				break
+	for profile in country_profiles:
+		if typeof(profile) != TYPE_DICTIONARY:
+			continue
+		var foreign_id := str(profile.get("id", ""))
+		if foreign_id.is_empty() or foreign_id == country_state.country_id:
+			continue
+		relations.append({
+			"id": foreign_id,
+			"name": str(profile.get("name", "Неизвестная страна")),
+			"relation": 50,
+			"trade": false,
+			"aid_received": 0,
+			"is_neighbor": neighbor_ids.has(foreign_id)
+		})
 
 func _number_or(value: Variant, fallback: float) -> float:
 	var value_type := typeof(value)
@@ -285,6 +298,117 @@ func _complete_research() -> void:
 			break
 	active_research = ""
 	research_progress = 0
+
+
+func has_save() -> bool:
+	return FileAccess.file_exists(SAVE_PATH)
+
+func save_game() -> bool:
+	if country_state == null:
+		return false
+	var payload := {
+		"version": 1,
+		"country_profile": country_profile.duplicate(true),
+		"country_profiles": country_profiles.duplicate(true),
+		"country_state": country_state.to_dictionary(),
+		"current_turn": current_turn,
+		"current_year": current_year,
+		"current_month": current_month,
+		"tax_rate": tax_rate,
+		"happiness": happiness,
+		"government_trust": government_trust,
+		"president_name": president_name,
+		"government_name": government_name,
+		"political_course": political_course,
+		"monthly_income": monthly_income,
+		"monthly_expenses": monthly_expenses,
+		"trade_bonus": trade_bonus,
+		"policy_expense_modifier": policy_expense_modifier,
+		"buildings": buildings,
+		"city_buildings": city_buildings,
+		"relations": relations,
+		"active_research": active_research,
+		"research_progress": research_progress,
+		"completed_research": completed_research,
+		"technologies": technologies,
+		"event_log": event_log
+	}
+	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if file == null:
+		push_warning("Не удалось создать файл сохранения.")
+		return false
+	file.store_string(JSON.stringify(payload))
+	return true
+
+func load_game() -> bool:
+	if not has_save():
+		return false
+	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if file == null:
+		return false
+	var parsed = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return false
+	var saved_profile = parsed.get("country_profile", {})
+	var saved_state = parsed.get("country_state", {})
+	if typeof(saved_profile) != TYPE_DICTIONARY or typeof(saved_state) != TYPE_DICTIONARY:
+		return false
+	country_profile = saved_profile.duplicate(true)
+	var saved_profiles = parsed.get("country_profiles", [])
+	country_profiles = saved_profiles.duplicate(true) if typeof(saved_profiles) == TYPE_ARRAY else []
+	country_state = COUNTRY_STATE_MODEL.from_profile(country_profile)
+	country_state.country_id = str(saved_state.get("id", country_state.country_id))
+	country_state.country_name = str(saved_state.get("name", country_state.country_name))
+	country_state.population = roundi(_number_or(saved_state.get("population", null), country_state.population))
+	country_state.area_km2 = _number_or(saved_state.get("area_km2", null), country_state.area_km2)
+	country_state.gdp_usd = _number_or(saved_state.get("gdp_usd", null), country_state.gdp_usd)
+	country_state.gdp_year = roundi(_number_or(saved_state.get("gdp_year", null), country_state.gdp_year))
+	country_state.unemployment_percent = _number_or(saved_state.get("unemployment_percent", null), country_state.unemployment_percent)
+	country_state.stability = roundi(_number_or(saved_state.get("stability", null), country_state.stability))
+	country_state.development = roundi(_number_or(saved_state.get("development", null), country_state.development))
+	country_state.industry = roundi(_number_or(saved_state.get("industry", null), country_state.industry))
+	country_state.agriculture = roundi(_number_or(saved_state.get("agriculture", null), country_state.agriculture))
+	country_state.infrastructure = roundi(_number_or(saved_state.get("infrastructure", null), country_state.infrastructure))
+	country_state.treasury = _number_or(saved_state.get("treasury", null), country_state.treasury)
+	var saved_resources = saved_state.get("resources", [])
+	country_state.resources = saved_resources.duplicate(true) if typeof(saved_resources) == TYPE_ARRAY else []
+	current_turn = roundi(_number_or(parsed.get("current_turn", 1), 1.0))
+	current_year = roundi(_number_or(parsed.get("current_year", 2026), 2026.0))
+	current_month = clampi(roundi(_number_or(parsed.get("current_month", 1), 1.0)), 1, 12)
+	tax_rate = clampi(roundi(_number_or(parsed.get("tax_rate", 15), 15.0)), 5, 35)
+	happiness = clampi(roundi(_number_or(parsed.get("happiness", 62), 62.0)), 0, 100)
+	government_trust = clampi(roundi(_number_or(parsed.get("government_trust", 55), 55.0)), 0, 100)
+	president_name = str(parsed.get("president_name", "Глава государства не назначен"))
+	government_name = str(parsed.get("government_name", "Национальное правительство"))
+	political_course = str(parsed.get("political_course", "Сбалансированное развитие"))
+	monthly_income = _number_or(parsed.get("monthly_income", 0), 0.0)
+	monthly_expenses = _number_or(parsed.get("monthly_expenses", 0), 0.0)
+	trade_bonus = _number_or(parsed.get("trade_bonus", 0), 0.0)
+	policy_expense_modifier = _number_or(parsed.get("policy_expense_modifier", 0), 0.0)
+	buildings.clear()
+	for item in parsed.get("buildings", []):
+		if typeof(item) == TYPE_DICTIONARY:
+			buildings.append(item.duplicate(true))
+	city_buildings = parsed.get("city_buildings", {}).duplicate(true)
+	relations.clear()
+	for item in parsed.get("relations", []):
+		if typeof(item) == TYPE_DICTIONARY:
+			relations.append(item.duplicate(true))
+	active_research = str(parsed.get("active_research", ""))
+	research_progress = clampi(roundi(_number_or(parsed.get("research_progress", 0), 0.0)), 0, 100)
+	completed_research.clear()
+	for item in parsed.get("completed_research", []):
+		completed_research.append(str(item))
+	technologies.clear()
+	for item in parsed.get("technologies", []):
+		if typeof(item) == TYPE_DICTIONARY:
+			technologies.append(item.duplicate(true))
+	event_log.clear()
+	for item in parsed.get("event_log", []):
+		event_log.append(str(item))
+	_calculate_budget()
+	state_changed.emit()
+	return true
 
 func _add_log(message: String) -> void:
 	event_log.push_front(message)
