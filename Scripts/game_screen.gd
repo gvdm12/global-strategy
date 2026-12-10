@@ -25,6 +25,7 @@ var map_view: Control
 var current_page := "Обзор"
 var selected_city: String = ""
 var selected_diplomacy_id: String = ""
+var selected_region_id: String = ""
 var available_cities: Array[String] = []
 var city_populations: Dictionary = {}
 var navigation_buttons: Array[Button] = []
@@ -87,6 +88,7 @@ func _build_interface() -> void:
 	map_view.set("selected_country", str(GameState.country_profile.get("map_name", GameState.country_state.country_name)))
 	map_view.connect("country_selected", _on_campaign_country_selected)
 	map_view.connect("regions_loaded", _on_regions_loaded)
+	map_view.connect("region_selected", _on_region_selected)
 	add_child(map_view)
 
 	# Compact top HUD.
@@ -140,7 +142,7 @@ func _build_interface() -> void:
 		var nav_button := _button(page)
 		nav_button.toggle_mode = true
 		nav_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		nav_button.custom_minimum_size.y = 38
+		nav_button.custom_minimum_size.y = 33
 		nav_button.pressed.connect(_show_page.bind(page))
 		navigation.add_child(nav_button)
 		navigation_buttons.append(nav_button)
@@ -154,11 +156,11 @@ func _build_interface() -> void:
 	# Context window overlays the map only when a menu is opened.
 	page_panel = PanelContainer.new()
 	page_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	page_panel.offset_left = -434
+	page_panel.offset_left = -364
 	page_panel.offset_top = 88
 	page_panel.offset_right = -14
 	page_panel.offset_bottom = -54
-	page_panel.custom_minimum_size.x = 400
+	page_panel.custom_minimum_size.x = 340
 	page_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(page_panel, "#172632", "#60727a")
 	add_child(page_panel)
@@ -185,7 +187,7 @@ func _build_interface() -> void:
 	panel_column.add_child(scroll)
 	page_body = VBoxContainer.new()
 	page_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	page_body.add_theme_constant_override("separation", 12)
+	page_body.add_theme_constant_override("separation", 7)
 	scroll.add_child(page_body)
 	page_panel.visible = true
 
@@ -194,7 +196,7 @@ func _build_interface() -> void:
 	event_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	event_bar.offset_left = 196
 	event_bar.offset_top = -84
-	event_bar.offset_right = -450
+	event_bar.offset_right = -380
 	event_bar.offset_bottom = -56
 	event_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_apply_panel_style(event_bar, "#172632", "#435b65")
@@ -208,7 +210,7 @@ func _build_interface() -> void:
 	modes_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	modes_panel.offset_left = 196
 	modes_panel.offset_top = -50
-	modes_panel.offset_right = -450
+	modes_panel.offset_right = -380
 	modes_panel.offset_bottom = -10
 	modes_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(modes_panel, "#172632", "#60727a")
@@ -236,9 +238,9 @@ func _build_interface() -> void:
 	# Zoom controls stay in the visible map strip, outside the country inspector.
 	var zoom_panel := PanelContainer.new()
 	zoom_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	zoom_panel.offset_left = -488
+	zoom_panel.offset_left = -428
 	zoom_panel.offset_top = -126
-	zoom_panel.offset_right = -440
+	zoom_panel.offset_right = -370
 	zoom_panel.offset_bottom = -58
 	zoom_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(zoom_panel, "#172632", "#60727a")
@@ -581,12 +583,27 @@ func _on_regions_loaded(country_name: String, regions: Array) -> void:
 	if country_name == own_map_name:
 		GameState.initialize_regions(country_name, regions, map_view.get("city_points"))
 
+func _on_region_selected(region_id: String, _region_name: String) -> void:
+	if not GameState.region_states.has(region_id):
+		return
+	selected_region_id = region_id
+	_show_page("Регионы")
+
 func _build_regions() -> void:
-	var summary := _card("АДМИНИСТРАТИВНЫЕ РЕГИОНЫ")
-	summary.add_child(_label("Настоящие границы регионов загружаются отдельно для выбранной страны и сохраняются в локальный кэш. Инвестиции влияют на показатели каждого региона.", 12, "#aebfbd"))
-	summary.add_child(_label("Регионов в базе: %d   •   Инвестиции в казне: %.0f млн" % [GameState.region_states.size(), GameState.country_state.treasury], 13, "#d9e7d8"))
+	var summary := _card("РЕГИОНЫ И ПРОВИНЦИИ")
+	summary.add_child(_label("Управление территориями, налогами и развитием регионов.", 11, "#aebfbd"))
+	var owned_count := 0
+	var regional_population := 0
+	for region_value in GameState.region_states.values():
+		if typeof(region_value) != TYPE_DICTIONARY:
+			continue
+		var region: Dictionary = region_value
+		if str(region.get("owner_id", GameState.country_state.country_id)) == GameState.country_state.country_id:
+			owned_count += 1
+			regional_population += roundi(_number_or(region.get("population", 0), 0.0))
+	summary.add_child(_label("Регионов: %d   •   В собственности: %d   •   Население: %s" % [GameState.region_states.size(), owned_count, _format_number(regional_population)], 12, "#d9e7d8"))
 	if GameState.region_states.is_empty():
-		summary.add_child(_label("Ожидается загрузка ADM1. Проверь подключение к интернету и выбери свою страну на карте, если список не появился.", 12, "#e4c98c"))
+		summary.add_child(_label("Ожидается загрузка региональных границ. Выбери свою страну на карте и дождись загрузки ADM1.", 11, "#e4c98c"))
 		return
 	var ordered_regions: Array = GameState.region_states.values()
 	ordered_regions.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -595,27 +612,76 @@ func _build_regions() -> void:
 	for region_value in ordered_regions:
 		var region: Dictionary = region_value
 		var region_id := str(region.get("id", ""))
-		var region_card := _card(str(region.get("name", "Регион")).to_upper())
-		var city_count := roundi(_number_or(region.get("city_count", 0), 0.0))
+		var owner_id := str(region.get("owner_id", GameState.country_state.country_id))
+		var is_owned := owner_id == GameState.country_state.country_id
+		var heading := str(region.get("name", "Регион")).to_upper()
+		if region_id == selected_region_id:
+			heading += "  •  ВЫБРАН"
+		var region_card := _card(heading)
+		region_card.add_child(_label("Владелец: %s" % str(region.get("owner_name", GameState.country_state.country_name)), 11, "#d9c58f"))
 		var population := roundi(_number_or(region.get("population", 0), 0.0))
-		region_card.add_child(_label("Население учтённых городов: %s   •   Городов: %d" % [_format_number(population), city_count], 12, "#e4e9e1"))
-		region_card.add_child(_label("Развитие %d/100   •   Промышленность %d/100   •   Инфраструктура %d/100" % [
+		var city_count := roundi(_number_or(region.get("city_count", 0), 0.0))
+		region_card.add_child(_label("Население: %s   •   Городов в базе: %d" % [_format_number(population), city_count], 11, "#e4e9e1"))
+		region_card.add_child(_label("Развитие %d  •  Промышленность %d  •  Инфраструктура %d" % [
 			roundi(_number_or(region.get("development", 0), 0.0)),
 			roundi(_number_or(region.get("industry", 0), 0.0)),
 			roundi(_number_or(region.get("infrastructure", 0), 0.0))
-		], 11, "#b8c8c6"))
-		region_card.add_child(_label("Проведено инвестиций: %d" % roundi(_number_or(region.get("investments", 0), 0.0)), 11, "#9fb3b3"))
-		var actions := HBoxContainer.new()
-		var infrastructure_button := _button("ДОРОГИ • 110")
-		infrastructure_button.pressed.connect(GameState.invest_in_region.bind(region_id, "infrastructure"))
-		actions.add_child(infrastructure_button)
-		var education_button := _button("ОБРАЗОВАНИЕ • 130")
-		education_button.pressed.connect(GameState.invest_in_region.bind(region_id, "education"))
-		actions.add_child(education_button)
-		var industry_button := _button("ПРОМЫШЛЕННОСТЬ • 160")
-		industry_button.pressed.connect(GameState.invest_in_region.bind(region_id, "industry"))
-		actions.add_child(industry_button)
-		region_card.add_child(actions)
+		], 10, "#b8c8c6"))
+		if is_owned:
+			var tax_row := HBoxContainer.new()
+			var tax_rate_value := roundi(_number_or(region.get("tax_rate", GameState.tax_rate), float(GameState.tax_rate)))
+			var tax_label := _label("Налог: %d%%" % tax_rate_value, 10, "#d9e7d8")
+			tax_label.custom_minimum_size.x = 76
+			tax_row.add_child(tax_label)
+			var tax_slider := HSlider.new()
+			tax_slider.min_value = 5
+			tax_slider.max_value = 35
+			tax_slider.step = 1
+			tax_slider.value = tax_rate_value
+			tax_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tax_slider.custom_minimum_size.x = 90
+			tax_slider.value_changed.connect(func(value: float): tax_label.text = "Налог: %d%%" % roundi(value))
+			tax_row.add_child(tax_slider)
+			var tax_apply := _button("OK")
+			tax_apply.custom_minimum_size = Vector2(36, 27)
+			tax_apply.pressed.connect(func(): GameState.set_region_tax_rate(region_id, roundi(tax_slider.value)))
+			tax_row.add_child(tax_apply)
+			region_card.add_child(tax_row)
+			var investment_row := HBoxContainer.new()
+			for action in [
+				{"label":"ДОРОГИ", "type":"infrastructure"},
+				{"label":"ОБУЧЕНИЕ", "type":"education"},
+				{"label":"ПРОМЫШЛ.", "type":"industry"}
+			]:
+				var investment_button := _button(str(action["label"]))
+				investment_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				investment_button.custom_minimum_size.y = 28
+				investment_button.add_theme_font_size_override("font_size", 9)
+				investment_button.pressed.connect(GameState.invest_in_region.bind(region_id, str(action["type"])))
+				investment_row.add_child(investment_button)
+			region_card.add_child(investment_row)
+		var transfer_row := HBoxContainer.new()
+		var transfer_select := OptionButton.new()
+		transfer_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var target_ids: Array[String] = []
+		transfer_select.add_item(GameState.country_state.country_name)
+		target_ids.append(GameState.country_state.country_id)
+		for relation in GameState.relations:
+			transfer_select.add_item(str(relation.get("name", "Государство")))
+			target_ids.append(str(relation.get("id", "")))
+		var current_target_index := target_ids.find(owner_id)
+		transfer_select.select(maxi(0, current_target_index))
+		transfer_row.add_child(transfer_select)
+		var transfer_button := _button("ПЕРЕДАТЬ")
+		transfer_button.custom_minimum_size = Vector2(78, 28)
+		transfer_button.pressed.connect(func():
+			var target_index := transfer_select.selected
+			if target_index >= 0 and target_index < target_ids.size():
+				GameState.transfer_region_ownership(region_id, target_ids[target_index])
+		)
+		transfer_row.add_child(transfer_button)
+		region_card.add_child(transfer_row)
+		region_card.add_child(_label("Инвестиций: %d" % roundi(_number_or(region.get("investments", 0), 0.0)), 9, "#9fb3b3"))
 
 func _build_research() -> void:
 	var card := _card("ТЕХНОЛОГИИ И ИССЛЕДОВАНИЯ")
@@ -701,7 +767,7 @@ func _card(title: String) -> VBoxContainer:
 	_apply_panel_style(panel, "#203440", "#405b66")
 	page_body.add_child(panel)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 9)
+	column.add_theme_constant_override("separation", 6)
 	panel.add_child(column)
 	column.add_child(_label(title, 12, "#83aeb5"))
 	return column
@@ -717,7 +783,7 @@ func _label(text_value: String, font_size: int, color_value: String) -> Label:
 func _button(text_value: String) -> Button:
 	var button := Button.new()
 	button.text = text_value
-	button.custom_minimum_size.y = 38
+	button.custom_minimum_size.y = 31
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_size_override("font_size", 11)
 	var normal := StyleBoxFlat.new()
@@ -750,10 +816,10 @@ func _apply_panel_style(panel: PanelContainer, background: String, border_color:
 	style.border_color = Color(border_color)
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(7)
-	style.content_margin_left = 12
-	style.content_margin_right = 12
-	style.content_margin_top = 10
-	style.content_margin_bottom = 10
+	style.content_margin_left = 8
+	style.content_margin_right = 8
+	style.content_margin_top = 7
+	style.content_margin_bottom = 7
 	panel.add_theme_stylebox_override("panel", style)
 
 func _format_number(value: int) -> String:
