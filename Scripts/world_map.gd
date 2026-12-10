@@ -100,7 +100,7 @@ func _on_country_selected(country_name: String) -> void:
 	if state.population > 0:
 		population_text = _format_integer(state.population) + " чел. (оценка GeoNames)"
 	if state.area_km2 > 0.0:
-		area_text = _format_integer(int(round(state.area_km2))) + " км²"
+		area_text = _format_integer(roundi(state.area_km2)) + " км²"
 
 	var currency: Dictionary = profile.get("currency", {})
 	var currency_text := str(currency.get("name", "не указана"))
@@ -130,7 +130,7 @@ func _on_country_selected(country_name: String) -> void:
 
 	var economy_text := "ВВП: нет проверенных данных"
 	if state.gdp_usd >= 0.0:
-		economy_text = "ВВП: " + _format_integer(int(round(state.gdp_usd))) + " USD"
+		economy_text = "ВВП: " + _format_integer(roundi(state.gdp_usd)) + " USD"
 		if state.gdp_year > 0:
 			economy_text += " (" + str(state.gdp_year) + ")"
 	if state.unemployment_percent >= 0.0:
@@ -161,7 +161,7 @@ func _on_country_selected(country_name: String) -> void:
 	result += "\nСтабильность: %d  •  Развитие: %d" % [state.stability, state.development]
 	result += "\nПромышленность: %d  •  Сельское хозяйство: %d" % [state.industry, state.agriculture]
 	result += "\nИнфраструктура: %d" % state.infrastructure
-	result += "\nИгровая казна: " + _format_integer(int(round(state.treasury)))
+	result += "\nИгровая казна: " + _format_integer(roundi(state.treasury))
 	country_info_label.text = result
 
 func _role_name(role: String) -> String:
