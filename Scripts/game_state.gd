@@ -4,6 +4,7 @@ signal state_changed
 signal log_added(message: String)
 
 const COUNTRY_STATE_MODEL = preload("res://Scripts/country_state.gd")
+const LEADERS_PATH := "res://Data/current_leaders.json"
 
 var country_state: CountryState
 var country_profile: Dictionary = {}
@@ -25,6 +26,12 @@ var buildings: Array[Dictionary] = []
 var city_buildings: Dictionary = {}
 var relations: Array[Dictionary] = []
 var world_states: Dictionary = {}
+var current_leaders: Dictionary = {}
+var head_of_state_title: String = "Глава государства"
+var head_of_government_name: String = ""
+var head_of_government_title: String = "Глава правительства"
+var region_states: Dictionary = {}
+var region_country_id: String = ""
 var active_research: String = ""
 var research_progress: int = 0
 var completed_research: Array[String] = []
@@ -34,8 +41,28 @@ var event_log: Array[String] = []
 const SAVE_PATH := "user://global_strategy_save.json"
 
 func _ready() -> void:
+	_load_current_leaders()
 	if not state_changed.is_connected(save_game):
 		state_changed.connect(save_game)
+
+func _load_current_leaders() -> void:
+	current_leaders.clear()
+	if not FileAccess.file_exists(LEADERS_PATH):
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(LEADERS_PATH))
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return
+	var leaders_value = parsed.get("leaders", {})
+	if typeof(leaders_value) == TYPE_DICTIONARY:
+		current_leaders = leaders_value
+
+func _apply_profile_leaders(country_id: String) -> void:
+	var leader_value = current_leaders.get(country_id, {})
+	var leader: Dictionary = leader_value if typeof(leader_value) == TYPE_DICTIONARY else {}
+	president_name = str(leader.get("head_of_state", "Нет данных в справочной базе"))
+	head_of_state_title = str(leader.get("head_of_state_title", "Глава государства"))
+	head_of_government_name = str(leader.get("head_of_government", ""))
+	head_of_government_title = str(leader.get("head_of_government_title", "Глава правительства"))
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
@@ -52,8 +79,10 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	tax_rate = 15
 	happiness = 62
 	government_trust = 55
-	president_name = "Глава государства не назначен"
+	_apply_profile_leaders(country_state.country_id)
 	government_name = "Национальное правительство"
+	region_states.clear()
+	region_country_id = country_state.country_id
 	political_course = "Сбалансированное развитие"
 	monthly_income = 0.0
 	monthly_expenses = 0.0
@@ -94,7 +123,11 @@ func _build_relations() -> void:
 			"trade": false,
 			"trade_offer": false,
 			"aid_received": 0,
-			"leader_name": str(profile.get("leader_name", "Не назначен")),
+			"leader_name": str(profile.get("leader_name", current_leaders.get(foreign_id, {}).get("head_of_state", "Не указано"))),
+			"head_of_state": str(current_leaders.get(foreign_id, {}).get("head_of_state", "")),
+			"head_of_state_title": str(current_leaders.get(foreign_id, {}).get("head_of_state_title", "Глава государства")),
+			"head_of_government": str(current_leaders.get(foreign_id, {}).get("head_of_government", "")),
+			"head_of_government_title": str(current_leaders.get(foreign_id, {}).get("head_of_government_title", "Глава правительства")),
 			"is_neighbor": neighbor_ids.has(foreign_id),
 			"non_aggression": false,
 			"alliance": false,
@@ -218,6 +251,101 @@ func appoint_president(name: String) -> void:
 	_add_log("Назначен глава государства: %s." % president_name)
 	state_changed.emit()
 
+func initialize_regions(country_map_name: String, regions: Array, cities: Array) -> void:
+	if country_state == null:
+		return
+	var own_map_name := str(country_profile.get("map_name", country_state.country_name))
+	if country_map_name != own_map_name:
+		return
+	if region_country_id == country_state.country_id and not region_states.is_empty():
+		return
+	region_country_id = country_state.country_id
+	region_states.clear()
+	for region_value in regions:
+		if typeof(region_value) != TYPE_DICTIONARY:
+			continue
+		var region: Dictionary = region_value
+		var region_id := str(region.get("id", region.get("name", "")))
+		if region_id.is_empty():
+			continue
+		var polygons_value = region.get("polygons", [])
+		var polygons: Array = polygons_value if typeof(polygons_value) == TYPE_ARRAY else []
+		var city_population := 0
+		var city_count := 0
+		for city_value in cities:
+			if typeof(city_value) != TYPE_DICTIONARY:
+				continue
+			var city: Dictionary = city_value
+			var city_country := str(city.get("country", ""))
+			if city_country != own_map_name and city_country != country_state.country_name:
+				continue
+			var point := Vector2(
+				_number_or(city.get("longitude", null), 0.0),
+				_number_or(city.get("latitude", null), 0.0)
+			)
+			for polygon_value in polygons:
+				if polygon_value is PackedVector2Array and Geometry2D.is_point_in_polygon(point, polygon_value):
+					var population := roundi(_number_or(city.get("population", 0), 0.0))
+					if population > 0:
+						city_population += population
+						city_count += 1
+					break
+		region_states[region_id] = {
+			"id": region_id,
+			"name": str(region.get("name", "Регион")),
+			"type": str(region.get("type", "Административный регион")),
+			"area_km2": _number_or(region.get("area_km2", 0), 0.0),
+			"population": city_population,
+			"city_count": city_count,
+			"development": country_state.development,
+			"industry": country_state.industry,
+			"infrastructure": country_state.infrastructure,
+			"investments": 0,
+			"buildings": []
+		}
+	_add_log("Загружены административные регионы: %d." % region_states.size())
+	state_changed.emit()
+
+func invest_in_region(region_id: String, investment_type: String) -> void:
+	if country_state == null or not region_states.has(region_id):
+		return
+	var region: Dictionary = region_states[region_id]
+	var cost := 100.0
+	var effect_text := ""
+	match investment_type:
+		"infrastructure":
+			cost = 110.0
+			region["infrastructure"] = mini(100, roundi(_number_or(region.get("infrastructure", 40), 40.0)) + 6)
+			effect_text = "инфраструктура +6"
+		"education":
+			cost = 130.0
+			region["development"] = mini(100, roundi(_number_or(region.get("development", 40), 40.0)) + 5)
+			effect_text = "развитие +5"
+		"industry":
+			cost = 160.0
+			region["industry"] = mini(100, roundi(_number_or(region.get("industry", 40), 40.0)) + 5)
+			effect_text = "промышленность +5"
+		_:
+			return
+	if country_state.treasury < cost:
+		_add_log("Недостаточно средств для инвестиций в регион %s." % str(region.get("name", "")))
+		state_changed.emit()
+		return
+	country_state.treasury -= cost
+	region["investments"] = roundi(_number_or(region.get("investments", 0), 0.0)) + 1
+	region_states[region_id] = region
+	match investment_type:
+		"infrastructure":
+			country_state.infrastructure = mini(100, country_state.infrastructure + 1)
+		"education":
+			country_state.development = mini(100, country_state.development + 1)
+			government_trust = mini(100, government_trust + 1)
+		"industry":
+			country_state.industry = mini(100, country_state.industry + 1)
+	_calculate_budget()
+	_add_log("Инвестиции в регион %s: %s." % [str(region.get("name", "")), effect_text])
+	state_changed.emit()
+
 func set_government_name(name: String) -> void:
 	var cleaned_name := name.strip_edges()
 	if cleaned_name.is_empty():
@@ -233,6 +361,7 @@ func appoint_foreign_leader(country_id: String, name: String) -> void:
 	for relation in relations:
 		if str(relation.get("id", "")) == country_id:
 			relation["leader_name"] = cleaned_name
+			relation["head_of_state"] = cleaned_name
 			_add_log("В игровой кампании назначен руководитель государства: %s." % str(relation.get("name", "")))
 			state_changed.emit()
 			return
@@ -566,6 +695,9 @@ func save_game() -> bool:
 		"happiness": happiness,
 		"government_trust": government_trust,
 		"president_name": president_name,
+		"head_of_state_title": head_of_state_title,
+		"head_of_government_name": head_of_government_name,
+		"head_of_government_title": head_of_government_title,
 		"government_name": government_name,
 		"political_course": political_course,
 		"monthly_income": monthly_income,
@@ -576,6 +708,8 @@ func save_game() -> bool:
 		"city_buildings": city_buildings,
 		"relations": relations,
 		"world_states": world_states,
+		"region_states": region_states,
+		"region_country_id": region_country_id,
 		"active_research": active_research,
 		"research_progress": research_progress,
 		"completed_research": completed_research,
@@ -627,7 +761,12 @@ func load_game() -> bool:
 	tax_rate = clampi(roundi(_number_or(parsed.get("tax_rate", 15), 15.0)), 5, 35)
 	happiness = clampi(roundi(_number_or(parsed.get("happiness", 62), 62.0)), 0, 100)
 	government_trust = clampi(roundi(_number_or(parsed.get("government_trust", 55), 55.0)), 0, 100)
-	president_name = str(parsed.get("president_name", "Глава государства не назначен"))
+	president_name = str(parsed.get("president_name", "Нет данных в справочной базе"))
+	head_of_state_title = str(parsed.get("head_of_state_title", "Глава государства"))
+	head_of_government_name = str(parsed.get("head_of_government_name", ""))
+	head_of_government_title = str(parsed.get("head_of_government_title", "Глава правительства"))
+	if president_name == "Глава государства не назначен":
+		_apply_profile_leaders(country_state.country_id)
 	government_name = str(parsed.get("government_name", "Национальное правительство"))
 	political_course = str(parsed.get("political_course", "Сбалансированное развитие"))
 	monthly_income = _number_or(parsed.get("monthly_income", 0), 0.0)
@@ -646,6 +785,9 @@ func load_game() -> bool:
 			relations.append(item.duplicate(true))
 	var saved_world_states = parsed.get("world_states", {})
 	world_states = saved_world_states.duplicate(true) if typeof(saved_world_states) == TYPE_DICTIONARY else {}
+	var saved_regions = parsed.get("region_states", {})
+	region_states = saved_regions.duplicate(true) if typeof(saved_regions) == TYPE_DICTIONARY else {}
+	region_country_id = str(parsed.get("region_country_id", country_state.country_id))
 	if world_states.is_empty():
 		_build_world_states()
 	else:
