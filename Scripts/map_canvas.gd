@@ -2,6 +2,7 @@ extends Control
 
 signal country_selected(country_name: String)
 signal regions_loaded(country_name: String, regions: Array)
+signal region_selected(region_id: String, region_name: String)
 
 const DATA_PATH := "res://Data/world_countries.txt"
 const CITIES_PATH := "res://Data/world_cities.json"
@@ -606,6 +607,18 @@ func _select_country_at(mouse_position: Vector2) -> void:
 		local_point.x / map_size.x * 360.0 - 180.0,
 		90.0 - local_point.y / map_size.y * 180.0
 	)
+	for region_value in region_features:
+		if typeof(region_value) != TYPE_DICTIONARY:
+			continue
+		var region: Dictionary = region_value
+		var polygons_value = region.get("polygons", [])
+		if typeof(polygons_value) != TYPE_ARRAY:
+			continue
+		for polygon_value in polygons_value:
+			if polygon_value is PackedVector2Array and Geometry2D.is_point_in_polygon(geographic_point, polygon_value):
+				region_selected.emit(str(region.get("id", "")), str(region.get("name", "Регион")))
+				queue_redraw()
+				return
 	for country in country_shapes:
 		var polygon: PackedVector2Array = country["points"]
 		if Geometry2D.is_point_in_polygon(geographic_point, polygon):
@@ -636,6 +649,7 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and dragging:
 		map_offset += event.position - last_mouse_position
 		last_mouse_position = event.position
+		_clamp_map_offset()
 		queue_redraw()
 		accept_event()
 
