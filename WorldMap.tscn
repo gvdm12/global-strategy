@@ -1,9 +1,9 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3 uid="uid://06uyegsw7e3t"]
 
-[ext_resource type="Script" path="res://Scripts/world_map.gd" id="1_world_map"]
-[ext_resource type="Script" path="res://Scripts/map_canvas.gd" id="2_map_canvas"]
+[ext_resource type="Script" uid="uid://lvp2pkxvyo1t" path="res://Scripts/world_map.gd" id="1_world_map"]
+[ext_resource type="Script" uid="uid://c626m85yjarvb" path="res://Scripts/map_canvas.gd" id="2_map_canvas"]
 
-[node name="WorldMap" type="Control"]
+[node name="WorldMap" type="Control" unique_id=1889277842]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -12,7 +12,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_world_map")
 
-[node name="MapCanvas" type="Control" parent="."]
+[node name="MapCanvas" type="Control" parent="." unique_id=1910790820]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -22,7 +22,7 @@ grow_vertical = 2
 mouse_filter = 1
 script = ExtResource("2_map_canvas")
 
-[node name="Interface" type="Control" parent="."]
+[node name="Interface" type="Control" parent="." unique_id=952992974]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -31,29 +31,30 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="Header" type="PanelContainer" parent="Interface"]
+[node name="Header" type="PanelContainer" parent="Interface" unique_id=1576112696]
+layout_mode = 0
 offset_left = 18.0
 offset_top = 18.0
 offset_right = 378.0
 offset_bottom = 84.0
 
-[node name="HeaderText" type="VBoxContainer" parent="Interface/Header"]
+[node name="HeaderText" type="VBoxContainer" parent="Interface/Header" unique_id=491784233]
 layout_mode = 2
 
-[node name="Title" type="Label" parent="Interface/Header/HeaderText"]
+[node name="Title" type="Label" parent="Interface/Header/HeaderText" unique_id=1849815007]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.917647, 0.952941, 0.956863, 1)
 theme_override_font_sizes/font_size = 18
 text = "GLOBAL STRATEGY"
 
-[node name="Subtitle" type="Label" parent="Interface/Header/HeaderText"]
+[node name="Subtitle" type="Label" parent="Interface/Header/HeaderText" unique_id=1444248460]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.47451, 0.72549, 0.772549, 1)
 theme_override_font_sizes/font_size = 10
 text = "WORLD ATLAS • РЕАЛЬНЫЕ ГРАНИЦЫ СТРАН"
 
-[node name="ZoomInButton" type="Button" parent="Interface"]
-anchors_preset = 10
+[node name="ZoomInButton" type="Button" parent="Interface" unique_id=1816071374]
+layout_mode = 0
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -130.0
@@ -62,8 +63,8 @@ offset_right = -82.0
 offset_bottom = 64.0
 text = "+"
 
-[node name="ZoomOutButton" type="Button" parent="Interface"]
-anchors_preset = 10
+[node name="ZoomOutButton" type="Button" parent="Interface" unique_id=1303178812]
+layout_mode = 0
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -74.0
@@ -72,8 +73,8 @@ offset_right = -26.0
 offset_bottom = 64.0
 text = "−"
 
-[node name="Hint" type="Label" parent="Interface"]
-anchors_preset = 12
+[node name="Hint" type="Label" parent="Interface" unique_id=1190445384]
+layout_mode = 0
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 20.0
@@ -84,8 +85,8 @@ theme_override_colors/font_color = Color(0.756863, 0.827451, 0.847059, 1)
 theme_override_font_sizes/font_size = 12
 text = "ЛКМ — перемещение  •  Колесо — масштаб  •  Данные Natural Earth 1:50m"
 
-[node name="BackButton" type="Button" parent="Interface"]
-anchors_preset = 15
+[node name="BackButton" type="Button" parent="Interface" unique_id=1093899616]
+layout_mode = 0
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
