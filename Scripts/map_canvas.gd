@@ -1,6 +1,7 @@
 extends Control
 
 signal country_selected(country_name: String)
+signal regions_loaded(country_name: String, regions: Array
 
 const DATA_PATH := "res://Data/world_countries.txt"
 const CITIES_PATH := "res://Data/world_cities.json"
@@ -30,6 +31,13 @@ var map_texture: ViewportTexture
 var selected_country := ""
 var map_mode := "political"
 var country_metrics: Dictionary = {}
+var country_iso3_by_map_name: Dictionary = {}
+var region_request: HTTPRequest
+var region_request_in_flight := false
+var requested_region_country_name := ""
+var queued_region_country_name := ""
+var region_features: Array = []
+var region_borders: Array = []
 
 func _number_or(value: Variant, fallback: float) -> float:
 	var value_type := typeof(value)
@@ -43,6 +51,10 @@ func _number_or(value: Variant, fallback: float) -> float:
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	region_request = HTTPRequest.new()
+	region_request.timeout = 35.0
+	add_child(region_request)
+	region_request.request_completed.connect(_on_region_request_completed)
 	_load_country_data()
 	_load_city_data()
 	_load_capital_data()
@@ -155,6 +167,7 @@ func _load_profile_metrics() -> void:
 			continue
 		var map_name := str(profile.get("map_name", profile.get("name", "")))
 		var country_id := str(profile.get("id", ""))
+		country_iso3_by_map_name[map_name] = str(profile.get("iso3", ""))
 		var gameplay_value = profile.get("gameplay", {})
 		var gameplay: Dictionary = gameplay_value if typeof(gameplay_value) == TYPE_DICTIONARY else {}
 		var population := _number_or(profile.get("population", null), 0.0)
@@ -231,6 +244,125 @@ func set_map_mode(mode: String) -> void:
 		renderer.set("map_metrics", country_metrics)
 		renderer.queue_redraw()
 
+func _load_admin_regions(country_name: String) -> void:
+	if country_name.is_empty():
+		return
+	var iso3 := str(country_iso3_by_map_name.get(country_name, ""))
+	if iso3.length() != 3:
+		return
+	region_borders.clear()
+	region_features.clear()
+	if map_viewport != null and map_viewport.get_child_count() > 0:
+		var renderer = map_viewport.get_child(0)
+		renderer.set("region_borders", region_borders)
+		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		renderer.queue_redraw()
+	var cache_path := "user://admin_regions/%s.geojson" % iso3
+	if FileAccess.file_exists(cache_path):
+		_apply_admin_regions(country_name, FileAccess.get_file_as_string(cache_path))
+		return
+	if region_request_in_flight:
+		queued_region_country_name = country_name
+		return
+	requested_region_country_name = country_name
+	region_request_in_flight = true
+	var url := "https://raw.githubusercontent.com/andresgmg/World-GeoJSON/main/data/earth/%s/preview/%s_ADM1.preview.geojson" % [iso3, iso3]
+	var request_error := region_request.request(url)
+	if request_error != OK:
+		region_request_in_flight = false
+		push_warning("Не удалось запросить границы регионов: " + country_name)
+
+func _on_region_request_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	region_request_in_flight = false
+	if result == HTTPRequest.RESULT_SUCCESS and response_code == 200:
+		var content := body.get_string_from_utf8()
+		var iso3 := str(country_iso3_by_map_name.get(requested_region_country_name, ""))
+		if iso3.length() == 3:
+			DirAccess.make_dir_recursive("user://admin_regions")
+			var file := FileAccess.open("user://admin_regions/%s.geojson" % iso3, FileAccess.WRITE)
+			if file != null:
+				file.store_string(content)
+			_apply_admin_regions(requested_region_country_name, content)
+	else:
+		push_warning("Не удалось загрузить административные регионы: %s (HTTP %d)" % [requested_region_country_name, response_code])
+	var next_country := queued_region_country_name
+	queued_region_country_name = ""
+	if not next_country.is_empty() and next_country != requested_region_country_name:
+		_load_admin_regions(next_country)
+
+func _apply_admin_regions(country_name: String, json_text: String) -> void:
+	var parsed = JSON.parse_string(json_text)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return
+	var features_value = parsed.get("features", [])
+	if typeof(features_value) != TYPE_ARRAY:
+		return
+	region_features.clear()
+	region_borders.clear()
+	var map_size := _get_map_size()
+	for feature_value in features_value:
+		if typeof(feature_value) != TYPE_DICTIONARY:
+			continue
+		var feature: Dictionary = feature_value
+		var properties_value = feature.get("properties", {})
+		var properties: Dictionary = properties_value if typeof(properties_value) == TYPE_DICTIONARY else {}
+		var geometry_value = feature.get("geometry", {})
+		var geometry: Dictionary = geometry_value if typeof(geometry_value) == TYPE_DICTIONARY else {}
+		var geometry_type := str(geometry.get("type", ""))
+		var coordinates_value = geometry.get("coordinates", [])
+		if typeof(coordinates_value) != TYPE_ARRAY:
+			continue
+		var polygons: Array = []
+		if geometry_type == "Polygon":
+			polygons.append(coordinates_value)
+		elif geometry_type == "MultiPolygon":
+			polygons = coordinates_value
+		else:
+			continue
+		var geo_polygons: Array[PackedVector2Array] = []
+		for polygon_value in polygons:
+			if typeof(polygon_value) != TYPE_ARRAY or polygon_value.is_empty():
+				continue
+			var outer_ring = polygon_value[0]
+			if typeof(outer_ring) != TYPE_ARRAY or outer_ring.size() < 3:
+				continue
+			var geo_points := PackedVector2Array()
+			var screen_border := PackedVector2Array()
+			for coordinate in outer_ring:
+				if typeof(coordinate) != TYPE_ARRAY or coordinate.size() < 2:
+					continue
+				var longitude := float(coordinate[0])
+				var latitude := float(coordinate[1])
+				geo_points.append(Vector2(longitude, latitude))
+				screen_border.append(Vector2(
+					(longitude + 180.0) / 360.0 * map_size.x,
+					(90.0 - latitude) / 180.0 * map_size.y
+				))
+			if geo_points.size() < 3:
+				continue
+			if not screen_border[0].is_equal_approx(screen_border[screen_border.size() - 1]):
+				screen_border.append(screen_border[0])
+			geo_polygons.append(geo_points)
+			region_borders.append(screen_border)
+		if geo_polygons.is_empty():
+			continue
+		var region_id := str(properties.get("shapeISO", feature.get("id", "")))
+		var region_name := str(properties.get("shapeName", "Регион"))
+		region_features.append({
+			"id": region_id if not region_id.is_empty() else region_name,
+			"name": region_name,
+			"type": str(properties.get("shapeType", "Административный регион")),
+			"polygons": geo_polygons,
+			"area_km2": 0.0
+		})
+	if map_viewport != null and map_viewport.get_child_count() > 0:
+		var renderer = map_viewport.get_child(0)
+		renderer.set("region_borders", region_borders)
+		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		renderer.queue_redraw()
+	regions_loaded.emit(country_name, region_features)
+	queue_redraw()
+
 func _create_cached_map() -> void:
 	if not map_loaded:
 		queue_redraw()
@@ -283,6 +415,8 @@ func _create_cached_map() -> void:
 	map_viewport.add_child(renderer)
 	map_texture = map_viewport.get_texture()
 	queue_redraw()
+	if not selected_country.is_empty():
+		_load_admin_regions(selected_country)
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#183343"))
@@ -472,6 +606,7 @@ func _select_country_at(mouse_position: Vector2) -> void:
 		if Geometry2D.is_point_in_polygon(geographic_point, polygon):
 			selected_country = str(country["name"])
 			country_selected.emit(selected_country)
+			_load_admin_regions(selected_country)
 			queue_redraw()
 			return
 
