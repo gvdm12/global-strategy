@@ -21,6 +21,16 @@ var log_body: VBoxContainer
 var selected_city: String = ""
 var available_cities: Array[String] = []
 
+func _number_or(value: Variant, fallback: float) -> float:
+	var value_type := typeof(value)
+	if value_type == TYPE_INT or value_type == TYPE_FLOAT:
+		return value
+	if value_type == TYPE_STRING:
+		var text_value: String = value
+		if text_value.is_valid_float():
+			return text_value.to_float()
+	return fallback
+
 func _ready() -> void:
 	if GameState.country_state == null:
 		get_tree().change_scene_to_file(MAIN_MENU_SCENE)
@@ -180,13 +190,11 @@ func _build_overview() -> void:
 	stats.add_child(_label("Население: " + _format_number(state.population) + " человек", 14, "#e4e9e1"))
 	stats.add_child(_label("Стабильность: %d/100     Доверие: %d/100     Счастье: %d/100" % [state.stability, GameState.government_trust, GameState.happiness], 14, "#e4e9e1"))
 	stats.add_child(_label("Развитие: %d     Промышленность: %d     Сельское хозяйство: %d     Инфраструктура: %d" % [state.development, state.industry, state.agriculture, state.infrastructure], 13, "#b8c8c6"))
-	page_body.add_child(stats)
 
 	var economy := _card("ЭКОНОМИКА • ИГРОВЫЕ ПОКАЗАТЕЛИ")
 	economy.add_child(_label("Казна: %s млн игровых единиц" % _format_number(roundi(state.treasury)), 16, "#d9e7d8"))
 	economy.add_child(_label("Доходы за месяц: %.1f млн     Расходы: %.1f млн" % [GameState.monthly_income, GameState.monthly_expenses], 13, "#b8c8c6"))
 	economy.add_child(_label("Налоговая ставка: %d%%" % GameState.tax_rate, 13, "#b8c8c6"))
-	page_body.add_child(economy)
 
 	var next := _card("БЫСТРЫЕ ДЕЙСТВИЯ")
 	var actions := HBoxContainer.new()
@@ -194,7 +202,6 @@ func _build_overview() -> void:
 	actions.add_child(_button_action("Построить объект", "Строительство"))
 	actions.add_child(_button_action("Открыть дипломатию", "Дипломатия"))
 	next.add_child(actions)
-	page_body.add_child(next)
 
 func _build_politics() -> void:
 	var card := _card("ПОЛИТИЧЕСКОЕ УПРАВЛЕНИЕ")
@@ -214,13 +221,11 @@ func _build_politics() -> void:
 	var apply_button := _button("ПРИМЕНИТЬ ПОЛИТИЧЕСКИЙ КУРС")
 	apply_button.pressed.connect(func(): GameState.apply_policy(policies[policy_select.selected]))
 	card.add_child(apply_button)
-	page_body.add_child(card)
 
 	var indicators := _card("ОБЩЕСТВЕННЫЕ ПОКАЗАТЕЛИ")
 	indicators.add_child(_label("Стабильность: %d/100" % GameState.country_state.stability, 14, "#e4e9e1"))
 	indicators.add_child(_label("Доверие к правительству: %d/100" % GameState.government_trust, 14, "#e4e9e1"))
 	indicators.add_child(_label("Счастье населения: %d/100" % GameState.happiness, 14, "#e4e9e1"))
-	page_body.add_child(indicators)
 
 func _build_economy() -> void:
 	var card := _card("ГОСУДАРСТВЕННЫЙ БЮДЖЕТ")
@@ -245,7 +250,6 @@ func _build_economy() -> void:
 	page_body.add_child(card)
 	var note := _card("ПРИМЕЧАНИЕ")
 	note.add_child(_label("Финансовые суммы пока являются игровыми условными единицами, а не реальной статистикой страны. Доходы и расходы пересчитываются каждый игровой месяц.", 13, "#aebfbd"))
-	page_body.add_child(note)
 
 func _build_cities() -> void:
 	var card := _card("ГОРОДА И РАЗВИТИЕ")
@@ -264,7 +268,6 @@ func _build_cities() -> void:
 	totals.add_child(_label("Всего построек: %d" % GameState.buildings.size(), 15, "#e4e9e1"))
 	for city_name in GameState.city_buildings.keys():
 		totals.add_child(_label("%s: %d объектов" % [str(city_name), GameState.city_buildings[city_name].size()], 13, "#b8c8c6"))
-	page_body.add_child(totals)
 
 func _build_construction() -> void:
 	var card := _card("СТРОИТЕЛЬСТВО И УЛУЧШЕНИЯ")
@@ -282,7 +285,7 @@ func _build_construction() -> void:
 		row.add_theme_constant_override("separation", 10)
 		var details := VBoxContainer.new()
 		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		details.add_child(_label(str(building["name"]) + "  •  %.0f млн" % float(building["cost"]), 14, "#e4e9e1"))
+		details.add_child(_label(str(building["name"]) + "  •  %.0f млн" % _number_or(building.get("cost", 0), 0.0), 14, "#e4e9e1"))
 		details.add_child(_label(str(building["description"]), 11, "#9fb3b3"))
 		row.add_child(details)
 		var build_button := _button("ПОСТРОИТЬ")
@@ -296,7 +299,6 @@ func _build_construction() -> void:
 	else:
 		for item in GameState.buildings:
 			built.add_child(_label("%s — %s" % [str(item.get("city", "")), str(item.get("name", ""))], 13, "#e4e9e1"))
-	page_body.add_child(built)
 
 func _build_diplomacy() -> void:
 	var card := _card("МЕЖДУНАРОДНЫЕ ОТНОШЕНИЯ")
@@ -306,7 +308,7 @@ func _build_diplomacy() -> void:
 	else:
 		for relation in GameState.relations:
 			var row := VBoxContainer.new()
-			row.add_child(_label("%s  •  отношения: %d/100" % [str(relation.get("name", "")), int(relation.get("relation", 50))], 14, "#e4e9e1"))
+			row.add_child(_label("%s  •  отношения: %d/100" % [str(relation.get("name", "")), roundi(_number_or(relation.get("relation", 50), 50.0))], 14, "#e4e9e1"))
 			var actions := HBoxContainer.new()
 			var trade_button := _button("ТОРГОВОЕ СОГЛАШЕНИЕ")
 			var neighbor_id := str(relation.get("id", ""))
@@ -334,7 +336,7 @@ func _build_research() -> void:
 		var row := HBoxContainer.new()
 		var details := VBoxContainer.new()
 		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		details.add_child(_label(str(technology.get("name", "")) + "  •  %.0f млн" % float(technology.get("cost", 0)), 14, "#e4e9e1"))
+		details.add_child(_label(str(technology.get("name", "")) + "  •  %.0f млн" % _number_or(technology.get("cost", 0), 0.0), 14, "#e4e9e1"))
 		details.add_child(_label(str(technology.get("effect", "")), 12, "#9fb3b3"))
 		row.add_child(details)
 		var research_button := _button("ИЗУЧАТЬ")
@@ -345,7 +347,6 @@ func _build_research() -> void:
 	page_body.add_child(card)
 	var completed := _card("ИЗУЧЕННЫЕ ТЕХНОЛОГИИ")
 	completed.add_child(_label(", ".join(GameState.completed_research) if not GameState.completed_research.is_empty() else "Пока нет завершённых исследований.", 13, "#b8c8c6"))
-	page_body.add_child(completed)
 
 func _refresh_current_page() -> void:
 	_refresh_header()
