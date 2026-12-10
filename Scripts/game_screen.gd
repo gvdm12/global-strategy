@@ -98,6 +98,11 @@ func _build_interface() -> void:
 	identity.add_child(date_label)
 	header_row.add_child(identity)
 	top_stats = _label("", 13, "#e0e7dc")
+	top_stats.autowrap_mode = TextServer.AUTOWRAP_OFF
+	top_stats.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	top_stats.custom_minimum_size = Vector2(430, 38)
+	top_stats.size_flags_horizontal = Control.SIZE_SHRINK_END
+	top_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	top_stats.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header_row.add_child(top_stats)
 	var advance_button := _button("▶  Следующий месяц")
@@ -422,7 +427,7 @@ func _refresh_header() -> void:
 	if top_stats == null:
 		return
 	date_label.text = "ГОД %d • %02d МЕСЯЦ • ХОД %d" % [GameState.current_year, GameState.current_month, GameState.current_turn]
-	top_stats.text = "КАЗНА  %.0f млн     НАСЕЛЕНИЕ  %s" % [GameState.country_state.treasury, _format_number(GameState.country_state.population)]
+	top_stats.text = "КАЗНА: %.0f млн   |   НАСЕЛЕНИЕ: %s" % [GameState.country_state.treasury, _format_number(GameState.country_state.population)]
 
 func _refresh_log() -> void:
 	if log_body == null:
