@@ -20,25 +20,25 @@ static func from_profile(profile: Dictionary) -> CountryState:
 	var state := CountryState.new()
 	state.country_id = str(profile.get("id", ""))
 	state.country_name = str(profile.get("name", ""))
-	state.population = roundi(float(profile.get("population", 0)))
-	state.area_km2 = float(profile.get("area_km2", 0.0))
+	state.population = roundi(profile.get("population", 0))
+	state.area_km2 = profile.get("area_km2", 0.0)
 
 	var economy: Dictionary = profile.get("economy", {})
 	var gdp_value = economy.get("gdp_usd", null)
 	if gdp_value != null:
-		state.gdp_usd = float(gdp_value)
-	state.gdp_year = roundi(float(economy.get("gdp_year", 0)))
+		state.gdp_usd = gdp_value
+	state.gdp_year = roundi(economy.get("gdp_year", 0))
 	var unemployment_value = economy.get("unemployment_percent", null)
 	if unemployment_value != null:
-		state.unemployment_percent = float(unemployment_value)
+		state.unemployment_percent = unemployment_value
 
 	var gameplay: Dictionary = profile.get("gameplay", {})
-	state.stability = roundi(float(gameplay.get("stability", 50)))
-	state.development = roundi(float(gameplay.get("development", 50)))
-	state.industry = roundi(float(gameplay.get("industry", 50)))
-	state.agriculture = roundi(float(gameplay.get("agriculture", 50)))
-	state.infrastructure = roundi(float(gameplay.get("infrastructure", 50)))
-	state.treasury = float(gameplay.get("treasury", 0.0))
+	state.stability = roundi(gameplay.get("stability", 50))
+	state.development = roundi(gameplay.get("development", 50))
+	state.industry = roundi(gameplay.get("industry", 50))
+	state.agriculture = roundi(gameplay.get("agriculture", 50))
+	state.infrastructure = roundi(gameplay.get("infrastructure", 50))
+	state.treasury = gameplay.get("treasury", 0.0)
 	state.resources = profile.get("resources", []).duplicate(true)
 	return state
 
