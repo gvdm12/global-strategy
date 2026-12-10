@@ -275,6 +275,13 @@ func _build_politics() -> void:
 	var appoint_button := _button("НАЗНАЧИТЬ ГЛАВУ ГОСУДАРСТВА")
 	appoint_button.pressed.connect(func(): GameState.appoint_president(president_input.text))
 	card.add_child(appoint_button)
+	var government_input := LineEdit.new()
+	government_input.placeholder_text = "Название правительства"
+	government_input.text = GameState.government_name
+	card.add_child(government_input)
+	var government_button := _button("СОХРАНИТЬ НАЗВАНИЕ ПРАВИТЕЛЬСТВА")
+	government_button.pressed.connect(func(): GameState.set_government_name(government_input.text))
+	card.add_child(government_button)
 	var policy_select := OptionButton.new()
 	policy_select.add_item("Сбалансированное развитие")
 	policy_select.add_item("Социальные инвестиции")
@@ -379,6 +386,11 @@ func _build_diplomacy() -> void:
 	card.add_child(country_select)
 	var relation_info := _label("", 14, "#e4e9e1")
 	card.add_child(relation_info)
+	var leader_input := LineEdit.new()
+	leader_input.placeholder_text = "Имя главы выбранного государства"
+	card.add_child(leader_input)
+	var leader_button := _button("СОХРАНИТЬ ИМЯ РУКОВОДИТЕЛЯ")
+	card.add_child(leader_button)
 	var trade_button := _button("ПРЕДЛОЖИТЬ ТОРГОВОЕ СОГЛАШЕНИЕ")
 	var aid_button := _button("ОТПРАВИТЬ ГУМАНИТАРНУЮ ПОМОЩЬ • 50 млн")
 	card.add_child(trade_button)
@@ -390,6 +402,7 @@ func _build_diplomacy() -> void:
 		var relation: Dictionary = GameState.relations[index]
 		selected_diplomacy_id = str(relation.get("id", ""))
 		var trade_status := "соглашение действует" if bool(relation.get("trade", false)) else "нет торгового соглашения"
+		leader_input.text = str(relation.get("leader_name", "Не назначен"))
 		var neighbor_status := "Сухопутный сосед" if bool(relation.get("is_neighbor", false)) else "Другое государство"
 		relation_info.text = "%s\nОтношения: %d/100\nСтатус: %s\nТорговля: %s" % [
 			neighbor_status,
@@ -399,7 +412,9 @@ func _build_diplomacy() -> void:
 		]
 		trade_button.disabled = bool(relation.get("trade", false))
 		aid_button.disabled = GameState.country_state.treasury < 50.0
+		leader_button.pressed.disconnect_all() if leader_button.pressed.is_connected(func(): pass) else null
 	country_select.item_selected.connect(update_selection)
+	leader_button.pressed.connect(func(): GameState.appoint_foreign_leader(selected_diplomacy_id, leader_input.text))
 	trade_button.pressed.connect(func(): GameState.establish_trade(selected_diplomacy_id))
 	aid_button.pressed.connect(func(): GameState.send_humanitarian_aid(selected_diplomacy_id))
 	update_selection.call(0)
