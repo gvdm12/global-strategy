@@ -20,6 +20,7 @@ var political_course: String = "Сбалансированное развити�
 var monthly_income: float = 0.0
 var monthly_expenses: float = 0.0
 var trade_bonus: float = 0.0
+var policy_expense_modifier: float = 0.0
 var buildings: Array[Dictionary] = []
 var city_buildings: Dictionary = {}
 var relations: Array[Dictionary] = []
@@ -46,6 +47,7 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	monthly_income = 0.0
 	monthly_expenses = 0.0
 	trade_bonus = 0.0
+	policy_expense_modifier = 0.0
 	buildings.clear()
 	city_buildings.clear()
 	relations.clear()
@@ -93,9 +95,17 @@ func _calculate_budget() -> void:
 		return
 	var population_millions: float = country_state.population / 1000000.0
 	monthly_income = 35.0 + population_millions * tax_rate * 0.22 + country_state.industry * 0.55 + trade_bonus
-	monthly_expenses = 42.0 + population_millions * 1.15 + country_state.infrastructure * 0.24 + buildings.size() * 1.8
+	monthly_expenses = 42.0 + population_millions * 1.15 + country_state.infrastructure * 0.24 + buildings.size() * 1.8 + policy_expense_modifier
 	monthly_income = maxf(0.0, monthly_income)
 	monthly_expenses = maxf(0.0, monthly_expenses)
+
+func appoint_president(name: String) -> void:
+	var cleaned_name := name.strip_edges()
+	if cleaned_name.is_empty():
+		return
+	president_name = cleaned_name
+	_add_log("Назначен глава государства: %s." % president_name)
+	state_changed.emit()
 
 func set_tax_rate(value: int) -> void:
 	tax_rate = clampi(value, 5, 35)
@@ -111,20 +121,22 @@ func set_tax_rate(value: int) -> void:
 
 func apply_policy(policy: String) -> void:
 	political_course = policy
+	policy_expense_modifier = 0.0
 	match policy:
 		"Социальные инвестиции":
 			happiness = mini(100, happiness + 4)
 			government_trust = mini(100, government_trust + 3)
-			monthly_expenses += 8.0
+			policy_expense_modifier = 8.0
 		"Экономический рост":
 			country_state.industry = mini(100, country_state.industry + 3)
 			country_state.development = mini(100, country_state.development + 2)
 		"Инфраструктурное развитие":
 			country_state.infrastructure = mini(100, country_state.infrastructure + 4)
-			monthly_expenses += 5.0
+			policy_expense_modifier = 5.0
 		"Финансовая экономия":
-			monthly_expenses = maxf(0.0, monthly_expenses - 8.0)
+			policy_expense_modifier = -8.0
 			happiness = maxi(0, happiness - 1)
+	_calculate_budget()
 	_add_log("Правительство выбрало курс: %s." % policy)
 	state_changed.emit()
 
@@ -165,6 +177,11 @@ func build_in_city(city_name: String, building: Dictionary) -> bool:
 			country_state.infrastructure = mini(100, country_state.infrastructure + 3)
 		"research":
 			country_state.development = mini(100, country_state.development + 2)
+		"civil_protection":
+			country_state.infrastructure = mini(100, country_state.infrastructure + 2)
+			happiness = mini(100, happiness + 1)
+		"defense_industry":
+			country_state.industry = mini(100, country_state.industry + 2)
 	_calculate_budget()
 	_add_log("В городе %s построено: %s." % [city_name, str(building.get("name", "объект"))])
 	state_changed.emit()
@@ -234,6 +251,9 @@ func advance_month() -> void:
 		happiness = mini(100, happiness + 1)
 	if country_state.stability < 40:
 		government_trust = maxi(0, government_trust - 1)
+	var monthly_growth_rate: float = 0.00005 if happiness < 50 else 0.00008
+	var population_growth: int = maxi(0, roundi(country_state.population * monthly_growth_rate))
+	country_state.change_population(population_growth)
 	if active_research != "":
 		research_progress += 25
 		if research_progress >= 100:
