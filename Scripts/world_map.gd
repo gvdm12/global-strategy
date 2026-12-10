@@ -52,7 +52,7 @@ func _create_country_info_panel() -> void:
 
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(322, 230)
-	scroll.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scroll.mouse_filter = Control.MOUSE_FILTER_STOP
 	country_info_label = Label.new()
 	country_info_label.text = "Выберите страну на карте"
 	country_info_label.add_theme_color_override("font_color", Color("#f0e8d2"))
