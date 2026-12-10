@@ -411,7 +411,7 @@ func _build_diplomacy() -> void:
 		var trade_status := "соглашение действует" if bool(relation.get("trade", false)) else "нет торгового соглашения"
 		leader_input.text = str(relation.get("leader_name", "Не назначен"))
 		var neighbor_status := "Сухопутный сосед" if bool(relation.get("is_neighbor", false)) else "Другое государство"
-		relation_info.text = "%s\nОтношения: %d/100\nСтатус: %s\nТорговля: %s" % [
+		relation_info.text = "%s\nОтношения: %d/100\nГосударство: %s\nТорговля: %s" % [
 			neighbor_status,
 			roundi(_number_or(relation.get("relation", 50), 50.0)),
 			str(relation.get("name", "")),
