@@ -115,6 +115,8 @@ func _build_relations() -> void:
 		var foreign_id := str(profile.get("id", ""))
 		if foreign_id.is_empty() or foreign_id == country_state.country_id:
 			continue
+		var leader_value = current_leaders.get(foreign_id, {})
+		var leader: Dictionary = leader_value if typeof(leader_value) == TYPE_DICTIONARY else {}
 		relations.append({
 			"id": foreign_id,
 			"name": str(profile.get("name", "Неизвестная страна")),
@@ -123,11 +125,11 @@ func _build_relations() -> void:
 			"trade": false,
 			"trade_offer": false,
 			"aid_received": 0,
-			"leader_name": str(profile.get("leader_name", current_leaders.get(foreign_id, {}).get("head_of_state", "Не указано"))),
-			"head_of_state": str(current_leaders.get(foreign_id, {}).get("head_of_state", "")),
-			"head_of_state_title": str(current_leaders.get(foreign_id, {}).get("head_of_state_title", "Глава государства")),
-			"head_of_government": str(current_leaders.get(foreign_id, {}).get("head_of_government", "")),
-			"head_of_government_title": str(current_leaders.get(foreign_id, {}).get("head_of_government_title", "Глава правительства")),
+			"leader_name": str(profile.get("leader_name", leader.get("head_of_state", "Не указано"))),
+			"head_of_state": str(leader.get("head_of_state", "")),
+			"head_of_state_title": str(leader.get("head_of_state_title", "Глава государства")),
+			"head_of_government": str(leader.get("head_of_government", "")),
+			"head_of_government_title": str(leader.get("head_of_government_title", "Глава правительства")),
 			"is_neighbor": neighbor_ids.has(foreign_id),
 			"non_aggression": false,
 			"alliance": false,
