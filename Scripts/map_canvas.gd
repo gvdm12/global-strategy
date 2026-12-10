@@ -90,7 +90,7 @@ func _load_city_data() -> void:
 			"longitude": float(place.get("x", 0.0)),
 			"latitude": float(place.get("y", 0.0)),
 			"capital": false,
-			"population": int(place.get("p", 0))
+			"population": roundi(float(place.get("p", 0)))
 		})
 
 func _load_capital_data() -> void:
@@ -148,7 +148,7 @@ func _create_cached_map() -> void:
 		})
 
 	map_viewport = SubViewport.new()
-	map_viewport.size = Vector2i(maxi(1, int(map_size.x)), maxi(1, int(map_size.y)))
+	map_viewport.size = Vector2i(maxi(1, roundi(map_size.x)), maxi(1, roundi(map_size.y)))
 	map_viewport.transparent_bg = false
 	map_viewport.disable_3d = true
 	map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -224,7 +224,7 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 
 	if zoom_level >= 2.5:
 		for city in city_points:
-			if int(city["population"]) < minimum_city_population:
+			if roundi(float(city["population"])) < minimum_city_population:
 				continue
 			var point := _geographic_to_screen(
 				float(city["longitude"]),
