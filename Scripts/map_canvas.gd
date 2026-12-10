@@ -66,6 +66,9 @@ func _load_country_data() -> void:
 				if coordinate.size() >= 2:
 					points.append(Vector2(float(coordinate[0]), float(coordinate[1])))
 
+			if points.size() > 3 and points[0].is_equal_approx(points[points.size() - 1]):
+				points.remove_at(points.size() - 1)
+
 			if points.size() >= 3:
 				country_shapes.append({
 					"name": country_name,
@@ -92,7 +95,9 @@ func _draw() -> void:
 		var screen_points := PackedVector2Array()
 		for point in source_points:
 			screen_points.append(_project_point(point, map_rect))
-		draw_colored_polygon(screen_points, country["color"])
+		var triangle_indices := Geometry2D.triangulate_polygon(screen_points)
+		if triangle_indices.size() >= 3:
+			draw_polygon(screen_points, PackedColorArray([country["color"]]), PackedVector2Array(), triangle_indices)
 		projected_shapes.append({"points": screen_points})
 
 	_draw_map_grain(map_rect)
@@ -116,21 +121,15 @@ func _project_point(longitude_latitude: Vector2, map_rect: Rect2) -> Vector2:
 	return center + map_offset + (point - center) * zoom_level
 
 func _draw_ocean_details(map_rect: Rect2) -> void:
-	var transformed_rect := Rect2(
-		size * 0.5 + map_offset + (map_rect.position - size * 0.5) * zoom_level,
-		map_rect.size * zoom_level
-	)
 	var grid_color := Color("#d4d5c3")
 	grid_color.a = 0.10
 
 	for longitude in range(-150, 181, 30):
-		var x := (longitude + 180.0) / 360.0 * map_rect.size.x
 		var top := _project_point(Vector2(longitude, 90.0), map_rect)
 		var bottom := _project_point(Vector2(longitude, -90.0), map_rect)
 		draw_line(top, bottom, grid_color, 1.0)
 
 	for latitude in range(-60, 91, 30):
-		var y := (90.0 - latitude) / 180.0 * map_rect.size.y
 		var left := _project_point(Vector2(-180.0, latitude), map_rect)
 		var right := _project_point(Vector2(180.0, latitude), map_rect)
 		draw_line(left, right, grid_color, 1.0)
