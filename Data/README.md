@@ -1,9 +1,12 @@
 # World map data
 
-`world_countries.json` contains simplified country polygons derived from Natural Earth Admin 0 Countries at 1:50m scale.
+- `world_countries.txt`: simplified country polygons derived from Natural Earth Admin 0 Countries at 1:110m scale.
+- `world_cities.json`: capitals and major populated places derived from Natural Earth Populated Places at 1:110m, with a small set of capital coordinates added for countries not represented in that layer.
 
-- Source: https://www.naturalearthdata.com/
-- Dataset: Natural Earth 1:50m Admin 0 Countries
-- License: public domain
+Sources:
+- https://www.naturalearthdata.com/
+- https://github.com/nvkelso/natural-earth-vector
 
-The data is used for the in-game world map. Borders are geographic reference data and may not represent every disputed boundary or current political claim.
+License: Natural Earth data is public domain.
+
+The data is used for the in-game world map, country selection, capital markers and major-city labels. Borders are geographic reference data and may not represent every disputed boundary or current political claim.
