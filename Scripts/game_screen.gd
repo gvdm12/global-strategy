@@ -24,6 +24,7 @@ var page_panel: PanelContainer
 var map_view: Control
 var current_page := "Обзор"
 var selected_city: String = ""
+var selected_diplomacy_id: String = ""
 var available_cities: Array[String] = []
 
 func _number_or(value: Variant, fallback: float) -> float:
@@ -382,12 +383,12 @@ func _build_diplomacy() -> void:
 	var aid_button := _button("ОТПРАВИТЬ ГУМАНИТАРНУЮ ПОМОЩЬ • 50 млн")
 	card.add_child(trade_button)
 	card.add_child(aid_button)
-	var selected_relation_id := str(GameState.relations[0].get("id", ""))
+	selected_diplomacy_id = str(GameState.relations[0].get("id", ""))
 	var update_selection := func(index: int) -> void:
 		if index < 0 or index >= GameState.relations.size():
 			return
 		var relation: Dictionary = GameState.relations[index]
-		selected_relation_id = str(relation.get("id", ""))
+		selected_diplomacy_id = str(relation.get("id", ""))
 		var trade_status := "соглашение действует" if bool(relation.get("trade", false)) else "нет торгового соглашения"
 		var neighbor_status := "Сухопутный сосед" if bool(relation.get("is_neighbor", false)) else "Другое государство"
 		relation_info.text = "%s\nОтношения: %d/100\nСтатус: %s\nТорговля: %s" % [
@@ -399,8 +400,8 @@ func _build_diplomacy() -> void:
 		trade_button.disabled = bool(relation.get("trade", false))
 		aid_button.disabled = GameState.country_state.treasury < 50.0
 	country_select.item_selected.connect(update_selection)
-	trade_button.pressed.connect(func(): GameState.establish_trade(selected_relation_id))
-	aid_button.pressed.connect(func(): GameState.send_humanitarian_aid(selected_relation_id))
+	trade_button.pressed.connect(func(): GameState.establish_trade(selected_diplomacy_id))
+	aid_button.pressed.connect(func(): GameState.send_humanitarian_aid(selected_diplomacy_id))
 	update_selection.call(0)
 	var info := _card("ДИПЛОМАТИЧЕСКАЯ СИСТЕМА")
 	info.add_child(_label("В этой версии доступны торговые соглашения и гуманитарные программы со всеми странами из базы. Значения отношений — игровые, не отражают реальные дипломатические позиции.", 13, "#aebfbd"))
