@@ -293,7 +293,6 @@ func _draw_country_names(map_size: Vector2, transform_origin: Vector2, font: Fon
 		var polygon_height := (max_y - min_y) / 180.0 * map_size.y * zoom_level
 		if polygon_width < 38.0 or polygon_height < 12.0:
 			continue
-		labelled[country_name] = true
 		center /= points.size()
 		var position := _geographic_to_screen(center.x, center.y, map_size, transform_origin)
 		if not _point_is_visible(position):
@@ -309,6 +308,7 @@ func _draw_country_names(map_size: Vector2, transform_origin: Vector2, font: Fon
 		draw_string(font, position + Vector2(-label_size.x * 0.5 + 1.0, 1.0), country_name, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#f0ead8", 0.8))
 		draw_string(font, position + Vector2(-label_size.x * 0.5, 0.0), country_name, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, label_color)
 		occupied_labels.append(label_rect)
+		labelled[country_name] = true
 
 func _geographic_to_screen(longitude: float, latitude: float, map_size: Vector2, transform_origin: Vector2) -> Vector2:
 	var local_point := Vector2(
