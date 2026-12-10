@@ -16,30 +16,43 @@ var infrastructure: int = 50
 var treasury: float = 0.0
 var resources: Array = []
 
+static func _number_or(value: Variant, fallback: float) -> float:
+	var value_type := typeof(value)
+	if value_type == TYPE_INT or value_type == TYPE_FLOAT:
+		return value
+	if value_type == TYPE_STRING:
+		var text_value: String = value
+		if text_value.is_valid_float():
+			return text_value.to_float()
+	return fallback
+
 static func from_profile(profile: Dictionary) -> CountryState:
 	var state := CountryState.new()
 	state.country_id = str(profile.get("id", ""))
 	state.country_name = str(profile.get("name", ""))
-	state.population = roundi(profile.get("population", 0))
-	state.area_km2 = profile.get("area_km2", 0.0)
+	state.population = roundi(_number_or(profile.get("population", null), 0.0))
+	state.area_km2 = _number_or(profile.get("area_km2", null), 0.0)
 
-	var economy: Dictionary = profile.get("economy", {})
+	var economy_value = profile.get("economy", {})
+	var economy: Dictionary = economy_value if typeof(economy_value) == TYPE_DICTIONARY else {}
 	var gdp_value = economy.get("gdp_usd", null)
 	if gdp_value != null:
-		state.gdp_usd = gdp_value
-	state.gdp_year = roundi(economy.get("gdp_year", 0))
+		state.gdp_usd = _number_or(gdp_value, -1.0)
+	state.gdp_year = roundi(_number_or(economy.get("gdp_year", null), 0.0))
 	var unemployment_value = economy.get("unemployment_percent", null)
 	if unemployment_value != null:
-		state.unemployment_percent = unemployment_value
+		state.unemployment_percent = _number_or(unemployment_value, -1.0)
 
-	var gameplay: Dictionary = profile.get("gameplay", {})
-	state.stability = roundi(gameplay.get("stability", 50))
-	state.development = roundi(gameplay.get("development", 50))
-	state.industry = roundi(gameplay.get("industry", 50))
-	state.agriculture = roundi(gameplay.get("agriculture", 50))
-	state.infrastructure = roundi(gameplay.get("infrastructure", 50))
-	state.treasury = gameplay.get("treasury", 0.0)
-	state.resources = profile.get("resources", []).duplicate(true)
+	var gameplay_value = profile.get("gameplay", {})
+	var gameplay: Dictionary = gameplay_value if typeof(gameplay_value) == TYPE_DICTIONARY else {}
+	state.stability = roundi(_number_or(gameplay.get("stability", null), 50.0))
+	state.development = roundi(_number_or(gameplay.get("development", null), 50.0))
+	state.industry = roundi(_number_or(gameplay.get("industry", null), 50.0))
+	state.agriculture = roundi(_number_or(gameplay.get("agriculture", null), 50.0))
+	state.infrastructure = roundi(_number_or(gameplay.get("infrastructure", null), 50.0))
+	state.treasury = _number_or(gameplay.get("treasury", null), 0.0)
+	var resources_value = profile.get("resources", [])
+	state.resources = resources_value.duplicate(true) if typeof(resources_value) == TYPE_ARRAY else []
 	return state
 
 func change_population(amount: int) -> void:
