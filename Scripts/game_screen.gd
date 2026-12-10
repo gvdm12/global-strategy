@@ -298,7 +298,6 @@ func _build_construction() -> void:
 		build_button.pressed.connect(_on_build_requested.bind(building.duplicate(true)))
 		row.add_child(build_button)
 		card.add_child(row)
-	page_body.add_child(card)
 	var built := _card("УЖЕ ПОСТРОЕНО")
 	if GameState.buildings.is_empty():
 		built.add_child(_label("Пока нет построенных объектов.", 13, "#aebfbd"))
@@ -326,7 +325,6 @@ func _build_diplomacy() -> void:
 			actions.add_child(aid_button)
 			row.add_child(actions)
 			card.add_child(row)
-	page_body.add_child(card)
 
 func _build_research() -> void:
 	var card := _card("ТЕХНОЛОГИИ И ИССЛЕДОВАНИЯ")
@@ -350,7 +348,6 @@ func _build_research() -> void:
 		research_button.pressed.connect(GameState.start_research.bind(id))
 		row.add_child(research_button)
 		card.add_child(row)
-	page_body.add_child(card)
 	var completed := _card("ИЗУЧЕННЫЕ ТЕХНОЛОГИИ")
 	completed.add_child(_label(", ".join(GameState.completed_research) if not GameState.completed_research.is_empty() else "Пока нет завершённых исследований.", 13, "#b8c8c6"))
 
