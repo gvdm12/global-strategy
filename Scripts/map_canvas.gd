@@ -178,12 +178,25 @@ func _load_profile_metrics() -> void:
 func _refresh_map_metrics() -> void:
 	if GameState.country_state == null:
 		return
+	for profile in GameState.country_profiles:
+		if typeof(profile) != TYPE_DICTIONARY:
+			continue
+		var country_id := str(profile.get("id", ""))
+		var map_name := str(profile.get("map_name", profile.get("name", "")))
+		var world_state: Dictionary = GameState.world_states.get(country_id, {})
+		if world_state.is_empty() or not country_metrics.has(map_name):
+			continue
+		var metrics: Dictionary = country_metrics[map_name]
+		metrics["population_raw"] = _number_or(world_state.get("population", metrics.get("population_raw", 0)), 0.0)
+		metrics["development"] = _number_or(world_state.get("development", metrics.get("development", 45.0)), 45.0)
+		metrics["economy"] = _number_or(world_state.get("economy_index", metrics.get("economy", 45.0)), 45.0)
+		country_metrics[map_name] = metrics
 	for relation in GameState.relations:
-		var map_name := str(relation.get("map_name", ""))
-		if country_metrics.has(map_name):
-			var metrics: Dictionary = country_metrics[map_name]
-			metrics["diplomacy"] = _number_or(relation.get("relation", 50), 50.0)
-			country_metrics[map_name] = metrics
+		var relation_map_name := str(relation.get("map_name", ""))
+		if country_metrics.has(relation_map_name):
+			var relation_metrics: Dictionary = country_metrics[relation_map_name]
+			relation_metrics["diplomacy"] = _number_or(relation.get("relation", 50), 50.0)
+			country_metrics[relation_map_name] = relation_metrics
 	var own_name := str(GameState.country_profile.get("map_name", GameState.country_state.country_name))
 	var own_population := float(GameState.country_state.population)
 	var max_population := maxf(1.0, own_population)
