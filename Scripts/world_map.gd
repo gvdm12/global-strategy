@@ -2,6 +2,7 @@ extends Control
 
 const MAIN_MENU_SCENE := "res://MainMenu.tscn"
 const PROFILES_PATH := "res://Data/world_country_profiles.json"
+const COUNTRY_STATE_MODEL = preload("res://Scripts/country_state.gd")
 
 @onready var map_canvas: Node = $MapCanvas
 @onready var zoom_in_button: Button = $Interface/ZoomInButton
@@ -10,6 +11,7 @@ const PROFILES_PATH := "res://Data/world_country_profiles.json"
 
 var country_profiles: Array[Dictionary] = []
 var country_info_label: Label
+var selected_country_state: CountryState
 
 func _ready() -> void:
 	zoom_in_button.pressed.connect(_zoom_in)
@@ -48,12 +50,17 @@ func _create_country_info_panel() -> void:
 	style.content_margin_bottom = 10
 	panel.add_theme_stylebox_override("panel", style)
 
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(322, 230)
+	scroll.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	country_info_label = Label.new()
 	country_info_label.text = "Выберите страну на карте"
 	country_info_label.add_theme_color_override("font_color", Color("#f0e8d2"))
 	country_info_label.add_theme_font_size_override("font_size", 13)
 	country_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	panel.add_child(country_info_label)
+	country_info_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(country_info_label)
+	panel.add_child(scroll)
 	add_child(panel)
 
 func _on_country_selected(country_name: String) -> void:
@@ -64,18 +71,19 @@ func _on_country_selected(country_name: String) -> void:
 			break
 
 	if profile.is_empty():
+		selected_country_state = null
 		country_info_label.text = "%s\nПрофиль страны пока не добавлен." % country_name
 		return
 
+	selected_country_state = COUNTRY_STATE_MODEL.from_profile(profile)
+	var state := selected_country_state
 	var capital := str(profile.get("capital", "Не указана"))
-	var population_value = profile.get("population", null)
-	var area_value = profile.get("area_km2", null)
 	var population_text := "нет данных"
 	var area_text := "нет данных"
-	if population_value != null:
-		population_text = _format_integer(int(population_value)) + " чел. (оценка GeoNames)"
-	if area_value != null:
-		area_text = _format_integer(int(area_value)) + " км²"
+	if state.population > 0:
+		population_text = _format_integer(state.population) + " чел. (оценка GeoNames)"
+	if state.area_km2 > 0.0:
+		area_text = _format_integer(int(round(state.area_km2))) + " км²"
 
 	var currency: Dictionary = profile.get("currency", {})
 	var currency_text := str(currency.get("name", "не указана"))
@@ -92,9 +100,26 @@ func _on_country_selected(country_name: String) -> void:
 	for centre in other_centres:
 		centres_text += "\n• %s — %s" % [str(centre.get("name", "")), _role_name(str(centre.get("role", "")))]
 
-	var gameplay: Dictionary = profile.get("gameplay", {})
 	var government_value = profile.get("government_system", null)
-	var government := "данные уточняются" if government_value == null or str(government_value) == "" else str(government_value)
+	var government := "нет проверенных данных" if government_value == null or str(government_value) == "" else str(government_value)
+
+	var economy_text := "ВВП: нет проверенных данных"
+	if state.gdp_usd >= 0.0:
+		economy_text = "ВВП: " + _format_integer(int(round(state.gdp_usd))) + " USD"
+		if state.gdp_year > 0:
+			economy_text += " (" + str(state.gdp_year) + ")"
+	if state.unemployment_percent >= 0.0:
+		economy_text += "\nБезработица: " + str(snappedf(state.unemployment_percent, 0.1)) + "%"
+
+	var resources_text := "нет подтверждённых данных"
+	if not state.resources.is_empty():
+		resources_text = ""
+		for resource in state.resources:
+			if typeof(resource) == TYPE_DICTIONARY:
+				resources_text += "\n• " + str(resource.get("name", resource.get("id", "Ресурс")))
+			else:
+				resources_text += "\n• " + str(resource)
+
 	var status := str(profile.get("status", ""))
 	var result := "%s\nСтолица: %s\nНаселение: %s\nПлощадь: %s\nВалюта: %s\nСоседи: %s" % [
 		country_name, capital, population_text, area_text, currency_text, neighbor_text
@@ -104,15 +129,13 @@ func _on_country_selected(country_name: String) -> void:
 	if status != "":
 		result += "\nСтатус: " + status
 	result += "\n\nПолитическая система: " + government
-	result += "\nЭкономические показатели: готовятся к подключению"
+	result += "\n\nЭкономика:\n" + economy_text
+	result += "\nРесурсы: " + resources_text
 	result += "\n\nИгровые параметры (стартовые):"
-	result += "\nСтабильность: %d  •  Развитие: %d" % [
-		int(gameplay.get("stability", 50)), int(gameplay.get("development", 50))
-	]
-	result += "\nПромышленность: %d  •  Сельское хозяйство: %d" % [
-		int(gameplay.get("industry", 50)), int(gameplay.get("agriculture", 50))
-	]
-	result += "\nИнфраструктура: %d" % int(gameplay.get("infrastructure", 50))
+	result += "\nСтабильность: %d  •  Развитие: %d" % [state.stability, state.development]
+	result += "\nПромышленность: %d  •  Сельское хозяйство: %d" % [state.industry, state.agriculture]
+	result += "\nИнфраструктура: %d" % state.infrastructure
+	result += "\nИгровая казна: " + _format_integer(int(round(state.treasury)))
 	country_info_label.text = result
 
 func _role_name(role: String) -> String:
