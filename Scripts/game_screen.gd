@@ -486,9 +486,8 @@ func _build_construction() -> void:
 
 func _build_diplomacy() -> void:
 	var card := _card("МЕЖДУНАРОДНЫЕ ОТНОШЕНИЯ")
-	card.add_child(_label("Выбери любое государство. Дипломатические действия доступны не только соседям.", 13, "#aebfbd"))
 	if GameState.relations.is_empty():
-		card.add_child(_label("Нет доступных государств для дипломатии.", 14, "#e4e9e1"))
+		card.add_child(_label("Нет доступных государств для дипломатии.", 12, "#e4e9e1"))
 		return
 	var country_select := OptionButton.new()
 	country_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -496,21 +495,22 @@ func _build_diplomacy() -> void:
 		var prefix := "СОСЕД • " if bool(relation.get("is_neighbor", false)) else ""
 		country_select.add_item(prefix + str(relation.get("name", "Государство")))
 	card.add_child(country_select)
-	var relation_info := _label("", 12, "#e4e9e1")
+	var relation_info := _label("", 11, "#e4e9e1")
 	card.add_child(relation_info)
-	var leader_input := LineEdit.new()
-	leader_input.placeholder_text = "Имя главы выбранного государства"
-	card.add_child(leader_input)
-	var leader_button := _button("СОХРАНИТЬ ИМЯ РУКОВОДИТЕЛЯ")
-	card.add_child(leader_button)
-	var trade_button := _button("ПРЕДЛОЖИТЬ ТОРГОВОЕ СОГЛАШЕНИЕ")
-	var nap_button := _button("ПРЕДЛОЖИТЬ ПАКТ О НЕНАПАДЕНИИ")
-	var alliance_button := _button("ПРЕДЛОЖИТЬ СОЮЗ")
-	var aid_button := _button("ОТПРАВИТЬ ГУМАНИТАРНУЮ ПОМОЩЬ • 50 млн")
-	card.add_child(trade_button)
-	card.add_child(nap_button)
-	card.add_child(alliance_button)
-	card.add_child(aid_button)
+	var trade_button := _button("ТОРГОВЛЯ")
+	var nap_button := _button("ПАКТ О НЕНАПАДЕНИИ")
+	var alliance_button := _button("СОЮЗ")
+	var aid_button := _button("ПОМОЩЬ • 50")
+	var actions := GridContainer.new()
+	actions.columns = 2
+	actions.add_theme_constant_override("h_separation", 6)
+	actions.add_theme_constant_override("v_separation", 5)
+	for action_button in [trade_button, nap_button, alliance_button, aid_button]:
+		action_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		action_button.custom_minimum_size.y = 30
+		action_button.add_theme_font_size_override("font_size", 9)
+		actions.add_child(action_button)
+	card.add_child(actions)
 	var selected_index := 0
 	for index in range(GameState.relations.size()):
 		if str(GameState.relations[index].get("id", "")) == selected_diplomacy_id:
@@ -523,11 +523,10 @@ func _build_diplomacy() -> void:
 			return
 		var relation: Dictionary = GameState.relations[index]
 		selected_diplomacy_id = str(relation.get("id", ""))
-		var trade_status := "есть" if bool(relation.get("trade", false)) else ("предложение ожидает решения" if bool(relation.get("trade_offer", false)) else "нет")
-		trade_button.text = "ПРИНЯТЬ ТОРГОВОЕ ПРЕДЛОЖЕНИЕ" if bool(relation.get("trade_offer", false)) else "ПРЕДЛОЖИТЬ ТОРГОВОЕ СОГЛАШЕНИЕ"
+		var trade_status := "есть" if bool(relation.get("trade", false)) else ("входящее предложение" if bool(relation.get("trade_offer", false)) else "нет")
+		trade_button.text = "ПРИНЯТЬ ТОРГОВЛЮ" if bool(relation.get("trade_offer", false)) else "ТОРГОВЛЯ"
 		var nap_status := "есть" if bool(relation.get("non_aggression", false)) else "нет"
 		var alliance_status := "есть" if bool(relation.get("alliance", false)) else "нет"
-		leader_input.text = str(relation.get("leader_name", "Не назначен"))
 		var neighbor_status := "Сухопутный сосед" if bool(relation.get("is_neighbor", false)) else "Другое государство"
 		var world_state := GameState.get_world_state_for_map_name(str(relation.get("map_name", "")))
 		var population_text := _format_number(roundi(_number_or(world_state.get("population", 0), 0.0))) if not world_state.is_empty() else "нет данных"
@@ -539,8 +538,8 @@ func _build_diplomacy() -> void:
 		var government_title := str(relation.get("head_of_government_title", "Глава правительства"))
 		var leaders_text := state_title + ": " + (state_leader if not state_leader.is_empty() else "нет данных")
 		if not government_leader.is_empty() and government_leader != state_leader:
-			leaders_text += "\n" + government_title + ": " + government_leader
-		relation_info.text = "%s\n%s\nОтношения: %d/100   •   Развитие: %s/100\nНаселение: %s\nЭкономический индекс: %s\nТорговля: %s   •   Пакт: %s   •   Союз: %s\nПоследнее действие: %s" % [
+			leaders_text += "  •  " + government_title + ": " + government_leader
+		relation_info.text = "%s\n%s\nОтношения %d/100  •  Развитие %s/100\nНаселение %s  •  Экономика %s\nТорговля %s  •  Пакт %s  •  Союз %s" % [
 			neighbor_status,
 			leaders_text,
 			roundi(_number_or(relation.get("relation", 50), 50.0)),
@@ -549,24 +548,19 @@ func _build_diplomacy() -> void:
 			economy_text,
 			trade_status,
 			nap_status,
-			alliance_status,
-			str(relation.get("last_action", "Нет соглашений"))
+			alliance_status
 		]
 		trade_button.disabled = bool(relation.get("trade", false))
 		nap_button.disabled = bool(relation.get("non_aggression", false))
 		alliance_button.disabled = bool(relation.get("alliance", false)) or not bool(relation.get("trade", false)) or not bool(relation.get("non_aggression", false))
 		aid_button.disabled = GameState.country_state.treasury < 50.0
 	country_select.item_selected.connect(update_selection)
-	leader_button.pressed.connect(func(): GameState.appoint_foreign_leader(selected_diplomacy_id, leader_input.text))
 	trade_button.pressed.connect(func(): GameState.establish_trade(selected_diplomacy_id))
 	nap_button.pressed.connect(func(): GameState.sign_non_aggression(selected_diplomacy_id))
 	alliance_button.pressed.connect(func(): GameState.form_alliance(selected_diplomacy_id))
 	aid_button.pressed.connect(func(): GameState.send_humanitarian_aid(selected_diplomacy_id))
 	country_select.select(selected_index)
 	update_selection.call(selected_index)
-	# Keep the selected-country inspector focused on actionable information.
-	# The explanatory paragraph was removed because it pushed the action buttons below the fold.
-
 
 func _on_campaign_country_selected(country_name: String) -> void:
 	var own_country := str(GameState.country_profile.get("map_name", GameState.country_state.country_name))
@@ -592,7 +586,7 @@ func _on_region_selected(region_id: String, _region_name: String) -> void:
 
 func _build_regions() -> void:
 	var summary := _card("РЕГИОНЫ И ПРОВИНЦИИ")
-	summary.add_child(_label("Управление территориями, налогами и развитием регионов.", 11, "#aebfbd"))
+	summary.add_child(_label("Население — расчётное распределение по точкам городов; это не перепись населения.", 10, "#aebfbd"))
 	var owned_count := 0
 	var regional_population := 0
 	for region_value in GameState.region_states.values():
