@@ -90,6 +90,7 @@ func _build_relations() -> void:
 			"relation": 50,
 			"trade": false,
 			"aid_received": 0,
+			"leader_name": str(profile.get("leader_name", "Не назначен")),
 			"is_neighbor": neighbor_ids.has(foreign_id)
 		})
 
@@ -119,6 +120,25 @@ func appoint_president(name: String) -> void:
 	president_name = cleaned_name
 	_add_log("Назначен глава государства: %s." % president_name)
 	state_changed.emit()
+
+func set_government_name(name: String) -> void:
+	var cleaned_name := name.strip_edges()
+	if cleaned_name.is_empty():
+		return
+	government_name = cleaned_name
+	_add_log("Сформировано правительство: %s." % government_name)
+	state_changed.emit()
+
+func appoint_foreign_leader(country_id: String, name: String) -> void:
+	var cleaned_name := name.strip_edges()
+	if cleaned_name.is_empty():
+		return
+	for relation in relations:
+		if str(relation.get("id", "")) == country_id:
+			relation["leader_name"] = cleaned_name
+			_add_log("В игровой кампании назначен руководитель государства: %s." % str(relation.get("name", "")))
+			state_changed.emit()
+			return
 
 func set_tax_rate(value: int) -> void:
 	tax_rate = clampi(value, 5, 35)
