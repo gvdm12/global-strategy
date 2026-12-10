@@ -1,12 +1,16 @@
-# World map data
+# World map and country data
 
-- `world_countries.txt`: simplified country polygons derived from Natural Earth Admin 0 Countries at 1:110m scale.
-- `world_cities.json`: capitals and major populated places derived from Natural Earth Populated Places at 1:110m, with a small set of capital coordinates added for countries not represented in that layer.
+## Geographic layers
+- `world_countries.txt` — simplified Natural Earth Admin 0 country polygons, 1:110m.
+- `world_cities.json` — major populated places from Natural Earth Populated Places, 1:110m.
+- `current_capitals.json` — current capital markers and selected additional government seats. Moved-capital corrections and multi-seat arrangements are reviewed separately from the older populated-place layer.
+- `world_country_profiles.json` — country/area identity, reference population estimate, area, currency, languages, land-neighbor codes, capital, and initial game-state attributes.
 
-Sources:
-- https://www.naturalearthdata.com/
-- https://github.com/nvkelso/natural-earth-vector
+## Sources and limitations
+- Natural Earth: https://www.naturalearthdata.com/ — public domain.
+- GeoNames: https://download.geonames.org/export/dump/ — CC BY 4.0; country reference snapshot captured 2026-07-20.
+- CIA World Factbook: https://www.cia.gov/the-world-factbook/ — use public-domain structured fields when added to the project.
 
-License: Natural Earth data is public domain.
+Population values in the current profile file are GeoNames reference estimates, not live census values. City points are a generalized cartographic selection and do not include every settlement. Some states and territories have disputed or partially recognized status; the map records geographic display entities without making a diplomatic recognition claim.
 
-The data is used for the in-game world map, country selection, capital markers and major-city labels. Borders are geographic reference data and may not represent every disputed boundary or current political claim.
+Capital corrections include Burundi (Gitega), Kazakhstan (Astana), Equatorial Guinea (Ciudad de la Paz, designated by Decree-Law 1/2026 on 2 January 2026), Japan (Tokyo), Philippines (Manila), Chile (Santiago), Morocco (Rabat), Palau (Ngerulmud), and other reviewed moved-capital or multi-seat cases.
