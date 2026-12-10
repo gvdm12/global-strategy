@@ -20,6 +20,9 @@ var page_body: VBoxContainer
 var top_stats: Label
 var date_label: Label
 var log_body: VBoxContainer
+var page_panel: PanelContainer
+var map_view: Control
+var current_page := "Обзор"
 var selected_city: String = ""
 var available_cities: Array[String] = []
 
@@ -37,10 +40,11 @@ func _ready() -> void:
 	if GameState.country_state == null:
 		get_tree().change_scene_to_file(MAIN_MENU_SCENE)
 		return
-	GameState.state_changed.connect(_refresh_current_page)
+	if not GameState.state_changed.is_connected(_refresh_current_page):
+		GameState.state_changed.connect(_refresh_current_page)
 	_load_cities()
 	_build_interface()
-	_show_page("Обзор")
+	_refresh_header()
 
 func _load_cities() -> void:
 	var capital := str(GameState.country_profile.get("capital", "Столица"))
@@ -66,109 +70,134 @@ func _load_cities() -> void:
 	selected_city = capital
 
 func _build_interface() -> void:
-	var background := ColorRect.new()
-	background.color = Color("#101c27")
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(background)
+	# The world map is the permanent game board, not a separate menu page.
+	map_view = Control.new()
+	map_view.set_script(MAP_CANVAS_SCRIPT)
+	map_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	map_view.mouse_filter = Control.MOUSE_FILTER_STOP
+	map_view.set("selected_country", str(GameState.country_profile.get("map_name", GameState.country_state.country_name)))
+	add_child(map_view)
 
-	var root := VBoxContainer.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.offset_left = 16
-	root.offset_top = 14
-	root.offset_right = -16
-	root.offset_bottom = -14
-	root.add_theme_constant_override("separation", 10)
-	add_child(root)
-
+	# Compact top HUD.
 	var header := PanelContainer.new()
-	header.custom_minimum_size.y = 76
-	_apply_panel_style(header, "#1a2b38", "#47616d")
-	root.add_child(header)
+	header.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	header.offset_left = 14
+	header.offset_top = 12
+	header.offset_right = -14
+	header.offset_bottom = 76
+	header.mouse_filter = Control.MOUSE_FILTER_STOP
+	_apply_panel_style(header, "#172632", "#60727a")
+	add_child(header)
 	var header_row := HBoxContainer.new()
 	header_row.add_theme_constant_override("separation", 18)
 	header.add_child(header_row)
-
-	var title_column := VBoxContainer.new()
-	title_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header_row.add_child(title_column)
-	var country_title := _label(GameState.country_state.country_name.to_upper(), 21, "#f2f0e7")
-	title_column.add_child(country_title)
-	date_label = _label("", 12, "#9bb6bd")
-	title_column.add_child(date_label)
-	top_stats = _label("", 14, "#d4e0dc")
+	var identity := VBoxContainer.new()
+	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	identity.add_child(_label(GameState.country_state.country_name.to_upper(), 19, "#f2f0e7"))
+	date_label = _label("", 11, "#a9c1c3")
+	identity.add_child(date_label)
+	header_row.add_child(identity)
+	top_stats = _label("", 13, "#e0e7dc")
 	top_stats.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header_row.add_child(top_stats)
-
-	var advance_button := _button("ЗАВЕРШИТЬ МЕСЯЦ  →")
-	advance_button.custom_minimum_size = Vector2(210, 46)
+	var advance_button := _button("▶  Следующий месяц")
+	advance_button.custom_minimum_size = Vector2(158, 38)
 	advance_button.pressed.connect(func(): GameState.advance_month())
 	header_row.add_child(advance_button)
 
-	var main_row := HBoxContainer.new()
-	main_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	main_row.add_theme_constant_override("separation", 10)
-	root.add_child(main_row)
-
+	# Left-side navigation, like a grand-strategy map toolbar.
 	var navigation_panel := PanelContainer.new()
-	navigation_panel.custom_minimum_size.x = 205
-	_apply_panel_style(navigation_panel, "#172632", "#344d5b")
-	main_row.add_child(navigation_panel)
+	navigation_panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	navigation_panel.offset_left = 14
+	navigation_panel.offset_top = 92
+	navigation_panel.offset_right = 174
+	navigation_panel.offset_bottom = -18
+	navigation_panel.custom_minimum_size.x = 160
+	navigation_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_apply_panel_style(navigation_panel, "#172632", "#60727a")
+	add_child(navigation_panel)
 	var navigation := VBoxContainer.new()
-	navigation.add_theme_constant_override("separation", 7)
+	navigation.add_theme_constant_override("separation", 5)
 	navigation_panel.add_child(navigation)
-	navigation.add_child(_label("ГОСУДАРСТВО", 12, "#83aeb5"))
-	for page in ["Карта", "Обзор", "Политика", "Экономика", "Города", "Строительство", "Дипломатия", "Исследования"]:
+	navigation.add_child(_label("УПРАВЛЕНИЕ", 11, "#91b8bd"))
+	for page in ["Обзор", "Политика", "Экономика", "Города", "Строительство", "Дипломатия", "Исследования"]:
 		var nav_button := _button(page)
 		nav_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nav_button.custom_minimum_size.y = 34
 		nav_button.pressed.connect(_show_page.bind(page))
 		navigation.add_child(nav_button)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	navigation.add_child(spacer)
+	var close_panel_button := _button("Скрыть панель")
+	close_panel_button.pressed.connect(func(): page_panel.visible = false)
+	navigation.add_child(close_panel_button)
 	var back_button := _button("← Выбор страны")
 	back_button.pressed.connect(func(): get_tree().change_scene_to_file("res://WorldMap.tscn"))
 	navigation.add_child(back_button)
 
-	var center_panel := PanelContainer.new()
-	center_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_apply_panel_style(center_panel, "#172632", "#344d5b")
-	main_row.add_child(center_panel)
-	var center_scroll := ScrollContainer.new()
-	center_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	center_panel.add_child(center_scroll)
+	# Context window overlays the map only when a menu is opened.
+	page_panel = PanelContainer.new()
+	page_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	page_panel.offset_left = -404
+	page_panel.offset_top = 92
+	page_panel.offset_right = -14
+	page_panel.offset_bottom = -18
+	page_panel.custom_minimum_size.x = 390
+	page_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_apply_panel_style(page_panel, "#172632", "#60727a")
+	add_child(page_panel)
+	var panel_column := VBoxContainer.new()
+	panel_column.add_theme_constant_override("separation", 8)
+	page_panel.add_child(panel_column)
+	var panel_header := HBoxContainer.new()
+	panel_header.add_theme_constant_override("separation", 8)
+	panel_column.add_child(panel_header)
+	page_title = _label("ОБЗОР", 17, "#f2f0e7")
+	page_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel_header.add_child(page_title)
+	var close_button := _button("✕")
+	close_button.custom_minimum_size = Vector2(38, 32)
+	close_button.pressed.connect(func(): page_panel.visible = false)
+	panel_header.add_child(close_button)
+	var divider := HSeparator.new()
+	panel_column.add_child(divider)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel_column.add_child(scroll)
 	page_body = VBoxContainer.new()
 	page_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page_body.add_theme_constant_override("separation", 12)
-	center_scroll.add_child(page_body)
+	scroll.add_child(page_body)
+	page_panel.visible = false
 
-	var log_panel := PanelContainer.new()
-	log_panel.custom_minimum_size.x = 245
-	_apply_panel_style(log_panel, "#172632", "#344d5b")
-	main_row.add_child(log_panel)
-	var log_column := VBoxContainer.new()
-	log_column.add_theme_constant_override("separation", 8)
-	log_panel.add_child(log_column)
-	log_column.add_child(_label("СОБЫТИЯ", 13, "#83aeb5"))
+	# A restrained event ticker replaces the permanent right-hand text column.
+	var event_bar := PanelContainer.new()
+	event_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	event_bar.offset_left = 188
+	event_bar.offset_top = -48
+	event_bar.offset_right = -14
+	event_bar.offset_bottom = -12
+	event_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_apply_panel_style(event_bar, "#172632", "#435b65")
+	add_child(event_bar)
 	log_body = VBoxContainer.new()
-	log_body.add_theme_constant_override("separation", 8)
-	log_column.add_child(log_body)
-	_refresh_header()
+	event_bar.add_child(log_body)
 	_refresh_log()
 
 func _show_page(page: String) -> void:
 	if page_body == null:
 		return
+	current_page = page
+	page_panel.visible = true
+	page_title.text = page.to_upper()
 	for child in page_body.get_children():
 		page_body.remove_child(child)
 		child.queue_free()
-	page_title = _label(page.to_upper(), 20, "#f0eee4")
-	page_body.add_child(page_title)
 	match page:
 		"Карта":
-			_build_map()
+			page_panel.visible = false
 		"Обзор":
 			_build_overview()
 		"Политика":
@@ -184,16 +213,6 @@ func _show_page(page: String) -> void:
 		"Исследования":
 			_build_research()
 	_refresh_header()
-
-func _build_map() -> void:
-	page_body.add_child(_label("Карта мира • текущая страна выделена светлой границей. Перемещай карту мышью и используй колесо для масштаба.", 13, "#aebfbd"))
-	var map_view := Control.new()
-	map_view.set_script(MAP_CANVAS_SCRIPT)
-	map_view.custom_minimum_size = Vector2(720, 500)
-	map_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	map_view.set("selected_country", str(GameState.country_profile.get("map_name", GameState.country_state.country_name)))
-	page_body.add_child(map_view)
 
 func _build_overview() -> void:
 	var state = GameState.country_state
@@ -374,9 +393,8 @@ func _build_research() -> void:
 func _refresh_current_page() -> void:
 	_refresh_header()
 	_refresh_log()
-	if page_title != null:
-		var current := page_title.text.to_lower().capitalize()
-		_show_page(current)
+	if page_panel != null and page_panel.visible:
+		_show_page(current_page)
 
 func _refresh_header() -> void:
 	if top_stats == null:
