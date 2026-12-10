@@ -39,6 +39,7 @@ var requested_region_country_name := ""
 var queued_region_country_name := ""
 var region_features: Array = []
 var region_borders: Array = []
+var game_state: Node
 
 func _number_or(value: Variant, fallback: float) -> float:
 	var value_type := typeof(value)
@@ -56,11 +57,11 @@ func _ready() -> void:
 	region_request.timeout = 35.0
 	add_child(region_request)
 	region_request.request_completed.connect(_on_region_request_completed)
+	game_state = get_node_or_null("/root/GameState")
 	_load_country_data()
 	_load_city_data()
 	_load_capital_data()
 	_load_profile_metrics()
-	var game_state: Node = get_node_or_null("/root/GameState")
 	if game_state != null and not game_state.state_changed.is_connected(_refresh_map_metrics):
 		game_state.state_changed.connect(_refresh_map_metrics)
 	call_deferred("_create_cached_map")
@@ -175,7 +176,7 @@ func _load_profile_metrics() -> void:
 		var population := _number_or(profile.get("population", null), 0.0)
 		var development := _number_or(gameplay.get("development", null), 45.0)
 		var industry := _number_or(gameplay.get("industry", null), 40.0)
-		var world_state: Dictionary = GameState.world_states.get(country_id, {})
+		var world_state: Dictionary = game_state.world_states.get(country_id, {})
 		if not world_state.is_empty():
 			population = _number_or(world_state.get("population", population), population)
 			development = _number_or(world_state.get("development", development), development)
@@ -193,14 +194,14 @@ func _load_profile_metrics() -> void:
 	_refresh_map_metrics()
 
 func _refresh_map_metrics() -> void:
-	if GameState.country_state == null:
+	if game_state == null or game_state.country_state == null:
 		return
-	for profile in GameState.country_profiles:
+	for profile in game_state.country_profiles:
 		if typeof(profile) != TYPE_DICTIONARY:
 			continue
 		var country_id := str(profile.get("id", ""))
 		var map_name := str(profile.get("map_name", profile.get("name", "")))
-		var world_state: Dictionary = GameState.world_states.get(country_id, {})
+		var world_state: Dictionary = game_state.world_states.get(country_id, {})
 		if world_state.is_empty() or not country_metrics.has(map_name):
 			continue
 		var metrics: Dictionary = country_metrics[map_name]
@@ -208,14 +209,14 @@ func _refresh_map_metrics() -> void:
 		metrics["development"] = _number_or(world_state.get("development", metrics.get("development", 45.0)), 45.0)
 		metrics["economy"] = _number_or(world_state.get("economy_index", metrics.get("economy", 45.0)), 45.0)
 		country_metrics[map_name] = metrics
-	for relation in GameState.relations:
+	for relation in game_state.relations:
 		var relation_map_name := str(relation.get("map_name", ""))
 		if country_metrics.has(relation_map_name):
 			var relation_metrics: Dictionary = country_metrics[relation_map_name]
 			relation_metrics["diplomacy"] = _number_or(relation.get("relation", 50), 50.0)
 			country_metrics[relation_map_name] = relation_metrics
-	var own_name := str(GameState.country_profile.get("map_name", GameState.country_state.country_name))
-	var own_population := float(GameState.country_state.population)
+	var own_name := str(game_state.country_profile.get("map_name", game_state.country_state.country_name))
+	var own_population := float(game_state.country_state.population)
 	var max_population := maxf(1.0, own_population)
 	for metrics_value in country_metrics.values():
 		if typeof(metrics_value) == TYPE_DICTIONARY:
@@ -228,8 +229,8 @@ func _refresh_map_metrics() -> void:
 	var own_metrics: Dictionary = country_metrics.get(own_name, {})
 	own_metrics["population_raw"] = own_population
 	own_metrics["population"] = clampf(log(own_population + 1.0) / log(max_population + 1.0) * 100.0, 0.0, 100.0)
-	own_metrics["development"] = float(GameState.country_state.development)
-	own_metrics["economy"] = float(GameState.country_state.development) * 0.45 + float(GameState.country_state.industry) * 0.55
+	own_metrics["development"] = float(game_state.country_state.development)
+	own_metrics["economy"] = float(game_state.country_state.development) * 0.45 + float(game_state.country_state.industry) * 0.55
 	own_metrics["diplomacy"] = 100.0
 	country_metrics[own_name] = own_metrics
 	if map_viewport != null and map_viewport.get_child_count() > 0:
@@ -238,6 +239,48 @@ func _refresh_map_metrics() -> void:
 		renderer.set("map_mode", map_mode)
 		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		renderer.queue_redraw()
+	_refresh_region_ownership()
+
+func _refresh_region_ownership() -> void:
+	if game_state == null or game_state.country_state == null or map_viewport == null or map_viewport.get_child_count() == 0:
+		return
+	var own_id := str(game_state.country_state.country_id)
+	var fills: Array[Dictionary] = []
+	var map_size := _get_map_size()
+	for feature_value in region_features:
+		if typeof(feature_value) != TYPE_DICTIONARY:
+			continue
+		var feature: Dictionary = feature_value
+		var region_id := str(feature.get("id", ""))
+		var state_value = game_state.region_states.get(region_id, {})
+		if typeof(state_value) != TYPE_DICTIONARY:
+			continue
+		var owner_id := str(state_value.get("owner_id", own_id))
+		if owner_id == own_id:
+			continue
+		var hue := float(posmod(hash(owner_id), 360)) / 360.0
+		var owner_color := Color.from_hsv(hue, 0.48, 0.92, 0.42)
+		for polygon_value in feature.get("polygons", []):
+			if not polygon_value is PackedVector2Array:
+				continue
+			var screen_points := PackedVector2Array()
+			for point in polygon_value:
+				screen_points.append(Vector2(
+					(point.x + 180.0) / 360.0 * map_size.x,
+					(90.0 - point.y) / 180.0 * map_size.y
+				))
+			var indices := Geometry2D.triangulate_polygon(screen_points)
+			var triangles: Array[PackedVector2Array] = []
+			for index in range(0, indices.size(), 3):
+				if index + 2 >= indices.size():
+					break
+				triangles.append(PackedVector2Array([screen_points[indices[index]], screen_points[indices[index + 1]], screen_points[indices[index + 2]]]))
+			if not triangles.is_empty():
+				fills.append({"triangles": triangles, "color": owner_color})
+	var renderer = map_viewport.get_child(0)
+	renderer.set("region_shapes", fills)
+	map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	renderer.queue_redraw()
 
 func set_map_mode(mode: String) -> void:
 	map_mode = mode
@@ -607,18 +650,20 @@ func _select_country_at(mouse_position: Vector2) -> void:
 		local_point.x / map_size.x * 360.0 - 180.0,
 		90.0 - local_point.y / map_size.y * 180.0
 	)
-	for region_value in region_features:
-		if typeof(region_value) != TYPE_DICTIONARY:
-			continue
-		var region: Dictionary = region_value
-		var polygons_value = region.get("polygons", [])
-		if typeof(polygons_value) != TYPE_ARRAY:
-			continue
-		for polygon_value in polygons_value:
-			if polygon_value is PackedVector2Array and Geometry2D.is_point_in_polygon(geographic_point, polygon_value):
-				region_selected.emit(str(region.get("id", "")), str(region.get("name", "Регион")))
-				queue_redraw()
-				return
+	var own_map_name := str(game_state.country_profile.get("map_name", game_state.country_state.country_name)) if game_state != null and game_state.country_state != null else ""
+	if selected_country == own_map_name:
+		for region_value in region_features:
+			if typeof(region_value) != TYPE_DICTIONARY:
+				continue
+			var region: Dictionary = region_value
+			var polygons_value = region.get("polygons", [])
+			if typeof(polygons_value) != TYPE_ARRAY:
+				continue
+			for polygon_value in polygons_value:
+				if polygon_value is PackedVector2Array and Geometry2D.is_point_in_polygon(geographic_point, polygon_value):
+					region_selected.emit(str(region.get("id", "")), str(region.get("name", "Регион")))
+					queue_redraw()
+					return
 	for country in country_shapes:
 		var polygon: PackedVector2Array = country["points"]
 		if Geometry2D.is_point_in_polygon(geographic_point, polygon):
