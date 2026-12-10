@@ -234,6 +234,7 @@ func _refresh_map_metrics() -> void:
 		var renderer = map_viewport.get_child(0)
 		renderer.set("map_metrics", country_metrics)
 		renderer.set("map_mode", map_mode)
+		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		renderer.queue_redraw()
 
 func set_map_mode(mode: String) -> void:
@@ -242,6 +243,7 @@ func set_map_mode(mode: String) -> void:
 		var renderer = map_viewport.get_child(0)
 		renderer.set("map_mode", map_mode)
 		renderer.set("map_metrics", country_metrics)
+		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		renderer.queue_redraw()
 
 func _load_admin_regions(country_name: String) -> void:
