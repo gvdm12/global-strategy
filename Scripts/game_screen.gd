@@ -26,6 +26,7 @@ var current_page := "Обзор"
 var selected_city: String = ""
 var selected_diplomacy_id: String = ""
 var available_cities: Array[String] = []
+var city_populations: Dictionary = {}
 var navigation_buttons: Array[Button] = []
 var map_mode_buttons: Array[Button] = []
 
@@ -68,8 +69,13 @@ func _load_cities() -> void:
 			var country_name := str(place.get("c", ""))
 			if country_name == map_name or country_name == GameState.country_state.country_name:
 				var city_name := str(place.get("n", ""))
-				if city_name != "" and not available_cities.has(city_name):
-					available_cities.append(city_name)
+				if city_name != "":
+					city_populations[city_name] = maxi(
+						roundi(_number_or(place.get("p", null), 0.0)),
+						roundi(_number_or(city_populations.get(city_name, 0), 0.0))
+					)
+					if not available_cities.has(city_name):
+						available_cities.append(city_name)
 	selected_city = capital
 
 func _build_interface() -> void:
@@ -147,11 +153,11 @@ func _build_interface() -> void:
 	# Context window overlays the map only when a menu is opened.
 	page_panel = PanelContainer.new()
 	page_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	page_panel.offset_left = -374
-	page_panel.offset_top = 92
+	page_panel.offset_left = -434
+	page_panel.offset_top = 88
 	page_panel.offset_right = -14
-	page_panel.offset_bottom = -92
-	page_panel.custom_minimum_size.x = 360
+	page_panel.offset_bottom = -54
+	page_panel.custom_minimum_size.x = 400
 	page_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(page_panel, "#172632", "#60727a")
 	add_child(page_panel)
@@ -172,6 +178,8 @@ func _build_interface() -> void:
 	panel_column.add_child(divider)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel_column.add_child(scroll)
 	page_body = VBoxContainer.new()
@@ -411,21 +419,30 @@ func _build_economy() -> void:
 	note.add_child(_label("Финансовые суммы пока являются игровыми условными единицами, а не реальной статистикой страны. Доходы и расходы пересчитываются каждый игровой месяц.", 13, "#aebfbd"))
 
 func _build_cities() -> void:
-	var card := _card("ГОРОДА И РАЗВИТИЕ")
-	card.add_child(_label("Выбери город, чтобы использовать его в строительстве.", 13, "#aebfbd"))
+	var overview := _card("ГОРОДСКАЯ СИСТЕМА")
+	overview.add_child(_label("Города — отдельные центры развития. Выбирай населённый пункт и направляй инвестиции через строительство.", 12, "#aebfbd"))
+	var total_population := 0
+	for city_name in available_cities:
+		total_population += roundi(_number_or(city_populations.get(city_name, 0), 0.0))
+	overview.add_child(_label("Городов в базе: %d   •   Суммарное население по справочным данным: %s" % [available_cities.size(), _format_number(total_population)], 12, "#d9e7d8"))
 	for city in available_cities:
-		var city_row := HBoxContainer.new()
-		var city_label := _label(city + ("  •  столица" if city == str(GameState.country_profile.get("capital", "")) else ""), 14, "#e4e9e1")
-		city_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		city_row.add_child(city_label)
-		var choose := _button("ВЫБРАТЬ")
+		var city_card := _card(city.to_upper() + ("  •  СТОЛИЦА" if city == str(GameState.country_profile.get("capital", "")) else ""))
+		var population := roundi(_number_or(city_populations.get(city, 0), 0.0))
+		var city_building_list: Array = GameState.city_buildings.get(city, [])
+		var city_level := 1 + int(city_building_list.size() / 3)
+		city_card.add_child(_label("Население: %s человек" % _format_number(population), 13, "#e4e9e1"))
+		city_card.add_child(_label("Уровень развития: %d   •   Построек: %d" % [city_level, city_building_list.size()], 12, "#b8c8c6"))
+		if city_building_list.size() > 0:
+			var building_names: Array[String] = []
+			for item in city_building_list:
+				building_names.append(str(item.get("name", "Объект")))
+			city_card.add_child(_label("Объекты: " + ", ".join(building_names), 11, "#9fb3b3"))
+		var choose := _button("УПРАВЛЯТЬ ГОРОДОМ")
 		choose.pressed.connect(_select_city.bind(city))
-		city_row.add_child(choose)
-		card.add_child(city_row)
-	var totals := _card("ГОРОДСКАЯ ИНФРАСТРУКТУРА")
-	totals.add_child(_label("Всего построек: %d" % GameState.buildings.size(), 15, "#e4e9e1"))
-	for city_name in GameState.city_buildings.keys():
-		totals.add_child(_label("%s: %d объектов" % [str(city_name), GameState.city_buildings[city_name].size()], 13, "#b8c8c6"))
+		city_card.add_child(choose)
+	var totals := _card("ИНФРАСТРУКТУРА СТРАНЫ")
+	totals.add_child(_label("Всего построек: %d   •   Казна: %.0f млн" % [GameState.buildings.size(), GameState.country_state.treasury], 13, "#e4e9e1"))
+	totals.add_child(_label("Уровень города рассчитывается по количеству построенных объектов и является игровым показателем.", 11, "#9fb3b3"))
 
 func _build_construction() -> void:
 	var card := _card("СТРОИТЕЛЬСТВО И УЛУЧШЕНИЯ")
@@ -469,7 +486,7 @@ func _build_diplomacy() -> void:
 		var prefix := "СОСЕД • " if bool(relation.get("is_neighbor", false)) else ""
 		country_select.add_item(prefix + str(relation.get("name", "Государство")))
 	card.add_child(country_select)
-	var relation_info := _label("", 14, "#e4e9e1")
+	var relation_info := _label("", 12, "#e4e9e1")
 	card.add_child(relation_info)
 	var leader_input := LineEdit.new()
 	leader_input.placeholder_text = "Имя главы выбранного государства"
@@ -506,7 +523,7 @@ func _build_diplomacy() -> void:
 		var population_text := _format_number(roundi(_number_or(world_state.get("population", 0), 0.0))) if not world_state.is_empty() else "нет данных"
 		var economy_text := "%.1f/100" % _number_or(world_state.get("economy_index", 0.0), 0.0) if not world_state.is_empty() else "нет данных"
 		var development_text := str(roundi(_number_or(world_state.get("development", 0), 0.0))) if not world_state.is_empty() else "нет данных"
-		relation_info.text = "%s\nОТНОШЕНИЯ  %d/100\nНАСЕЛЕНИЕ  %s\nЭКОНОМИЧЕСКИЙ ИНДЕКС  %s\nРАЗВИТИЕ  %s/100\n\nТОРГОВЛЯ  %s\nПАКТ О НЕНАПАДЕНИИ  %s\nСОЮЗ  %s\nПОСЛЕДНЕЕ ДЕЙСТВИЕ  %s" % [
+		relation_info.text = "%s\nОтношения: %d/100   •   Развитие: %s/100\nНаселение: %s\nЭкономический индекс: %s\nТорговля: %s   •   Пакт: %s   •   Союз: %s\nПоследнее действие: %s" % [
 			neighbor_status,
 			roundi(_number_or(relation.get("relation", 50), 50.0)),
 			population_text,
@@ -529,8 +546,8 @@ func _build_diplomacy() -> void:
 	aid_button.pressed.connect(func(): GameState.send_humanitarian_aid(selected_diplomacy_id))
 	country_select.select(selected_index)
 	update_selection.call(selected_index)
-	var info := _card("ДИПЛОМАТИЧЕСКАЯ СИСТЕМА")
-	info.add_child(_label("В этой версии доступны торговые соглашения и гуманитарные программы со всеми странами из базы. Значения отношений — игровые, не отражают реальные дипломатические позиции.", 13, "#aebfbd"))
+	# Keep the selected-country inspector focused on actionable information.
+	# The explanatory paragraph was removed because it pushed the action buttons below the fold.
 
 
 func _on_campaign_country_selected(country_name: String) -> void:
