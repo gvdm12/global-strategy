@@ -37,7 +37,7 @@ func _ready() -> void:
 		state_changed.connect(save_game)
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
+	if what == NOTIFICATION_PREDELETE:
 		save_game()
 
 func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
@@ -87,6 +87,7 @@ func _build_relations() -> void:
 		relations.append({
 			"id": foreign_id,
 			"name": str(profile.get("name", "Неизвестная страна")),
+			"map_name": str(profile.get("map_name", profile.get("name", ""))),
 			"relation": 50,
 			"trade": false,
 			"aid_received": 0,
