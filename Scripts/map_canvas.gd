@@ -143,7 +143,7 @@ func _load_profile_metrics() -> void:
 	var parsed = JSON.parse_string(file.get_as_text())
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return
-	var profiles: Array = parsed.get("countries", [])
+	var profiles: Array = parsed.get("profiles", [])
 	var max_population := 1.0
 	for profile in profiles:
 		if typeof(profile) == TYPE_DICTIONARY:
@@ -168,6 +168,7 @@ func _load_profile_metrics() -> void:
 			population_index = clampf(log(population + 1.0) / log(max_population + 1.0) * 100.0, 0.0, 100.0)
 		country_metrics[map_name] = {
 			"population": population_index,
+			"population_raw": population,
 			"development": development,
 			"economy": development * 0.45 + industry * 0.55,
 			"diplomacy": 50.0
@@ -185,12 +186,18 @@ func _refresh_map_metrics() -> void:
 			country_metrics[map_name] = metrics
 	var own_name := str(GameState.country_profile.get("map_name", GameState.country_state.country_name))
 	var own_population := float(GameState.country_state.population)
-	var max_population := 1.0
-	for metrics in country_metrics.values():
-		max_population = maxf(max_population, _number_or(metrics.get("population_raw", null), 0.0))
-	var own_profile_population := maxf(1.0, own_population)
+	var max_population := maxf(1.0, own_population)
+	for metrics_value in country_metrics.values():
+		if typeof(metrics_value) == TYPE_DICTIONARY:
+			max_population = maxf(max_population, _number_or(metrics_value.get("population_raw", null), 0.0))
+	for map_name in country_metrics.keys():
+		var metrics: Dictionary = country_metrics[map_name]
+		var raw_population := _number_or(metrics.get("population_raw", null), 0.0)
+		metrics["population"] = clampf(log(raw_population + 1.0) / log(max_population + 1.0) * 100.0, 0.0, 100.0)
+		country_metrics[map_name] = metrics
 	var own_metrics: Dictionary = country_metrics.get(own_name, {})
-	own_metrics["population"] = clampf(log(own_profile_population + 1.0) / log(2000000000.0) * 100.0, 0.0, 100.0)
+	own_metrics["population_raw"] = own_population
+	own_metrics["population"] = clampf(log(own_population + 1.0) / log(max_population + 1.0) * 100.0, 0.0, 100.0)
 	own_metrics["development"] = float(GameState.country_state.development)
 	own_metrics["economy"] = float(GameState.country_state.development) * 0.45 + float(GameState.country_state.industry) * 0.55
 	own_metrics["diplomacy"] = 100.0
