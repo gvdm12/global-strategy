@@ -302,6 +302,7 @@ func _load_admin_regions(country_name: String) -> void:
 	if map_viewport != null and map_viewport.get_child_count() > 0:
 		var renderer = map_viewport.get_child(0)
 		renderer.set("region_borders", region_borders)
+		renderer.set("region_shapes", [])
 		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		renderer.queue_redraw()
 	if region_request_in_flight:
