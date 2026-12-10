@@ -532,9 +532,11 @@ func _build_diplomacy() -> void:
 		var development_text := str(roundi(_number_or(world_state.get("development", 0), 0.0))) if not world_state.is_empty() else "нет данных"
 		var state_leader := str(relation.get("head_of_state", ""))
 		var government_leader := str(relation.get("head_of_government", ""))
-		var leaders_text := "Глава государства: " + (state_leader if not state_leader.is_empty() else "нет данных")
+		var state_title := str(relation.get("head_of_state_title", "Глава государства"))
+		var government_title := str(relation.get("head_of_government_title", "Глава правительства"))
+		var leaders_text := state_title + ": " + (state_leader if not state_leader.is_empty() else "нет данных")
 		if not government_leader.is_empty() and government_leader != state_leader:
-			leaders_text += "\nГлава правительства: " + government_leader
+			leaders_text += "\n" + government_title + ": " + government_leader
 		relation_info.text = "%s\n%s\nОтношения: %d/100   •   Развитие: %s/100\nНаселение: %s\nЭкономический индекс: %s\nТорговля: %s   •   Пакт: %s   •   Союз: %s\nПоследнее действие: %s" % [
 			neighbor_status,
 			leaders_text,
