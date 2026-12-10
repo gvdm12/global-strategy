@@ -93,7 +93,7 @@ func _calculate_budget() -> void:
 		return
 	var population_millions: float = country_state.population / 1000000.0
 	monthly_income = 35.0 + population_millions * tax_rate * 0.22 + country_state.industry * 0.55 + trade_bonus
-	monthly_expenses = 42.0 + population_millions * 1.15 + country_state.infrastructure * 0.24 + float(buildings.size()) * 1.8
+	monthly_expenses = 42.0 + population_millions * 1.15 + country_state.infrastructure * 0.24 + buildings.size() * 1.8
 	monthly_income = maxf(0.0, monthly_income)
 	monthly_expenses = maxf(0.0, monthly_expenses)
 
@@ -192,7 +192,7 @@ func send_humanitarian_aid(neighbor_id: String) -> void:
 	for relation in relations:
 		if str(relation.get("id", "")) == neighbor_id:
 			country_state.treasury -= 50.0
-			relation["relation"] = mini(100, int(relation.get("relation", 50)) + 12)
+			relation["relation"] = mini(100, roundi(_number_or(relation.get("relation", 50), 50.0)) + 12)
 			government_trust = mini(100, government_trust + 1)
 			_add_log("Гуманитарная помощь отправлена: %s." % str(relation.get("name", "сосед")))
 			state_changed.emit()
