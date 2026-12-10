@@ -92,7 +92,10 @@ func _build_relations() -> void:
 			"trade": false,
 			"aid_received": 0,
 			"leader_name": str(profile.get("leader_name", "Не назначен")),
-			"is_neighbor": neighbor_ids.has(foreign_id)
+			"is_neighbor": neighbor_ids.has(foreign_id),
+			"non_aggression": false,
+			"alliance": false,
+			"last_action": "Нет соглашений"
 		})
 
 func _number_or(value: Variant, fallback: float) -> float:
@@ -219,19 +222,98 @@ func build_in_city(city_name: String, building: Dictionary) -> bool:
 	state_changed.emit()
 	return true
 
-func establish_trade(neighbor_id: String) -> void:
+func establish_trade(country_id: String) -> void:
 	for relation in relations:
-		if str(relation.get("id", "")) == neighbor_id:
-			if bool(relation.get("trade", false)):
-				_add_log("Торговое соглашение уже действует.")
-			else:
-				relation["trade"] = true
-				relation["relation"] = mini(100, roundi(_number_or(relation.get("relation", 50), 50.0)) + 8)
-				trade_bonus += 12.0
-				_add_log("Подписано торговое соглашение с %s." % str(relation.get("name", "соседом")))
-			_calculate_budget()
+		if str(relation.get("id", "")) != country_id:
+			continue
+		if bool(relation.get("trade", false)):
+			_add_log("Торговое соглашение уже действует.")
 			state_changed.emit()
 			return
+		var score := roundi(_number_or(relation.get("relation", 50), 50.0))
+		var acceptance := clampi(score + (12 if bool(relation.get("is_neighbor", false)) else 0) + int(GameState.country_state.development / 10) - 35, 5, 90)
+		var roll := posmod(absi(hash(country_id + str(current_turn) + str(current_year))), 100)
+		if roll < acceptance:
+			relation["trade"] = true
+			relation["relation"] = mini(100, score + 8)
+			relation["last_action"] = "Торговое соглашение"
+			trade_bonus += 8.0
+			_add_log("%s приняла торговое соглашение. Доходы от торговли увеличены." % str(relation.get("name", "Страна")))
+		else:
+			relation["relation"] = maxi(0, score - 2)
+			relation["last_action"] = "Отклонено торговое предложение"
+			_add_log("%s отклонила торговое предложение." % str(relation.get("name", "Страна")))
+		_calculate_budget()
+		state_changed.emit()
+		return
+
+func sign_non_aggression(country_id: String) -> void:
+	for relation in relations:
+		if str(relation.get("id", "")) != country_id:
+			continue
+		if bool(relation.get("non_aggression", false)):
+			_add_log("Пакт о ненападении уже действует.")
+			state_changed.emit()
+			return
+		var score := roundi(_number_or(relation.get("relation", 50), 50.0))
+		var acceptance := clampi(score - 35, 5, 80)
+		var roll := posmod(absi(hash(country_id + "nap" + str(current_turn))), 100)
+		if roll < acceptance:
+			relation["non_aggression"] = true
+			relation["relation"] = mini(100, score + 5)
+			relation["last_action"] = "Пакт о ненападении"
+			_add_log("Подписан пакт о ненападении с %s." % str(relation.get("name", "государством")))
+		else:
+			relation["relation"] = maxi(0, score - 1)
+			_add_log("%s отказалась от пакта о ненападении." % str(relation.get("name", "Страна")))
+		state_changed.emit()
+		return
+
+func form_alliance(country_id: String) -> void:
+	for relation in relations:
+		if str(relation.get("id", "")) != country_id:
+			continue
+		if not bool(relation.get("trade", false)) or not bool(relation.get("non_aggression", false)):
+			_add_log("Для союза сначала нужны торговое соглашение и пакт о ненападении.")
+			state_changed.emit()
+			return
+		if bool(relation.get("alliance", false)):
+			_add_log("Союз уже создан.")
+			state_changed.emit()
+			return
+		var score := roundi(_number_or(relation.get("relation", 50), 50.0))
+		var acceptance := clampi(score - 45, 5, 75)
+		var roll := posmod(absi(hash(country_id + "alliance" + str(current_turn))), 100)
+		if roll < acceptance:
+			relation["alliance"] = true
+			relation["relation"] = mini(100, score + 10)
+			relation["last_action"] = "Военно-политический союз"
+			_add_log("Создан союз с %s." % str(relation.get("name", "государством")))
+		else:
+			relation["relation"] = maxi(0, score - 2)
+			_add_log("%s пока не готова к союзу." % str(relation.get("name", "Страна")))
+		state_changed.emit()
+		return
+
+func _process_foreign_turn() -> void:
+	for relation in relations:
+		var score := roundi(_number_or(relation.get("relation", 50), 50.0))
+		var neighbor := bool(relation.get("is_neighbor", false))
+		if bool(relation.get("trade", false)):
+			score = mini(100, score + 1)
+		elif score > 25:
+			score = maxi(0, score - (1 if current_turn % 4 == 0 else 0))
+		if bool(relation.get("alliance", false)):
+			score = mini(100, score + 1)
+		relation["relation"] = clampi(score, 0, 100)
+		if not bool(relation.get("trade", false)) and score >= 72:
+			var chance := posmod(absi(hash(str(relation.get("id", "")) + "offer" + str(current_turn))), 100)
+			if chance < (8 if neighbor else 3):
+				relation["trade"] = true
+				relation["last_action"] = "Торговое предложение ИИ"
+				trade_bonus += 8.0
+				_add_log("%s предложила торговое соглашение. Оно автоматически принято." % str(relation.get("name", "Страна")))
+	_calculate_budget()
 
 func send_humanitarian_aid(neighbor_id: String) -> void:
 	if country_state == null or country_state.treasury < 50.0:
@@ -283,9 +365,25 @@ func advance_month() -> void:
 		happiness = mini(100, happiness + 1)
 	if country_state.stability < 40:
 		government_trust = maxi(0, government_trust - 1)
-	var monthly_growth_rate: float = 0.00005 if happiness < 50 else 0.00008
-	var population_growth: int = maxi(0, roundi(country_state.population * monthly_growth_rate))
+	var monthly_growth_rate: float = 0.000025
+	if happiness >= 70:
+		monthly_growth_rate += 0.000025
+	elif happiness < 40:
+		monthly_growth_rate = -0.00001
+	if country_state.development >= 70:
+		monthly_growth_rate += 0.00001
+	var population_growth: int = roundi(country_state.population * monthly_growth_rate)
 	country_state.change_population(population_growth)
+	var economic_growth := 0.015 + float(country_state.industry) * 0.00035 + float(country_state.development) * 0.0002
+	if happiness < 35:
+		economic_growth -= 0.025
+	if balance < 0.0:
+		economic_growth -= 0.01
+	country_state.apply_gdp_growth(economic_growth)
+	if country_state.unemployment_percent >= 0.0:
+		var employment_change := -0.03 if balance >= 0.0 and country_state.industry >= 45 else 0.04
+		country_state.unemployment_percent = clampf(country_state.unemployment_percent + employment_change, 0.5, 35.0)
+	_process_foreign_turn()
 	if active_research != "":
 		research_progress += 25
 		if research_progress >= 100:
@@ -410,7 +508,8 @@ func load_game() -> bool:
 	for item in parsed.get("buildings", []):
 		if typeof(item) == TYPE_DICTIONARY:
 			buildings.append(item.duplicate(true))
-	city_buildings = parsed.get("city_buildings", {}).duplicate(true)
+	var saved_city_buildings = parsed.get("city_buildings", {})
+	city_buildings = saved_city_buildings.duplicate(true) if typeof(saved_city_buildings) == TYPE_DICTIONARY else {}
 	relations.clear()
 	for item in parsed.get("relations", []):
 		if typeof(item) == TYPE_DICTIONARY:
