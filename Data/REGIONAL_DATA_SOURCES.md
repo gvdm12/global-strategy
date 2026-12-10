@@ -6,4 +6,4 @@ World-GeoJSON documents coverage, source and per-country licensing in its index 
 
 ## Current leaders
 
-`current_leaders.json` is a dated snapshot (2026-12-08) for 26 tracked sovereign countries from https://github.com/open-data-archive/world-leaders-current . It is not a complete world register. Countries not in the file are shown as “нет данных” rather than receiving invented leaders. The source project is CC BY-SA 4.0. Review and refresh this snapshot when updating the game.
+`current_leaders.json` is a dated snapshot (2026-12-08) for 28 tracked countries from https://github.com/open-data-archive/world-leaders-current . It is not a complete world register. Countries not in the file are shown as “нет данных” rather than receiving invented leaders. The source project is CC BY-SA 4.0. Review and refresh this snapshot when updating the game.
