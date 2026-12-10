@@ -1,0 +1,1258 @@
+{
+  "dataset": "V-Dem Democracy Report 2026, Table 1: Regimes of the World",
+  "observation_year": 2025,
+  "published": "2026-03",
+  "classification": {
+    "LD": "Liberal democracy",
+    "ED": "Electoral democracy",
+    "EA": "Electoral autocracy",
+    "CA": "Closed autocracy",
+    "LD-": "Liberal democracy (uncertain lower category)",
+    "ED+": "Electoral democracy (uncertain higher category)",
+    "ED-": "Electoral democracy (uncertain lower category)",
+    "EA+": "Electoral autocracy (uncertain higher category)",
+    "EA-": "Electoral autocracy (uncertain lower category)",
+    "CA+": "Closed autocracy (uncertain higher category)"
+  },
+  "notes": [
+    "This is a political-regime classification, not a constitutional form of government.",
+    "A plus or minus suffix marks a grey-zone confidence interval in the V-Dem report.",
+    "The report's table separately lists Palestine/West Bank as electoral autocracy and Palestine/Gaza as closed autocracy; the game stores the West Bank classification on the Palestine country profile and records the Gaza distinction in source notes.",
+    "Zanzibar is a subnational region and is not stored as a separate sovereign country profile."
+  ],
+  "source": "https://www.v-dem.net/documents/75/V-Dem_Institute_Democracy_Report_2026_lowres.pdf",
+  "countries": {
+    "AU": {
+      "regime": "LD",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Australia"
+    },
+    "BE": {
+      "regime": "LD",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Belgium"
+    },
+    "CR": {
+      "regime": "LD",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Costa Rica"
+    },
+    "CZ": {
+      "regime": "LD",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Czechia"
+    },
+    "DK": {
+      "regime": "LD",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Denmark"
+    },
+    "EE": {
+      "regime": "LD",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Estonia"
+    },
+    "FI": {
+      "regime": "LD",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Finland"
+    },
+    "DE": {
+      "regime": "LD",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Germany"
+    },
+    "IS": {
+      "regime": "LD",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Iceland"
+    },
+    "IE": {
+      "regime": "LD",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Ireland"
+    },
+    "JP": {
+      "regime": "LD",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Japan"
+    },
+    "LV": {
+      "regime": "LD",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Latvia"
+    },
+    "LU": {
+      "regime": "LD",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Luxembourg"
+    },
+    "NL": {
+      "regime": "LD",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Netherlands"
+    },
+    "NZ": {
+      "regime": "LD",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "New Zealand"
+    },
+    "NO": {
+      "regime": "LD",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Norway"
+    },
+    "SC": {
+      "regime": "LD",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Seychelles"
+    },
+    "KR": {
+      "regime": "LD",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "South Korea"
+    },
+    "ES": {
+      "regime": "LD",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Spain"
+    },
+    "SE": {
+      "regime": "LD",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Sweden"
+    },
+    "CH": {
+      "regime": "LD",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Switzerland"
+    },
+    "TW": {
+      "regime": "LD",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Taiwan"
+    },
+    "AT": {
+      "regime": "LD-",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Austria"
+    },
+    "BB": {
+      "regime": "LD-",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Barbados"
+    },
+    "CL": {
+      "regime": "LD-",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Chile"
+    },
+    "CY": {
+      "regime": "LD-",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Cyprus"
+    },
+    "FR": {
+      "regime": "LD-",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "France"
+    },
+    "IT": {
+      "regime": "LD-",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Italy"
+    },
+    "LT": {
+      "regime": "LD-",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Lithuania"
+    },
+    "TT": {
+      "regime": "LD-",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Trinidad and Tobago"
+    },
+    "UY": {
+      "regime": "LD-",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Uruguay"
+    },
+    "BR": {
+      "regime": "ED+",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": "democratizing",
+      "source_country_name": "Brazil"
+    },
+    "CA": {
+      "regime": "ED+",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Canada"
+    },
+    "GM": {
+      "regime": "ED+",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": "democratizing",
+      "source_country_name": "Gambia"
+    },
+    "IL": {
+      "regime": "ED+",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Israel"
+    },
+    "MT": {
+      "regime": "ED+",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Malta"
+    },
+    "MU": {
+      "regime": "ED+",
+      "confidence_zone": true,
+      "category_change_2025": "higher",
+      "transformation_2025": "democratizing",
+      "source_country_name": "Mauritius"
+    },
+    "ME": {
+      "regime": "ED+",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": "democratizing",
+      "source_country_name": "Montenegro"
+    },
+    "US": {
+      "regime": "ED+",
+      "confidence_zone": true,
+      "category_change_2025": "lower",
+      "transformation_2025": "autocratizing",
+      "source_country_name": "USA"
+    },
+    "GB": {
+      "regime": "ED+",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "United Kingdom"
+    },
+    "VU": {
+      "regime": "ED+",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Vanuatu"
+    },
+    "AR": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Argentina"
+    },
+    "AM": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Armenia"
+    },
+    "BO": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "democratizing",
+      "source_country_name": "Bolivia"
+    },
+    "BW": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "democratizing",
+      "source_country_name": "Botswana"
+    },
+    "BG": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Bulgaria"
+    },
+    "CV": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Cape Verde"
+    },
+    "CO": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Colombia"
+    },
+    "HR": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Croatia"
+    },
+    "DO": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "democratizing",
+      "source_country_name": "Dominican Republic"
+    },
+    "EC": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Ecuador"
+    },
+    "GH": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Ghana"
+    },
+    "GR": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Greece"
+    },
+    "GT": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "democratizing",
+      "source_country_name": "Guatemala"
+    },
+    "JM": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Jamaica"
+    },
+    "XK": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Kosovo"
+    },
+    "LS": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "democratizing",
+      "source_country_name": "Lesotho"
+    },
+    "LR": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Liberia"
+    },
+    "NP": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Nepal"
+    },
+    "PA": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Panama"
+    },
+    "PY": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Paraguay"
+    },
+    "PE": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Peru"
+    },
+    "PL": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "democratizing",
+      "source_country_name": "Poland"
+    },
+    "PT": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Portugal"
+    },
+    "RO": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Romania"
+    },
+    "ST": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Sao Tome and Principe"
+    },
+    "SN": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Senegal"
+    },
+    "SK": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Slovakia"
+    },
+    "SI": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Slovenia"
+    },
+    "SB": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "democratizing",
+      "source_country_name": "Solomon Islands"
+    },
+    "ZA": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "South Africa"
+    },
+    "LK": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "democratizing",
+      "source_country_name": "Sri Lanka"
+    },
+    "SR": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Suriname"
+    },
+    "TL": {
+      "regime": "ED",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "democratizing",
+      "source_country_name": "Timor-Leste"
+    },
+    "BT": {
+      "regime": "ED-",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Bhutan"
+    },
+    "FJ": {
+      "regime": "ED-",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": "democratizing",
+      "source_country_name": "Fiji"
+    },
+    "GY": {
+      "regime": "ED-",
+      "confidence_zone": true,
+      "category_change_2025": "higher",
+      "transformation_2025": null,
+      "source_country_name": "Guyana"
+    },
+    "HN": {
+      "regime": "ED-",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Honduras"
+    },
+    "KE": {
+      "regime": "ED-",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Kenya"
+    },
+    "MW": {
+      "regime": "ED-",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Malawi"
+    },
+    "MY": {
+      "regime": "ED-",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Malaysia"
+    },
+    "MV": {
+      "regime": "ED-",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Maldives"
+    },
+    "MD": {
+      "regime": "ED-",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Moldova"
+    },
+    "MN": {
+      "regime": "ED-",
+      "confidence_zone": true,
+      "category_change_2025": "higher",
+      "transformation_2025": null,
+      "source_country_name": "Mongolia"
+    },
+    "NA": {
+      "regime": "ED-",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Namibia"
+    },
+    "NG": {
+      "regime": "ED-",
+      "confidence_zone": true,
+      "category_change_2025": "higher",
+      "transformation_2025": null,
+      "source_country_name": "Nigeria"
+    },
+    "MK": {
+      "regime": "ED-",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "North Macedonia"
+    },
+    "AL": {
+      "regime": "EA+",
+      "confidence_zone": true,
+      "category_change_2025": "lower",
+      "transformation_2025": null,
+      "source_country_name": "Albania"
+    },
+    "BJ": {
+      "regime": "EA+",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": "democratizing",
+      "source_country_name": "Benin"
+    },
+    "BA": {
+      "regime": "EA+",
+      "confidence_zone": true,
+      "category_change_2025": "lower",
+      "transformation_2025": null,
+      "source_country_name": "Bosnia and Herzegovina"
+    },
+    "ID": {
+      "regime": "EA+",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Indonesia"
+    },
+    "MX": {
+      "regime": "EA+",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Mexico"
+    },
+    "SL": {
+      "regime": "EA+",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Sierra Leone"
+    },
+    "XSOM": {
+      "regime": "EA+",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Somaliland"
+    },
+    "ZM": {
+      "regime": "EA+",
+      "confidence_zone": true,
+      "category_change_2025": "lower",
+      "transformation_2025": "democratizing",
+      "source_country_name": "Zambia"
+    },
+    "DZ": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Algeria"
+    },
+    "AO": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Angola"
+    },
+    "AZ": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Azerbaijan"
+    },
+    "BI": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Burundi"
+    },
+    "CF": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Central African Republic"
+    },
+    "KH": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Cambodia"
+    },
+    "CM": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Cameroon"
+    },
+    "TD": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Chad"
+    },
+    "KM": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Comoros"
+    },
+    "CG": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Congo"
+    },
+    "CD": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "DRC"
+    },
+    "DJ": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Djibouti"
+    },
+    "EG": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Egypt"
+    },
+    "SV": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "El Salvador"
+    },
+    "GQ": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Equatorial Guinea"
+    },
+    "ET": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Ethiopia"
+    },
+    "GA": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": "higher",
+      "transformation_2025": null,
+      "source_country_name": "Gabon"
+    },
+    "GE": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Georgia"
+    },
+    "HU": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Hungary"
+    },
+    "IN": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "India"
+    },
+    "IQ": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Iraq"
+    },
+    "CI": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Ivory Coast"
+    },
+    "KZ": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Kazakhstan"
+    },
+    "KG": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Kyrgyzstan"
+    },
+    "LB": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Lebanon"
+    },
+    "MG": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Madagascar"
+    },
+    "MR": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Mauritania"
+    },
+    "MZ": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Mozambique"
+    },
+    "NI": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Nicaragua"
+    },
+    "PS": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Palestine/West Bank"
+    },
+    "PG": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Papua New Guinea"
+    },
+    "PH": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Philippines"
+    },
+    "RU": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Russia"
+    },
+    "RW": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Rwanda"
+    },
+    "RS": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Serbia"
+    },
+    "SG": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Singapore"
+    },
+    "TJ": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Tajikistan"
+    },
+    "TZ": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Tanzania"
+    },
+    "TH": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "democratizing",
+      "source_country_name": "Thailand"
+    },
+    "TG": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Togo"
+    },
+    "TN": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Tunisia"
+    },
+    "TR": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Türkiye"
+    },
+    "UG": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Uganda"
+    },
+    "UA": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Ukraine"
+    },
+    "VE": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Venezuela"
+    },
+    "ZW": {
+      "regime": "EA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Zimbabwe"
+    },
+    "IR": {
+      "regime": "EA-",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Iran"
+    },
+    "GW": {
+      "regime": "CA+",
+      "confidence_zone": true,
+      "category_change_2025": "lower",
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Guinea-Bissau"
+    },
+    "TM": {
+      "regime": "CA+",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Turkmenistan"
+    },
+    "UZ": {
+      "regime": "CA+",
+      "confidence_zone": true,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Uzbekistan"
+    },
+    "AF": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Afghanistan"
+    },
+    "BH": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Bahrain"
+    },
+    "BD": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": "lower",
+      "transformation_2025": null,
+      "source_country_name": "Bangladesh"
+    },
+    "BY": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Belarus"
+    },
+    "BF": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Burkina Faso"
+    },
+    "CN": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "China"
+    },
+    "CU": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Cuba"
+    },
+    "ER": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Eritrea"
+    },
+    "SZ": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Eswatini"
+    },
+    "GN": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Guinea"
+    },
+    "HT": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Haiti"
+    },
+    "HK": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Hong Kong"
+    },
+    "JO": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Jordan"
+    },
+    "KW": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Kuwait"
+    },
+    "LA": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Laos"
+    },
+    "LY": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Libya"
+    },
+    "ML": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Mali"
+    },
+    "MA": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Morocco"
+    },
+    "MM": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Myanmar"
+    },
+    "NE": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": "autocratizing",
+      "source_country_name": "Niger"
+    },
+    "KP": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "North Korea"
+    },
+    "OM": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Oman"
+    },
+    "QA": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Qatar"
+    },
+    "SA": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Saudi Arabia"
+    },
+    "SO": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Somalia"
+    },
+    "SS": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "South Sudan"
+    },
+    "SD": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Sudan"
+    },
+    "SY": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Syria"
+    },
+    "AE": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "United Arab Emirates"
+    },
+    "VN": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Vietnam"
+    },
+    "YE": {
+      "regime": "CA",
+      "confidence_zone": false,
+      "category_change_2025": null,
+      "transformation_2025": null,
+      "source_country_name": "Yemen"
+    }
+  }
+}
