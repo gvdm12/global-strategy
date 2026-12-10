@@ -240,7 +240,20 @@ func _calculate_budget() -> void:
 	if country_state == null:
 		return
 	var population_millions: float = country_state.population / 1000000.0
-	monthly_income = 35.0 + population_millions * tax_rate * 0.22 + country_state.industry * 0.55 + trade_bonus
+	var regional_tax_income := 0.0
+	var regional_population := 0
+	for region_value in region_states.values():
+		if typeof(region_value) != TYPE_DICTIONARY:
+			continue
+		var region: Dictionary = region_value
+		if str(region.get("owner_id", country_state.country_id)) != country_state.country_id:
+			continue
+		var region_population := maxi(0, roundi(_number_or(region.get("population", 0), 0.0)))
+		var region_tax := clampi(roundi(_number_or(region.get("tax_rate", tax_rate), float(tax_rate))), 5, 35)
+		regional_population += region_population
+		regional_tax_income += float(region_population) / 1000000.0 * float(region_tax) * 0.22
+	var tax_income := regional_tax_income if regional_population > 0 else population_millions * tax_rate * 0.22
+	monthly_income = 35.0 + tax_income + country_state.industry * 0.55 + trade_bonus
 	monthly_expenses = 42.0 + population_millions * 1.15 + country_state.infrastructure * 0.24 + buildings.size() * 1.8 + policy_expense_modifier
 	monthly_income = maxf(0.0, monthly_income)
 	monthly_expenses = maxf(0.0, monthly_expenses)
@@ -297,15 +310,120 @@ func initialize_regions(country_map_name: String, regions: Array, cities: Array)
 			"name": str(region.get("name", "Регион")),
 			"type": str(region.get("type", "Административный регион")),
 			"area_km2": _number_or(region.get("area_km2", 0), 0.0),
-			"population": city_population,
+			"population": 0,
+			"city_population": city_population,
+			"population_source": "Оценка по распределению городов",
 			"city_count": city_count,
+			"owner_id": country_state.country_id,
+			"owner_name": country_state.country_name,
+			"tax_rate": tax_rate,
 			"development": country_state.development,
 			"industry": country_state.industry,
 			"infrastructure": country_state.infrastructure,
 			"investments": 0,
 			"buildings": []
 		}
-	_add_log("Загружены административные регионы: %d." % region_states.size())
+	_redistribute_region_population()
+	_add_log("Загружены административные регионы: %d. Население распределено по региональной модели." % region_states.size())
+	_calculate_budget()
+	state_changed.emit()
+
+func _redistribute_region_population() -> void:
+	if country_state == null or region_states.is_empty():
+		return
+	var region_ids: Array = []
+	var total_city_population := 0.0
+	var positive_city_regions := 0
+	for region_id in region_states.keys():
+		var region: Dictionary = region_states[region_id]
+		if str(region.get("owner_id", country_state.country_id)) != country_state.country_id:
+			continue
+		region_ids.append(region_id)
+		var city_population := _number_or(region.get("city_population", 0), 0.0)
+		if city_population > 0.0:
+			total_city_population += city_population
+			positive_city_regions += 1
+	if region_ids.is_empty():
+		return
+	var average_city_population := total_city_population / maxf(1.0, float(positive_city_regions))
+	var weights: Dictionary = {}
+	var total_weight := 0.0
+	for region_id in region_ids:
+		var region: Dictionary = region_states[region_id]
+		var city_population := _number_or(region.get("city_population", 0), 0.0)
+		var weight := city_population if city_population > 0.0 else (average_city_population * 0.15 if average_city_population > 0.0 else 1.0)
+		weights[region_id] = weight
+		total_weight += weight
+	if total_weight <= 0.0:
+		total_weight = float(region_ids.size())
+		for region_id in region_ids:
+			weights[region_id] = 1.0
+	var remaining_population := maxi(0, country_state.population)
+	var remaining_weight := total_weight
+	for index in range(region_ids.size()):
+		var region_id: String = str(region_ids[index])
+		var region: Dictionary = region_states[region_id]
+		var share := remaining_population if index == region_ids.size() - 1 else roundi(float(country_state.population) * float(weights[region_id]) / total_weight)
+		share = clampi(share, 0, remaining_population)
+		region["population"] = share
+		region["population_source"] = "Оценка по городам" if _number_or(region.get("city_population", 0), 0.0) > 0.0 else "Расчётная оценка"
+		region_states[region_id] = region
+		remaining_population -= share
+		remaining_weight -= float(weights[region_id])
+
+func set_region_tax_rate(region_id: String, value: int) -> void:
+	if not region_states.has(region_id):
+		return
+	var region: Dictionary = region_states[region_id]
+	if str(region.get("owner_id", country_state.country_id)) != country_state.country_id:
+		return
+	var previous_rate := roundi(_number_or(region.get("tax_rate", tax_rate), float(tax_rate)))
+	region["tax_rate"] = clampi(value, 5, 35)
+	region_states[region_id] = region
+	_calculate_budget()
+	_add_log("Налоговая ставка региона %s: %d%% → %d%%." % [str(region.get("name", "Регион")), previous_rate, int(region["tax_rate"])])
+	state_changed.emit()
+
+func transfer_region_ownership(region_id: String, target_country_id: String) -> void:
+	if country_state == null or not region_states.has(region_id):
+		return
+	var region: Dictionary = region_states[region_id]
+	var old_owner_id := str(region.get("owner_id", country_state.country_id))
+	if old_owner_id == target_country_id:
+		return
+	var target_name := ""
+	if target_country_id == country_state.country_id:
+		target_name = country_state.country_name
+	else:
+		for relation in relations:
+			if str(relation.get("id", "")) == target_country_id:
+				target_name = str(relation.get("name", ""))
+				break
+	if target_name.is_empty():
+		return
+	var region_population := maxi(0, roundi(_number_or(region.get("population", 0), 0.0)))
+	if old_owner_id == country_state.country_id:
+		country_state.population = maxi(0, country_state.population - region_population)
+	else:
+		var old_state_value = world_states.get(old_owner_id, {})
+		if typeof(old_state_value) == TYPE_DICTIONARY:
+			var old_state: Dictionary = old_state_value
+			old_state["population"] = maxi(0, roundi(_number_or(old_state.get("population", 0), 0.0)) - region_population)
+			world_states[old_owner_id] = old_state
+	if target_country_id == country_state.country_id:
+		country_state.population += region_population
+	else:
+		var target_state_value = world_states.get(target_country_id, {})
+		if typeof(target_state_value) == TYPE_DICTIONARY:
+			var target_state: Dictionary = target_state_value
+			target_state["population"] = roundi(_number_or(target_state.get("population", 0), 0.0)) + region_population
+			world_states[target_country_id] = target_state
+	region["owner_id"] = target_country_id
+	region["owner_name"] = target_name
+	region_states[region_id] = region
+	_sync_player_world_state()
+	_calculate_budget()
+	_add_log("Регион %s передан государству: %s." % [str(region.get("name", "Регион")), target_name])
 	state_changed.emit()
 
 func invest_in_region(region_id: String, investment_type: String) -> void:
@@ -605,6 +723,7 @@ func advance_month() -> void:
 		monthly_growth_rate += 0.00001
 	var population_growth: int = roundi(country_state.population * monthly_growth_rate)
 	country_state.change_population(population_growth)
+	_redistribute_region_population()
 	var economic_growth := 0.015 + float(country_state.industry) * 0.00035 + float(country_state.development) * 0.0002
 	if happiness < 35:
 		economic_growth -= 0.025
