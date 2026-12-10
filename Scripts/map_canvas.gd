@@ -66,7 +66,7 @@ func _load_country_data() -> void:
 			var points := PackedVector2Array()
 			for coordinate in ring:
 				if coordinate.size() >= 2:
-					points.append(Vector2(float(coordinate[0]), float(coordinate[1])))
+					points.append(Vector2(coordinate[0], coordinate[1]))
 			if points.size() > 3 and points[0].is_equal_approx(points[points.size() - 1]):
 				points.remove_at(points.size() - 1)
 			if points.size() >= 3:
@@ -87,10 +87,10 @@ func _load_city_data() -> void:
 		city_points.append({
 			"name": str(place.get("n", "")),
 			"country": str(place.get("c", "")),
-			"longitude": float(place.get("x", 0.0)),
-			"latitude": float(place.get("y", 0.0)),
+			"longitude": place.get("x", 0.0),
+			"latitude": place.get("y", 0.0),
 			"capital": false,
-			"population": roundi(float(place.get("p", 0)))
+			"population": roundi(place.get("p", 0))
 		})
 
 func _load_capital_data() -> void:
@@ -108,8 +108,8 @@ func _load_capital_data() -> void:
 			"country": str(place.get("country", "")),
 			"name": str(place.get("name", "")),
 			"role": str(place.get("role", "capital")),
-			"longitude": float(place.get("x", 0.0)),
-			"latitude": float(place.get("y", 0.0))
+			"longitude": place.get("x", 0.0),
+			"latitude": place.get("y", 0.0)
 		})
 
 func _create_cached_map() -> void:
@@ -198,8 +198,8 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 	if zoom_level >= 1.35:
 		for capital in capital_points:
 			var point := _geographic_to_screen(
-				float(capital["longitude"]),
-				float(capital["latitude"]),
+				capital["longitude"],
+				capital["latitude"],
 				map_size,
 				transform_origin
 			)
@@ -224,11 +224,11 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 
 	if zoom_level >= 2.5:
 		for city in city_points:
-			if roundi(float(city["population"])) < minimum_city_population:
+			if roundi(city["population"]) < minimum_city_population:
 				continue
 			var point := _geographic_to_screen(
-				float(city["longitude"]),
-				float(city["latitude"]),
+				city["longitude"],
+				city["latitude"],
 				map_size,
 				transform_origin
 			)
