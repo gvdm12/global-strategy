@@ -412,7 +412,6 @@ func _build_diplomacy() -> void:
 		]
 		trade_button.disabled = bool(relation.get("trade", false))
 		aid_button.disabled = GameState.country_state.treasury < 50.0
-		leader_button.pressed.disconnect_all() if leader_button.pressed.is_connected(func(): pass) else null
 	country_select.item_selected.connect(update_selection)
 	leader_button.pressed.connect(func(): GameState.appoint_foreign_leader(selected_diplomacy_id, leader_input.text))
 	trade_button.pressed.connect(func(): GameState.establish_trade(selected_diplomacy_id))
