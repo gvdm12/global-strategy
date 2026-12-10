@@ -412,7 +412,8 @@ func _build_diplomacy() -> void:
 			return
 		var relation: Dictionary = GameState.relations[index]
 		selected_diplomacy_id = str(relation.get("id", ""))
-		var trade_status := "есть" if bool(relation.get("trade", false)) else "нет"
+		var trade_status := "есть" if bool(relation.get("trade", false)) else ("предложение ожидает решения" if bool(relation.get("trade_offer", false)) else "нет")
+		trade_button.text = "ПРИНЯТЬ ТОРГОВОЕ ПРЕДЛОЖЕНИЕ" if bool(relation.get("trade_offer", false)) else "ПРЕДЛОЖИТЬ ТОРГОВОЕ СОГЛАШЕНИЕ"
 		var nap_status := "есть" if bool(relation.get("non_aggression", false)) else "нет"
 		var alliance_status := "есть" if bool(relation.get("alliance", false)) else "нет"
 		leader_input.text = str(relation.get("leader_name", "Не назначен"))
