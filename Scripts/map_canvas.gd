@@ -232,6 +232,8 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 					draw_string(font, point + Vector2(6, -3), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#fff4d8"))
 					occupied_labels.append(label_rect)
 
+	_draw_country_names(map_size, transform_origin, font, occupied_labels)
+
 	var minimum_city_population := 5000000
 	if zoom_level >= 3.2:
 		minimum_city_population = 2000000
@@ -264,6 +266,49 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 			if _label_is_free(label_rect, occupied_labels):
 				draw_string(font, point + Vector2(5, -2), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#e7eadf"))
 				occupied_labels.append(label_rect)
+
+func _draw_country_names(map_size: Vector2, transform_origin: Vector2, font: Font, occupied_labels: Array[Rect2]) -> void:
+	if zoom_level < 0.9:
+		return
+	var labelled: Dictionary = {}
+	for country in country_shapes:
+		var country_name := str(country.get("name", ""))
+		if country_name.is_empty() or labelled.has(country_name):
+			continue
+		var points: PackedVector2Array = country.get("points", PackedVector2Array())
+		if points.size() < 3:
+			continue
+		var min_x := 180.0
+		var max_x := -180.0
+		var min_y := 90.0
+		var max_y := -90.0
+		var center := Vector2.ZERO
+		for point in points:
+			min_x = minf(min_x, point.x)
+			max_x = maxf(max_x, point.x)
+			min_y = minf(min_y, point.y)
+			max_y = maxf(max_y, point.y)
+			center += point
+		var polygon_width := (max_x - min_x) / 360.0 * map_size.x * zoom_level
+		var polygon_height := (max_y - min_y) / 180.0 * map_size.y * zoom_level
+		if polygon_width < 38.0 or polygon_height < 12.0:
+			continue
+		labelled[country_name] = true
+		center /= points.size()
+		var position := _geographic_to_screen(center.x, center.y, map_size, transform_origin)
+		if not _point_is_visible(position):
+			continue
+		var font_size := 10 if zoom_level < 1.8 else 12
+		var label_size := font.get_string_size(country_name, HORIZONTAL_ALIGNMENT_CENTER, -1, font_size)
+		if label_size.x > polygon_width * 0.9:
+			continue
+		var label_rect := Rect2(position - Vector2(label_size.x * 0.5, 7.0), Vector2(label_size.x + 6.0, 16.0))
+		if not _label_is_free(label_rect, occupied_labels):
+			continue
+		var label_color := Color("#fff1c8") if country_name == selected_country else Color("#263b3d")
+		draw_string(font, position + Vector2(-label_size.x * 0.5 + 1.0, 1.0), country_name, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#f0ead8", 0.8))
+		draw_string(font, position + Vector2(-label_size.x * 0.5, 0.0), country_name, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, label_color)
+		occupied_labels.append(label_rect)
 
 func _geographic_to_screen(longitude: float, latitude: float, map_size: Vector2, transform_origin: Vector2) -> Vector2:
 	var local_point := Vector2(
