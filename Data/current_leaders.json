@@ -1,0 +1,258 @@
+{
+  "snapshot_date": "2026-12-08",
+  "source": "open-data-archive/world-leaders-current; selected ASEAN and G20 countries. Role labels checked against constitutional offices; CC BY-SA 4.0.",
+  "leaders": {
+    "BN": {
+      "head_of_state": "Hassanal Bolkiah",
+      "head_of_state_title": "Султан",
+      "head_of_state_since": "1984-01-01",
+      "head_of_government": "Hassanal Bolkiah",
+      "head_of_government_title": "Премьер-министр",
+      "head_of_government_since": "1984-01-01",
+      "same_person": true
+    },
+    "KH": {
+      "head_of_state": "Norodom Sihamoni",
+      "head_of_state_title": "Король",
+      "head_of_state_since": "2004-10-29",
+      "head_of_government": "Hun Manet",
+      "head_of_government_title": "Премьер-министр",
+      "head_of_government_since": "2023-08-22",
+      "same_person": false
+    },
+    "ID": {
+      "head_of_state": "Prabowo Subianto",
+      "head_of_state_title": "Президент",
+      "head_of_state_since": "2024-10-20",
+      "head_of_government": "Prabowo Subianto",
+      "head_of_government_title": "Глава правительства",
+      "head_of_government_since": "2024-10-20",
+      "same_person": true
+    },
+    "LA": {
+      "head_of_state": "Thongloun Sisoulith",
+      "head_of_state_title": "Президент",
+      "head_of_state_since": "2021-03-22",
+      "head_of_government": "Saleumxay Kommasith",
+      "head_of_government_title": "Премьер-министр",
+      "head_of_government_since": "2026-10-05",
+      "same_person": false
+    },
+    "MY": {
+      "head_of_state": "Sultan Ibrahim",
+      "head_of_state_title": "Верховный правитель",
+      "head_of_state_since": "2024-01-31",
+      "head_of_government": "Anwar Ibrahim",
+      "head_of_government_title": "Премьер-министр",
+      "head_of_government_since": "2022-11-24",
+      "same_person": false
+    },
+    "MM": {
+      "head_of_state": "Min Aung Hlaing",
+      "head_of_state_title": "Президент",
+      "head_of_state_since": "2026-04-10",
+      "head_of_government": "",
+      "head_of_government_title": "",
+      "head_of_government_since": "",
+      "same_person": false
+    },
+    "PH": {
+      "head_of_state": "Bongbong Marcos",
+      "head_of_state_title": "Президент",
+      "head_of_state_since": "2022-06-30",
+      "head_of_government": "Bongbong Marcos",
+      "head_of_government_title": "Глава правительства",
+      "head_of_government_since": "2022-06-30",
+      "same_person": true
+    },
+    "SG": {
+      "head_of_state": "Tharman Shanmugaratnam",
+      "head_of_state_title": "Президент",
+      "head_of_state_since": "2023-09-14",
+      "head_of_government": "Lawrence Wong",
+      "head_of_government_title": "Премьер-министр",
+      "head_of_government_since": "2024-05-15",
+      "same_person": false
+    },
+    "TH": {
+      "head_of_state": "Vajiralongkorn",
+      "head_of_state_title": "Король",
+      "head_of_state_since": "2016-10-13",
+      "head_of_government": "Anutin Charnvirakul",
+      "head_of_government_title": "Премьер-министр",
+      "head_of_government_since": "2025-09-07",
+      "same_person": false
+    },
+    "VN": {
+      "head_of_state": "Tô Lâm",
+      "head_of_state_title": "Президент",
+      "head_of_state_since": "2026-04-07",
+      "head_of_government": "Lê Minh Hưng",
+      "head_of_government_title": "Премьер-министр",
+      "head_of_government_since": "2026-04-07",
+      "same_person": false
+    },
+    "AR": {
+      "head_of_state": "Javier Milei",
+      "head_of_state_title": "Президент",
+      "head_of_state_since": "2023-12-10",
+      "head_of_government": "Javier Milei",
+      "head_of_government_title": "Глава правительства",
+      "head_of_government_since": "2023-12-10",
+      "same_person": true
+    },
+    "AU": {
+      "head_of_state": "Charles III",
+      "head_of_state_title": "Монарх",
+      "head_of_state_since": "2022-09-08",
+      "head_of_government": "Anthony Albanese",
+      "head_of_government_title": "Премьер-министр",
+      "head_of_government_since": "2022-05-23",
+      "same_person": false
+    },
+    "BR": {
+      "head_of_state": "Luiz Inácio Lula da Silva",
+      "head_of_state_title": "Президент",
+      "head_of_state_since": "2023-01-01",
+      "head_of_government": "Luiz Inácio Lula da Silva",
+      "head_of_government_title": "Глава правительства",
+      "head_of_government_since": "2023-01-01",
+      "same_person": true
+    },
+    "CA": {
+      "head_of_state": "Charles III",
+      "head_of_state_title": "Монарх",
+      "head_of_state_since": "2022-09-08",
+      "head_of_government": "Mark Carney",
+      "head_of_government_title": "Премьер-министр",
+      "head_of_government_since": "2025-03-14",
+      "same_person": false
+    },
+    "CN": {
+      "head_of_state": "Xi Jinping",
+      "head_of_state_title": "Председатель КНР",
+      "head_of_state_since": "2013-03-14",
+      "head_of_government": "Li Qiang",
+      "head_of_government_title": "Премьер Госсовета",
+      "head_of_government_since": "2023-03-11",
+      "same_person": false
+    },
+    "FR": {
+      "head_of_state": "Emmanuel Macron",
+      "head_of_state_title": "Президент",
+      "head_of_state_since": "2017-05-14",
+      "head_of_government": "Sébastien Lecornu",
+      "head_of_government_title": "Премьер-министр",
+      "head_of_government_since": "2025-09-09",
+      "same_person": false
+    },
+    "DE": {
+      "head_of_state": "Frank-Walter Steinmeier",
+      "head_of_state_title": "Федеральный президент",
+      "head_of_state_since": "2017-03-19",
+      "head_of_government": "Friedrich Merz",
+      "head_of_government_title": "Федеральный канцлер",
+      "head_of_government_since": "2025-05-06",
+      "same_person": false
+    },
+    "IN": {
+      "head_of_state": "Droupadi Murmu",
+      "head_of_state_title": "Президент",
+      "head_of_state_since": "2022-07-25",
+      "head_of_government": "Narendra Modi",
+      "head_of_government_title": "Премьер-министр",
+      "head_of_government_since": "2014-05-26",
+      "same_person": false
+    },
+    "IT": {
+      "head_of_state": "Sergio Mattarella",
+      "head_of_state_title": "Президент",
+      "head_of_state_since": "2015-02-03",
+      "head_of_government": "Giorgia Meloni",
+      "head_of_government_title": "Председатель Совета министров",
+      "head_of_government_since": "2022-10-22",
+      "same_person": false
+    },
+    "JP": {
+      "head_of_state": "Naruhito",
+      "head_of_state_title": "Император",
+      "head_of_state_since": "2019-05-01",
+      "head_of_government": "Sanae Takaichi",
+      "head_of_government_title": "Премьер-министр",
+      "head_of_government_since": "2025-10-21",
+      "same_person": false
+    },
+    "MX": {
+      "head_of_state": "Claudia Sheinbaum",
+      "head_of_state_title": "Президент",
+      "head_of_state_since": "2024-10-01",
+      "head_of_government": "Claudia Sheinbaum",
+      "head_of_government_title": "Глава правительства",
+      "head_of_government_since": "2024-10-01",
+      "same_person": true
+    },
+    "RU": {
+      "head_of_state": "Vladimir Putin",
+      "head_of_state_title": "Президент",
+      "head_of_state_since": "2012-05-07",
+      "head_of_government": "Mikhail Mishustin",
+      "head_of_government_title": "Председатель правительства",
+      "head_of_government_since": "2020-01-16",
+      "same_person": false
+    },
+    "SA": {
+      "head_of_state": "Salman bin Abdulaziz Al Saud",
+      "head_of_state_title": "Король",
+      "head_of_state_since": "2015-01-23",
+      "head_of_government": "Mohammed bin Salman",
+      "head_of_government_title": "Премьер-министр",
+      "head_of_government_since": "2022-09-27",
+      "same_person": false
+    },
+    "ZA": {
+      "head_of_state": "Cyril Ramaphosa",
+      "head_of_state_title": "Президент",
+      "head_of_state_since": "2018-02-15",
+      "head_of_government": "Cyril Ramaphosa",
+      "head_of_government_title": "Глава правительства",
+      "head_of_government_since": "2018-02-15",
+      "same_person": true
+    },
+    "KR": {
+      "head_of_state": "Lee Jae Myung",
+      "head_of_state_title": "Президент",
+      "head_of_state_since": "2025-06-04",
+      "head_of_government": "Lee Jae Myung",
+      "head_of_government_title": "Глава правительства",
+      "head_of_government_since": "2025-06-04",
+      "same_person": true
+    },
+    "TR": {
+      "head_of_state": "Recep Tayyip Erdoğan",
+      "head_of_state_title": "Президент",
+      "head_of_state_since": "2014-08-28",
+      "head_of_government": "Recep Tayyip Erdoğan",
+      "head_of_government_title": "Глава правительства",
+      "head_of_government_since": "2014-08-28",
+      "same_person": true
+    },
+    "GB": {
+      "head_of_state": "Charles III",
+      "head_of_state_title": "Монарх",
+      "head_of_state_since": "2022-09-08",
+      "head_of_government": "Andy Burnham",
+      "head_of_government_title": "Премьер-министр",
+      "head_of_government_since": "2026-07-20",
+      "same_person": false
+    },
+    "US": {
+      "head_of_state": "Donald Trump",
+      "head_of_state_title": "Президент",
+      "head_of_state_since": "2025-01-20",
+      "head_of_government": "Donald Trump",
+      "head_of_government_title": "Глава правительства",
+      "head_of_government_since": "2025-01-20",
+      "same_person": true
+    }
+  }
+}
