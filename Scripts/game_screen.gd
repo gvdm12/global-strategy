@@ -120,7 +120,7 @@ func _build_interface() -> void:
 	navigation.add_theme_constant_override("separation", 5)
 	navigation_panel.add_child(navigation)
 	navigation.add_child(_label("УПРАВЛЕНИЕ", 11, "#91b8bd"))
-	for page in ["Обзор", "Политика", "Экономика", "Города", "Строительство", "Дипломатия", "Исследования"]:
+	for page in ["Карта", "Обзор", "Политика", "Экономика", "Города", "Строительство", "Дипломатия", "Исследования"]:
 		var nav_button := _button(page)
 		nav_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nav_button.custom_minimum_size.y = 34
@@ -408,8 +408,10 @@ func _refresh_log() -> void:
 	for child in log_body.get_children():
 		log_body.remove_child(child)
 		child.queue_free()
-	for message in GameState.event_log:
-		log_body.add_child(_label("• " + message, 11, "#b8c8c6"))
+	if GameState.event_log.is_empty():
+		log_body.add_child(_label("Мирная обстановка • ожидаются события", 10, "#b8c8c6"))
+	else:
+		log_body.add_child(_label("ПОСЛЕДНЕЕ СОБЫТИЕ  •  " + GameState.event_log[0], 10, "#d0d9d2"))
 
 func _select_city(city: String) -> void:
 	selected_city = city
