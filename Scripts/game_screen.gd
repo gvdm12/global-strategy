@@ -194,13 +194,43 @@ func _build_interface() -> void:
 	event_bar.add_child(log_body)
 	_refresh_log()
 
-	# Small map zoom controls stay available without taking focus from the map.
+	# Strategic map modes remain available without opening a separate page.
+	var modes_panel := PanelContainer.new()
+	modes_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	modes_panel.offset_left = 196
+	modes_panel.offset_top = -50
+	modes_panel.offset_right = -390
+	modes_panel.offset_bottom = -10
+	modes_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_apply_panel_style(modes_panel, "#172632", "#60727a")
+	add_child(modes_panel)
+	var modes_row := HBoxContainer.new()
+	modes_row.add_theme_constant_override("separation", 5)
+	modes_panel.add_child(modes_row)
+	for mode_data in [
+		{"label":"ПОЛИТИКА", "mode":"political"},
+		{"label":"НАСЕЛЕНИЕ", "mode":"population"},
+		{"label":"ЭКОНОМИКА", "mode":"economy"},
+		{"label":"РАЗВИТИЕ", "mode":"development"},
+		{"label":"ОТНОШЕНИЯ", "mode":"diplomacy"}
+	]:
+		var mode_button := _button(str(mode_data["label"]))
+		mode_button.toggle_mode = true
+		mode_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mode_button.custom_minimum_size.y = 28
+		mode_button.set_meta("map_mode", str(mode_data["mode"]))
+		mode_button.pressed.connect(_select_map_mode.bind(str(mode_data["mode"])))
+		modes_row.add_child(mode_button)
+		map_mode_buttons.append(mode_button)
+	_select_map_mode("political")
+
+	# Zoom controls stay in the visible map strip, outside the country inspector.
 	var zoom_panel := PanelContainer.new()
 	zoom_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	zoom_panel.offset_left = -62
-	zoom_panel.offset_top = -132
-	zoom_panel.offset_right = -14
-	zoom_panel.offset_bottom = -64
+	zoom_panel.offset_left = -432
+	zoom_panel.offset_top = -126
+	zoom_panel.offset_right = -384
+	zoom_panel.offset_bottom = -58
 	zoom_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(zoom_panel, "#172632", "#60727a")
 	add_child(zoom_panel)
@@ -215,6 +245,7 @@ func _build_interface() -> void:
 	zoom_out_button.custom_minimum_size = Vector2(34, 28)
 	zoom_out_button.pressed.connect(func(): map_view.call("zoom_out"))
 	zoom_column.add_child(zoom_out_button)
+	_show_page("Обзор")
 
 func _show_page(page: String) -> void:
 	if page_body == null:
@@ -494,6 +525,12 @@ func _refresh_current_page() -> void:
 	_refresh_log()
 	if page_panel != null and page_panel.visible:
 		_show_page(current_page)
+
+func _select_map_mode(mode: String) -> void:
+	if map_view != null:
+		map_view.call("set_map_mode", mode)
+	for mode_button in map_mode_buttons:
+		mode_button.button_pressed = str(mode_button.get_meta("map_mode", "")) == mode
 
 func _refresh_header() -> void:
 	if top_stats == null:
