@@ -97,7 +97,13 @@ func _draw() -> void:
 			screen_points.append(_project_point(point, map_rect))
 		var triangle_indices := Geometry2D.triangulate_polygon(screen_points)
 		if triangle_indices.size() >= 3:
-			draw_polygon(screen_points, PackedColorArray([country["color"]]), PackedVector2Array(), triangle_indices)
+			for triangle_start in range(0, triangle_indices.size(), 3):
+				var triangle := PackedVector2Array([
+					screen_points[triangle_indices[triangle_start]],
+					screen_points[triangle_indices[triangle_start + 1]],
+					screen_points[triangle_indices[triangle_start + 2]]
+				])
+				draw_colored_polygon(triangle, country["color"])
 		projected_shapes.append({"points": screen_points})
 
 	_draw_map_grain(map_rect)
