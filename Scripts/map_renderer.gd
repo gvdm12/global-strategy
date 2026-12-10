@@ -8,10 +8,10 @@ func _draw() -> void:
 
 	var grid_color := Color("#d4d5c3", 0.10)
 	for longitude in range(-150, 181, 30):
-		var x: float = (float(longitude) + 180.0) / 360.0 * map_size.x
+		var x: float = (longitude + 180.0) / 360.0 * map_size.x
 		draw_line(Vector2(x, 0), Vector2(x, map_size.y), grid_color, 1.0)
 	for latitude in range(-60, 91, 30):
-		var y: float = (90.0 - float(latitude)) / 180.0 * map_size.y
+		var y: float = (90.0 - latitude) / 180.0 * map_size.y
 		draw_line(Vector2(0, y), Vector2(map_size.x, y), grid_color, 1.0)
 
 	for shape in render_shapes:
