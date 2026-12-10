@@ -2,6 +2,29 @@ extends Node2D
 
 var map_size := Vector2.ZERO
 var render_shapes: Array[Dictionary] = []
+var map_metrics: Dictionary = {}
+var map_mode: String = "political"
+
+func _shape_color(shape: Dictionary) -> Color:
+	if map_mode == "political":
+		return shape.get("color", Color("#b8c2ad"))
+	var country_name := str(shape.get("name", ""))
+	var metrics: Dictionary = map_metrics.get(country_name, {})
+	var metric_key := "population"
+	match map_mode:
+		"economy":
+			metric_key = "economy"
+		"development":
+			metric_key = "development"
+		"diplomacy":
+			metric_key = "diplomacy"
+	var value := clampf(float(metrics.get(metric_key, 45.0)) / 100.0, 0.0, 1.0)
+	var low := Color("#8d514b")
+	var middle := Color("#d1b76f")
+	var high := Color("#4c927b")
+	if value < 0.5:
+		return low.lerp(middle, value * 2.0)
+	return middle.lerp(high, (value - 0.5) * 2.0)
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, map_size), Color("#183343"))
@@ -16,7 +39,7 @@ func _draw() -> void:
 
 	for shape in render_shapes:
 		for triangle in shape["triangles"]:
-			draw_colored_polygon(triangle, shape["color"])
+			draw_colored_polygon(triangle, _shape_color(shape))
 	for shape in render_shapes:
 		draw_polyline(shape["border"], Color("#273e45", 0.9), 1.45, true)
 		draw_polyline(shape["border"], Color("#d7d1b8", 0.42), 0.55, true)
