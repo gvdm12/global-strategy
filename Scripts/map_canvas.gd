@@ -185,8 +185,7 @@ func _draw() -> void:
 		return
 
 	var map_size := _get_map_size()
-	var map_position := (size - map_size) * 0.5
-	var transform_origin := size * 0.5 + map_offset + (map_position - size * 0.5) * zoom_level
+	var transform_origin := size * 0.5 + map_offset - size * 0.5 * zoom_level
 	var transformed_size := map_size * zoom_level
 	draw_texture_rect(map_texture, Rect2(transform_origin, transformed_size), false)
 
@@ -333,8 +332,7 @@ func _get_country_shape(country_name: String) -> Dictionary:
 	return {}
 
 func _get_map_size() -> Vector2:
-	var map_width := minf(size.x, size.y * 2.0)
-	return Vector2(map_width, map_width * 0.5)
+	return Vector2(maxf(1.0, size.x), maxf(1.0, size.y))
 
 func zoom_in() -> void:
 	zoom_level = minf(zoom_level * 1.25, 5.0)
@@ -346,8 +344,7 @@ func zoom_out() -> void:
 
 func _select_country_at(mouse_position: Vector2) -> void:
 	var map_size := _get_map_size()
-	var map_position := (size - map_size) * 0.5
-	var transform_origin := size * 0.5 + map_offset + (map_position - size * 0.5) * zoom_level
+	var transform_origin := size * 0.5 + map_offset - size * 0.5 * zoom_level
 	var local_point := (mouse_position - transform_origin) / zoom_level
 	if local_point.x < 0.0 or local_point.y < 0.0 or local_point.x > map_size.x or local_point.y > map_size.y:
 		return
