@@ -366,24 +366,45 @@ func _build_construction() -> void:
 
 func _build_diplomacy() -> void:
 	var card := _card("МЕЖДУНАРОДНЫЕ ОТНОШЕНИЯ")
-	card.add_child(_label("Отношения с соседями, торговля и гуманитарные программы.", 13, "#aebfbd"))
+	card.add_child(_label("Выбери любое государство. Дипломатические действия доступны не только соседям.", 13, "#aebfbd"))
 	if GameState.relations.is_empty():
-		card.add_child(_label("В базе не указаны сухопутные соседи. Позже добавим морскую дипломатию и международные организации.", 14, "#e4e9e1"))
-	else:
-		for relation in GameState.relations:
-			var row := VBoxContainer.new()
-			row.add_child(_label("%s  •  отношения: %d/100" % [str(relation.get("name", "")), roundi(_number_or(relation.get("relation", 50), 50.0))], 14, "#e4e9e1"))
-			var actions := HBoxContainer.new()
-			var trade_button := _button("ТОРГОВОЕ СОГЛАШЕНИЕ")
-			var neighbor_id := str(relation.get("id", ""))
-			trade_button.disabled = bool(relation.get("trade", false))
-			trade_button.pressed.connect(GameState.establish_trade.bind(neighbor_id))
-			actions.add_child(trade_button)
-			var aid_button := _button("ГУМАНИТАРНАЯ ПОМОЩЬ • 50 млн")
-			aid_button.pressed.connect(GameState.send_humanitarian_aid.bind(neighbor_id))
-			actions.add_child(aid_button)
-			row.add_child(actions)
-			card.add_child(row)
+		card.add_child(_label("Нет доступных государств для дипломатии.", 14, "#e4e9e1"))
+		return
+	var country_select := OptionButton.new()
+	country_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for relation in GameState.relations:
+		var prefix := "СОСЕД • " if bool(relation.get("is_neighbor", false)) else ""
+		country_select.add_item(prefix + str(relation.get("name", "Государство")))
+	card.add_child(country_select)
+	var relation_info := _label("", 14, "#e4e9e1")
+	card.add_child(relation_info)
+	var trade_button := _button("ПРЕДЛОЖИТЬ ТОРГОВОЕ СОГЛАШЕНИЕ")
+	var aid_button := _button("ОТПРАВИТЬ ГУМАНИТАРНУЮ ПОМОЩЬ • 50 млн")
+	card.add_child(trade_button)
+	card.add_child(aid_button)
+	var selected_relation_id := str(GameState.relations[0].get("id", ""))
+	var update_selection := func(index: int) -> void:
+		if index < 0 or index >= GameState.relations.size():
+			return
+		var relation: Dictionary = GameState.relations[index]
+		selected_relation_id = str(relation.get("id", ""))
+		var trade_status := "соглашение действует" if bool(relation.get("trade", false)) else "нет торгового соглашения"
+		var neighbor_status := "Сухопутный сосед" if bool(relation.get("is_neighbor", false)) else "Другое государство"
+		relation_info.text = "%s\nОтношения: %d/100\nСтатус: %s\nТорговля: %s" % [
+			neighbor_status,
+			roundi(_number_or(relation.get("relation", 50), 50.0)),
+			str(relation.get("name", "")),
+			trade_status
+		]
+		trade_button.disabled = bool(relation.get("trade", false))
+		aid_button.disabled = GameState.country_state.treasury < 50.0
+	country_select.item_selected.connect(update_selection)
+	trade_button.pressed.connect(func(): GameState.establish_trade(selected_relation_id))
+	aid_button.pressed.connect(func(): GameState.send_humanitarian_aid(selected_relation_id))
+	update_selection.call(0)
+	var info := _card("ДИПЛОМАТИЧЕСКАЯ СИСТЕМА")
+	info.add_child(_label("В этой версии доступны торговые соглашения и гуманитарные программы со всеми странами из базы. Значения отношений — игровые, не отражают реальные дипломатические позиции.", 13, "#aebfbd"))
+
 
 func _build_research() -> void:
 	var card := _card("ТЕХНОЛОГИИ И ИССЛЕДОВАНИЯ")
