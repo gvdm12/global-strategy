@@ -4,6 +4,7 @@ var map_size := Vector2.ZERO
 var render_shapes: Array[Dictionary] = []
 var map_metrics: Dictionary = {}
 var map_mode: String = "political"
+var region_borders: Array = []
 
 func _shape_color(shape: Dictionary) -> Color:
 	if map_mode == "political":
@@ -43,3 +44,6 @@ func _draw() -> void:
 	for shape in render_shapes:
 		draw_polyline(shape["border"], Color("#273e45", 0.9), 1.45, true)
 		draw_polyline(shape["border"], Color("#d7d1b8", 0.42), 0.55, true)
+	for region_border in region_borders:
+		if region_border is PackedVector2Array and region_border.size() >= 3:
+			draw_polyline(region_border, Color("#f4d58a", 0.95), 1.15, true)
