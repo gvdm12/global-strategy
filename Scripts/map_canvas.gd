@@ -7,8 +7,10 @@ const CITIES_PATH := "res://Data/world_cities.json"
 const CAPITALS_PATH := "res://Data/current_capitals.json"
 const MAP_RENDERER_SCRIPT = preload("res://Scripts/map_renderer.gd")
 const LAND_PALETTE: Array[Color] = [
-	Color("#c9bd98"), Color("#b9b28f"), Color("#d0c39e"), Color("#b7ad88"),
-	Color("#c4b38f"), Color("#c1bb9c"), Color("#b8b69a"), Color("#cdbb9a")
+	Color("#c7b58d"), Color("#b8c29a"), Color("#d0b998"), Color("#aebdba"),
+	Color("#c8c39c"), Color("#b5aa9a"), Color("#c9b29f"), Color("#a9bca1"),
+	Color("#d0c29f"), Color("#b5bdc8"), Color("#c6bda8"), Color("#aeb8a1"),
+	Color("#cbb49b"), Color("#b8c3b0"), Color("#d0c1a8"), Color("#b8aaa0")
 ]
 
 var zoom_level: float = 1.0
@@ -177,7 +179,7 @@ func _create_cached_map() -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("#667b7c"))
+	draw_rect(Rect2(Vector2.ZERO, size), Color("#183343"))
 	if map_texture == null:
 		draw_string(ThemeDB.fallback_font, Vector2(30, 60), "Загрузка карты стран...", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#f0e8d2"))
 		return
@@ -199,7 +201,7 @@ func _draw() -> void:
 					(90.0 - p.y) / 180.0 * map_size.y
 				))
 			selected_points.append(selected_points[0])
-			draw_polyline(selected_points, Color("#fff1a8"), 2.0 / zoom_level, true)
+			draw_polyline(selected_points, Color("#fff0b0"), 2.8 / zoom_level, true)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	_draw_place_labels(map_size, transform_origin)
