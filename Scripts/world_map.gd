@@ -73,7 +73,7 @@ func _on_country_selected(country_name: String) -> void:
 	var population_text := "нет данных"
 	var area_text := "нет данных"
 	if population_value != null:
-		population_text = _format_integer(int(population_value)) + " чел."
+		population_text = _format_integer(int(population_value)) + " чел. (оценка GeoNames)"
 	if area_value != null:
 		area_text = _format_integer(int(area_value)) + " км²"
 
@@ -93,7 +93,8 @@ func _on_country_selected(country_name: String) -> void:
 		centres_text += "\n• %s — %s" % [str(centre.get("name", "")), _role_name(str(centre.get("role", "")))]
 
 	var gameplay: Dictionary = profile.get("gameplay", {})
-	var government := str(profile.get("government_system", "Не заполнено"))
+	var government_value = profile.get("government_system", null)
+	var government := "данные уточняются" if government_value == null or str(government_value) == "" else str(government_value)
 	var status := str(profile.get("status", ""))
 	var result := "%s\nСтолица: %s\nНаселение: %s\nПлощадь: %s\nВалюта: %s\nСоседи: %s" % [
 		country_name, capital, population_text, area_text, currency_text, neighbor_text
