@@ -24,6 +24,7 @@ var policy_expense_modifier: float = 0.0
 var buildings: Array[Dictionary] = []
 var city_buildings: Dictionary = {}
 var relations: Array[Dictionary] = []
+var world_states: Dictionary = {}
 var active_research: String = ""
 var research_progress: int = 0
 var completed_research: Array[String] = []
@@ -73,6 +74,7 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	event_log.clear()
 	_calculate_budget()
 	_build_relations()
+	_build_world_states()
 	_add_log("Начало нового государства: %s." % country_state.country_name)
 	state_changed.emit()
 
@@ -98,6 +100,96 @@ func _build_relations() -> void:
 			"alliance": false,
 			"last_action": "Нет соглашений"
 		})
+
+func _build_world_states() -> void:
+	world_states.clear()
+	for profile in country_profiles:
+		if typeof(profile) != TYPE_DICTIONARY:
+			continue
+		var country_id := str(profile.get("id", ""))
+		if country_id.is_empty():
+			continue
+		var gameplay_value = profile.get("gameplay", {})
+		var gameplay: Dictionary = gameplay_value if typeof(gameplay_value) == TYPE_DICTIONARY else {}
+		var population := roundi(_number_or(profile.get("population", null), 0.0))
+		var development := clampi(roundi(_number_or(gameplay.get("development", null), 45.0)), 0, 100)
+		var industry := clampi(roundi(_number_or(gameplay.get("industry", null), 40.0)), 0, 100)
+		var stability := clampi(roundi(_number_or(gameplay.get("stability", null), 50.0)), 0, 100)
+		var economy_index := clampf(development * 0.45 + industry * 0.55, 1.0, 100.0)
+		world_states[country_id] = {
+			"id": country_id,
+			"name": str(profile.get("name", "Государство")),
+			"map_name": str(profile.get("map_name", profile.get("name", ""))),
+			"population": population,
+			"development": development,
+			"industry": industry,
+			"stability": stability,
+			"happiness": 55,
+			"economy_index": economy_index,
+			"treasury": maxf(10.0, float(population) / 1000000.0 * 2.0 + industry * 0.5)
+		}
+	_sync_player_world_state()
+
+func _sync_player_world_state() -> void:
+	if country_state == null:
+		return
+	world_states[country_state.country_id] = {
+		"id": country_state.country_id,
+		"name": country_state.country_name,
+		"map_name": str(country_profile.get("map_name", country_state.country_name)),
+		"population": country_state.population,
+		"development": country_state.development,
+		"industry": country_state.industry,
+		"stability": country_state.stability,
+		"happiness": happiness,
+		"economy_index": clampf(float(country_state.development) * 0.45 + float(country_state.industry) * 0.55, 1.0, 100.0),
+		"treasury": country_state.treasury
+	}
+
+func get_world_state_for_map_name(map_name: String) -> Dictionary:
+	for state_value in world_states.values():
+		if typeof(state_value) == TYPE_DICTIONARY and str(state_value.get("map_name", "")) == map_name:
+			return state_value
+	return {}
+
+func _advance_world_simulation() -> void:
+	for country_id in world_states.keys():
+		if str(country_id) == country_state.country_id:
+			continue
+		var state: Dictionary = world_states[country_id]
+		var population := roundi(_number_or(state.get("population", 0), 0.0))
+		var development := roundi(_number_or(state.get("development", 45), 45.0))
+		var industry := roundi(_number_or(state.get("industry", 40), 40.0))
+		var stability := roundi(_number_or(state.get("stability", 50), 50.0))
+		var happiness_value := roundi(_number_or(state.get("happiness", 55), 55.0))
+		var growth_rate := 0.000015 + float(development) * 0.00000015
+		if happiness_value < 30:
+			growth_rate = -0.000005
+		population = maxi(0, population + roundi(float(population) * growth_rate))
+		var economic_index := _number_or(state.get("economy_index", 45.0), 45.0)
+		economic_index = clampf(economic_index + (float(industry) - 45.0) * 0.0008 + (float(stability) - 50.0) * 0.0003, 1.0, 100.0)
+		var treasury := _number_or(state.get("treasury", 10.0), 10.0)
+		treasury = maxf(0.0, treasury + float(population) / 1000000.0 * 0.025 + (economic_index - 45.0) * 0.015)
+		if current_turn % 6 == 0 and treasury >= 20.0:
+			if stability < 38:
+				stability = mini(100, stability + 2)
+				happiness_value = mini(100, happiness_value + 1)
+				treasury -= 12.0
+			elif development < 85:
+				development += 1
+				treasury -= 15.0
+			elif industry < 90:
+				industry += 1
+				treasury -= 15.0
+		state["population"] = population
+		state["development"] = development
+		state["industry"] = industry
+		state["stability"] = stability
+		state["happiness"] = happiness_value
+		state["economy_index"] = economic_index
+		state["treasury"] = treasury
+		world_states[country_id] = state
+	_sync_player_world_state()
 
 func _number_or(value: Variant, fallback: float) -> float:
 	var value_type := typeof(value)
@@ -392,6 +484,7 @@ func advance_month() -> void:
 		var employment_change := -0.03 if balance >= 0.0 and country_state.industry >= 45 else 0.04
 		country_state.unemployment_percent = clampf(country_state.unemployment_percent + employment_change, 0.5, 35.0)
 	_process_foreign_turn()
+	_advance_world_simulation()
 	_process_domestic_events()
 	if active_research != "":
 		research_progress += 25
@@ -482,6 +575,7 @@ func save_game() -> bool:
 		"buildings": buildings,
 		"city_buildings": city_buildings,
 		"relations": relations,
+		"world_states": world_states,
 		"active_research": active_research,
 		"research_progress": research_progress,
 		"completed_research": completed_research,
@@ -550,6 +644,12 @@ func load_game() -> bool:
 	for item in parsed.get("relations", []):
 		if typeof(item) == TYPE_DICTIONARY:
 			relations.append(item.duplicate(true))
+	var saved_world_states = parsed.get("world_states", {})
+	world_states = saved_world_states.duplicate(true) if typeof(saved_world_states) == TYPE_DICTIONARY else {}
+	if world_states.is_empty():
+		_build_world_states()
+	else:
+		_sync_player_world_state()
 	active_research = str(parsed.get("active_research", ""))
 	research_progress = clampi(roundi(_number_or(parsed.get("research_progress", 0), 0.0)), 0, 100)
 	completed_research.clear()
