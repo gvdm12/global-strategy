@@ -180,8 +180,6 @@ func build_in_city(city_name: String, building: Dictionary) -> bool:
 		"civil_protection":
 			country_state.infrastructure = mini(100, country_state.infrastructure + 2)
 			happiness = mini(100, happiness + 1)
-		"defense_industry":
-			country_state.industry = mini(100, country_state.industry + 2)
 	_calculate_budget()
 	_add_log("В городе %s построено: %s." % [city_name, str(building.get("name", "объект"))])
 	state_changed.emit()
