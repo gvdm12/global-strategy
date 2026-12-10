@@ -59,8 +59,9 @@ func _ready() -> void:
 	_load_city_data()
 	_load_capital_data()
 	_load_profile_metrics()
-	if not GameState.state_changed.is_connected(_refresh_map_metrics):
-		GameState.state_changed.connect(_refresh_map_metrics)
+	var game_state: Node = get_node_or_null("/root/GameState")
+	if game_state != null and not game_state.state_changed.is_connected(_refresh_map_metrics):
+		game_state.state_changed.connect(_refresh_map_metrics)
 	call_deferred("_create_cached_map")
 
 func _load_country_data() -> void:
