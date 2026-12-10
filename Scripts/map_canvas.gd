@@ -68,8 +68,8 @@ func _prepare_render_data(map_size: Vector2) -> void:
 	for country in country_shapes:
 		var screen_points := PackedVector2Array()
 		for point in country["points"]:
-			var x := (point.x + 180.0) / 360.0 * map_size.x
-			var y := (90.0 - point.y) / 180.0 * map_size.y
+			var x: float = (point.x + 180.0) / 360.0 * map_size.x
+			var y: float = (90.0 - point.y) / 180.0 * map_size.y
 			screen_points.append(Vector2(x, y))
 
 		var indices := Geometry2D.triangulate_polygon(screen_points)
