@@ -1,6 +1,6 @@
 extends Control
 
-const DATA_PATH := "res://Data/world_countries.json"
+const DATA_PATH := "res://Data/world_countries.txt"
 
 const LAND_PALETTE: Array[Color] = [
 	Color("#c9bd98"),
