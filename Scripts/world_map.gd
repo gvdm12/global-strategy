@@ -3,6 +3,7 @@ extends Control
 const MAIN_MENU_SCENE := "res://MainMenu.tscn"
 const PROFILES_PATH := "res://Data/world_country_profiles.json"
 const COUNTRY_STATE_MODEL = preload("res://Scripts/country_state.gd")
+const REGIMES_PATH := "res://Data/political_regimes_2025.json"
 
 @onready var map_canvas: Node = $MapCanvas
 @onready var zoom_in_button: Button = $Interface/ZoomInButton
@@ -12,6 +13,8 @@ const COUNTRY_STATE_MODEL = preload("res://Scripts/country_state.gd")
 var country_profiles: Array[Dictionary] = []
 var country_info_label: Label
 var selected_country_state: CountryState
+var political_regimes: Dictionary = {}
+var regime_labels: Dictionary = {}
 
 func _ready() -> void:
 	zoom_in_button.pressed.connect(_zoom_in)
@@ -19,6 +22,7 @@ func _ready() -> void:
 	back_button.pressed.connect(_return_to_menu)
 	map_canvas.country_selected.connect(_on_country_selected)
 	_load_country_profiles()
+	_load_political_regimes()
 	_create_country_info_panel()
 
 func _load_country_profiles() -> void:
@@ -33,6 +37,19 @@ func _load_country_profiles() -> void:
 		return
 	for profile in parsed["profiles"]:
 		country_profiles.append(profile)
+
+func _load_political_regimes() -> void:
+	if not FileAccess.file_exists(REGIMES_PATH):
+		push_warning("Не найден файл политических режимов.")
+		return
+	var file := FileAccess.open(REGIMES_PATH, FileAccess.READ)
+	if file == null:
+		return
+	var parsed = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return
+	political_regimes = parsed.get("countries", {})
+	regime_labels = parsed.get("classification", {})
 
 func _create_country_info_panel() -> void:
 	var panel := PanelContainer.new()
@@ -102,6 +119,14 @@ func _on_country_selected(country_name: String) -> void:
 
 	var government_value = profile.get("government_system", null)
 	var government := "нет проверенных данных" if government_value == null or str(government_value) == "" else str(government_value)
+	var regime_data: Dictionary = political_regimes.get(state.country_id, {})
+	var regime_code := str(regime_data.get("regime", ""))
+	var political_regime := str(regime_labels.get(regime_code, "нет данных"))
+	var transformation := str(regime_data.get("transformation_2025", ""))
+	if transformation == "autocratizing":
+		political_regime += " • тенденция к автократизации"
+	elif transformation == "democratizing":
+		political_regime += " • тенденция к демократизации"
 
 	var economy_text := "ВВП: нет проверенных данных"
 	if state.gdp_usd >= 0.0:
@@ -128,7 +153,8 @@ func _on_country_selected(country_name: String) -> void:
 		result += "\nДругие центры:" + centres_text
 	if status != "":
 		result += "\nСтатус: " + status
-	result += "\n\nПолитическая система: " + government
+	result += "\n\nФорма правления: " + government
+	result += "\nПолитический режим (V-Dem, 2025): " + political_regime
 	result += "\n\nЭкономика:\n" + economy_text
 	result += "\nРесурсы: " + resources_text
 	result += "\n\nИгровые параметры (стартовые):"
