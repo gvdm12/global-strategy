@@ -10,7 +10,9 @@ const BUILDING_OPTIONS: Array[Dictionary] = [
 	{"id":"university", "name":"Университет", "category":"Образование и наука", "cost":260.0, "description":"Ускоряет развитие человеческого капитала."},
 	{"id":"factory", "name":"Промышленное предприятие", "category":"Экономика", "cost":280.0, "description":"Увеличивает промышленный потенциал."},
 	{"id":"power", "name":"Энергетический объект", "category":"Инфраструктура", "cost":240.0, "description":"Укрепляет энергетическую инфраструктуру."},
-	{"id":"research", "name":"Научный центр", "category":"Наука", "cost":230.0, "description":"Поддерживает научные исследования."}
+	{"id":"research", "name":"Научный центр", "category":"Наука", "cost":230.0, "description":"Поддерживает научные исследования."},
+	{"id":"civil_protection", "name":"Центр гражданской защиты", "category":"Безопасность населения", "cost":210.0, "description":"Поддерживает готовность служб помощи и защиту жителей."},
+	{"id":"defense_industry", "name":"Оборонное предприятие", "category":"Промышленность", "cost":320.0, "description":"Развивает промышленную базу и техническое производство."}
 ]
 
 var page_title: Label
@@ -206,7 +208,14 @@ func _build_overview() -> void:
 func _build_politics() -> void:
 	var card := _card("ПОЛИТИЧЕСКОЕ УПРАВЛЕНИЕ")
 	card.add_child(_label("Глава государства: " + GameState.president_name, 15, "#e4e9e1"))
-	card.add_child(_label("В этой тестовой сборке реальные действующие руководители пока не загружены. Здесь будет отдельная система президента и кабинета министров.", 13, "#aebfbd"))
+	card.add_child(_label("Укажи главу государства для своей игровой кампании. Реальные действующие руководители будут добавлены отдельной проверенной базой.", 13, "#aebfbd"))
+c	var president_input := LineEdit.new()
+	president_input.placeholder_text = "Имя главы государства"
+	president_input.text = GameState.president_name if GameState.president_name != "Глава государства не назначен" else ""
+	card.add_child(president_input)
+	var appoint_button := _button("НАЗНАЧИТЬ ГЛАВУ ГОСУДАРСТВА")
+	appoint_button.pressed.connect(func(): GameState.appoint_president(president_input.text))
+	card.add_child(appoint_button)
 	var policy_select := OptionButton.new()
 	policy_select.add_item("Сбалансированное развитие")
 	policy_select.add_item("Социальные инвестиции")
