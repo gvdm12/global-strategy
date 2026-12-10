@@ -73,11 +73,11 @@ func _build_interface() -> void:
 
 	var root := VBoxContainer.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.offset_left = 16
+	root.offset_top = 14
+	root.offset_right = -16
+	root.offset_bottom = -14
 	root.add_theme_constant_override("separation", 10)
-	root.add_theme_constant_override("margin_left", 16)
-	root.add_theme_constant_override("margin_right", 16)
-	root.add_theme_constant_override("margin_top", 14)
-	root.add_theme_constant_override("margin_bottom", 14)
 	add_child(root)
 
 	var header := PanelContainer.new()
@@ -349,7 +349,14 @@ func _build_research() -> void:
 		row.add_child(research_button)
 		card.add_child(row)
 	var completed := _card("ИЗУЧЕННЫЕ ТЕХНОЛОГИИ")
-	completed.add_child(_label(", ".join(GameState.completed_research) if not GameState.completed_research.is_empty() else "Пока нет завершённых исследований.", 13, "#b8c8c6"))
+	var completed_text := "Пока нет завершённых исследований."
+	if not GameState.completed_research.is_empty():
+		completed_text = ""
+		for technology_name in GameState.completed_research:
+			if completed_text != "":
+				completed_text += ", "
+			completed_text += technology_name
+	completed.add_child(_label(completed_text, 13, "#b8c8c6"))
 
 func _refresh_current_page() -> void:
 	_refresh_header()
