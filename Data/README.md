@@ -25,3 +25,13 @@ Capital corrections include Burundi (Gitega), Kazakhstan (Astana), Equatorial Gu
 
 Political-regime source: https://ourworldindata.org/grapher/political-regime
 World Bank API documentation: https://datahelpdesk.worldbank.org/knowledgebase/articles/898599-indicator-api-queries
+
+
+## Political regime dataset
+- Data/political_regimes_2025.json contains 176 country and political-entity entries transcribed from Table 1 of the V-Dem Democracy Report 2026.
+- The observation year is 2025. This is separate from the constitutional form of government and does not replace the government_system field.
+- Suffixes (+/-) preserve the report's grey-zone uncertainty. Ongoing democratization/autocratization markers are stored separately.
+- Palestine's West Bank and Gaza are distinguished in the report; the country profile currently displays the West Bank classification, with the Gaza distinction documented in the dataset notes.
+- The table also lists Zanzibar separately, but it is a subnational region and is not represented as a separate country profile.
+
+Source: V-Dem Institute, Democracy Report 2026, Table 1, pp. 15–16: https://www.v-dem.net/documents/75/V-Dem_Institute_Democracy_Report_2026_lowres.pdf
