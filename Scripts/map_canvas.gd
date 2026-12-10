@@ -259,12 +259,12 @@ func _load_admin_regions(country_name: String) -> void:
 		renderer.set("region_borders", region_borders)
 		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		renderer.queue_redraw()
+	if region_request_in_flight:
+		queued_region_country_name = country_name
+		return
 	var cache_path := "user://admin_regions/%s.geojson" % iso3
 	if FileAccess.file_exists(cache_path):
 		_apply_admin_regions(country_name, FileAccess.get_file_as_string(cache_path))
-		return
-	if region_request_in_flight:
-		queued_region_country_name = country_name
 		return
 	requested_region_country_name = country_name
 	region_request_in_flight = true
