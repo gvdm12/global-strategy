@@ -208,8 +208,7 @@ func _build_overview() -> void:
 func _build_politics() -> void:
 	var card := _card("ПОЛИТИЧЕСКОЕ УПРАВЛЕНИЕ")
 	card.add_child(_label("Глава государства: " + GameState.president_name, 15, "#e4e9e1"))
-	card.add_child(_label("Укажи главу государства для своей игровой кампании. Реальные действующие руководители будут добавлены отдельной проверенной базой.", 13, "#aebfbd"))
-c	var president_input := LineEdit.new()
+	card.add_child(_label("Укажи главу государства для своей игровой кампании. Реальные действующие руководители будут добавлены отдельной проверенной базой.", 13, "#aebfbd"))	var president_input := LineEdit.new()
 	president_input.placeholder_text = "Имя главы государства"
 	president_input.text = GameState.president_name if GameState.president_name != "Глава государства не назначен" else ""
 	card.add_child(president_input)
