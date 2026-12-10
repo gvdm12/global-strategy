@@ -129,7 +129,7 @@ func _build_interface() -> void:
 	navigation.add_theme_constant_override("separation", 5)
 	navigation_panel.add_child(navigation)
 	navigation.add_child(_label("ГОСУДАРСТВО", 11, "#91b8bd"))
-	for page in ["Обзор", "Политика", "Экономика", "Города", "Строительство", "Дипломатия", "Исследования"]:
+	for page in ["Обзор", "Рейтинг", "Политика", "Экономика", "Города", "Строительство", "Дипломатия", "Исследования"]:
 		var nav_button := _button(page)
 		nav_button.toggle_mode = true
 		nav_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -263,6 +263,8 @@ func _show_page(page: String) -> void:
 			page_panel.visible = false
 		"Обзор":
 			_build_overview()
+		"Рейтинг":
+			_build_world_ranking()
 		"Политика":
 			_build_politics()
 		"Экономика":
@@ -298,6 +300,54 @@ func _build_overview() -> void:
 	actions.add_child(_button_action("Построить объект", "Строительство"))
 	actions.add_child(_button_action("Открыть дипломатию", "Дипломатия"))
 	next.add_child(actions)
+
+func _build_world_ranking() -> void:
+	var population_states: Array = []
+	var economy_states: Array = []
+	for state_value in GameState.world_states.values():
+		if typeof(state_value) != TYPE_DICTIONARY:
+			continue
+		population_states.append(state_value)
+		economy_states.append(state_value)
+	population_states.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a.get("population", 0)) > int(b.get("population", 0))
+	)
+	economy_states.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a.get("economy_index", 0.0)) > float(b.get("economy_index", 0.0))
+	)
+	var population_card := _card("НАСЕЛЕНИЕ • ТОП-10")
+	for index in range(mini(10, population_states.size())):
+		var state: Dictionary = population_states[index]
+		var row := HBoxContainer.new()
+		var label := _label("%02d. %s  •  %s" % [index + 1, str(state.get("name", "")), _format_number(roundi(_number_or(state.get("population", 0), 0.0)))], 12, "#e4e9e1")
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(label)
+		var open_button := _button("ОТКРЫТЬ")
+		open_button.custom_minimum_size.x = 82
+		open_button.pressed.connect(_open_ranked_country.bind(str(state.get("map_name", ""))))
+		row.add_child(open_button)
+		population_card.add_child(row)
+	var economy_card := _card("ЭКОНОМИЧЕСКИЙ ИНДЕКС • ТОП-10")
+	for index in range(mini(10, economy_states.size())):
+		var state: Dictionary = economy_states[index]
+		var row := HBoxContainer.new()
+		var label := _label("%02d. %s  •  %.1f/100" % [index + 1, str(state.get("name", "")), float(state.get("economy_index", 0.0))], 12, "#e4e9e1")
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(label)
+		var open_button := _button("ОТКРЫТЬ")
+		open_button.custom_minimum_size.x = 82
+		open_button.pressed.connect(_open_ranked_country.bind(str(state.get("map_name", ""))))
+		row.add_child(open_button)
+		economy_card.add_child(row)
+	var note := _card("О ДАННЫХ")
+	note.add_child(_label("Экономический индекс — внутриигровая модель для сравнения государств, а не реальный ВВП. Население основано на справочных оценках и постепенно меняется в кампании.", 12, "#aebfbd"))
+
+func _open_ranked_country(map_name: String) -> void:
+	if map_name.is_empty():
+		return
+	map_view.set("selected_country", map_name)
+	map_view.queue_redraw()
+	_on_campaign_country_selected(map_name)
 
 func _build_politics() -> void:
 	var card := _card("ПОЛИТИЧЕСКОЕ УПРАВЛЕНИЕ")
