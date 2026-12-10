@@ -4,6 +4,7 @@ signal country_selected(country_name: String)
 
 const DATA_PATH := "res://Data/world_countries.txt"
 const CITIES_PATH := "res://Data/world_cities.json"
+const CAPITALS_PATH := "res://Data/current_capitals.json"
 const MAP_RENDERER_SCRIPT = preload("res://Scripts/map_renderer.gd")
 const LAND_PALETTE: Array[Color] = [
 	Color("#c9bd98"), Color("#b9b28f"), Color("#d0c39e"), Color("#b7ad88"),
@@ -17,6 +18,7 @@ var press_position := Vector2.ZERO
 var last_mouse_position := Vector2.ZERO
 var country_shapes: Array[Dictionary] = []
 var city_points: Array[Dictionary] = []
+var capital_points: Array[Dictionary] = []
 var map_loaded := false
 var map_viewport: SubViewport
 var map_texture: ViewportTexture
@@ -26,6 +28,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_load_country_data()
 	_load_city_data()
+	_load_capital_data()
 	call_deferred("_create_cached_map")
 
 func _load_country_data() -> void:
@@ -86,8 +89,27 @@ func _load_city_data() -> void:
 			"country": str(place.get("c", "")),
 			"longitude": float(place.get("x", 0.0)),
 			"latitude": float(place.get("y", 0.0)),
-			"capital": bool(place.get("k", false)),
+			"capital": false,
 			"population": int(place.get("p", 0))
+		})
+
+func _load_capital_data() -> void:
+	if not FileAccess.file_exists(CAPITALS_PATH):
+		push_warning("Не найден файл актуальных столиц: " + CAPITALS_PATH)
+		return
+	var file := FileAccess.open(CAPITALS_PATH, FileAccess.READ)
+	if file == null:
+		return
+	var parsed = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("capitals"):
+		return
+	for place in parsed["capitals"]:
+		capital_points.append({
+			"country": str(place.get("country", "")),
+			"name": str(place.get("name", "")),
+			"role": str(place.get("role", "capital")),
+			"longitude": float(place.get("x", 0.0)),
+			"latitude": float(place.get("y", 0.0))
 		})
 
 func _create_cached_map() -> void:
@@ -153,22 +175,10 @@ func _draw() -> void:
 	draw_texture_rect(map_texture, Rect2(transform_origin, transformed_size), false)
 
 	draw_set_transform(transform_origin, 0.0, Vector2.ONE * zoom_level)
-	if zoom_level >= 1.45:
-		for city in city_points:
-			var is_capital: bool = city["capital"]
-			if not is_capital and int(city["population"]) < 5000000:
-				continue
-			var point := Vector2(
-				(float(city["longitude"]) + 180.0) / 360.0 * map_size.x,
-				(90.0 - float(city["latitude"])) / 180.0 * map_size.y
-			)
-			draw_circle(point, 2.0 if is_capital else 1.4, Color("#f5e7bd") if is_capital else Color("#d9e1d8"))
-			if zoom_level >= 1.9:
-				draw_string(ThemeDB.fallback_font, point + Vector2(4, -4), str(city["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#f5f0df"))
 	if selected_country != "":
 		var selected_shape = _get_country_shape(selected_country)
 		if not selected_shape.is_empty():
-			var selected_points: PackedVector2Array = PackedVector2Array()
+			var selected_points := PackedVector2Array()
 			for p in selected_shape["points"]:
 				selected_points.append(Vector2(
 					(p.x + 180.0) / 360.0 * map_size.x,
@@ -177,6 +187,83 @@ func _draw() -> void:
 			selected_points.append(selected_points[0])
 			draw_polyline(selected_points, Color("#fff1a8"), 2.0 / zoom_level, true)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	_draw_place_labels(map_size, transform_origin)
+
+func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
+	var font: Font = ThemeDB.fallback_font
+	var occupied_labels: Array[Rect2] = []
+	var capital_screen_points: Array[Vector2] = []
+
+	if zoom_level >= 1.35:
+		for capital in capital_points:
+			var point := _geographic_to_screen(
+				float(capital["longitude"]),
+				float(capital["latitude"]),
+				map_size,
+				transform_origin
+			)
+			if not _point_is_visible(point):
+				continue
+			capital_screen_points.append(point)
+			draw_circle(point, 2.7, Color("#fff0bd"))
+			draw_circle(point, 4.2, Color("#514b3c", 0.8), false, 1.0)
+			if zoom_level >= 1.8:
+				var label := str(capital["name"])
+				var label_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
+				var label_rect := Rect2(point + Vector2(6, -13), Vector2(label_size.x + 10, 16))
+				if _label_is_free(label_rect, occupied_labels):
+					draw_string(font, point + Vector2(6, -3), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#fff4d8"))
+					occupied_labels.append(label_rect)
+
+	var minimum_city_population := 5000000
+	if zoom_level >= 3.2:
+		minimum_city_population = 2000000
+	if zoom_level >= 4.0:
+		minimum_city_population = 1000000
+
+	if zoom_level >= 2.5:
+		for city in city_points:
+			if int(city["population"]) < minimum_city_population:
+				continue
+			var point := _geographic_to_screen(
+				float(city["longitude"]),
+				float(city["latitude"]),
+				map_size,
+				transform_origin
+			)
+			if not _point_is_visible(point):
+				continue
+			var too_close_to_capital := false
+			for capital_point in capital_screen_points:
+				if point.distance_to(capital_point) < 13.0:
+					too_close_to_capital = true
+					break
+			if too_close_to_capital:
+				continue
+			draw_circle(point, 1.8, Color("#d9e1d8"))
+			var label := str(city["name"])
+			var label_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
+			var label_rect := Rect2(point + Vector2(5, -12), Vector2(label_size.x + 8, 15))
+			if _label_is_free(label_rect, occupied_labels):
+				draw_string(font, point + Vector2(5, -2), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#e7eadf"))
+				occupied_labels.append(label_rect)
+
+func _geographic_to_screen(longitude: float, latitude: float, map_size: Vector2, transform_origin: Vector2) -> Vector2:
+	var local_point := Vector2(
+		(longitude + 180.0) / 360.0 * map_size.x,
+		(90.0 - latitude) / 180.0 * map_size.y
+	)
+	return transform_origin + local_point * zoom_level
+
+func _point_is_visible(point: Vector2) -> bool:
+	return point.x >= -30.0 and point.y >= -30.0 and point.x <= size.x + 30.0 and point.y <= size.y + 30.0
+
+func _label_is_free(candidate: Rect2, occupied: Array[Rect2]) -> bool:
+	for existing in occupied:
+		if candidate.intersects(existing):
+			return false
+	return true
 
 func _get_country_shape(country_name: String) -> Dictionary:
 	for country in country_shapes:
