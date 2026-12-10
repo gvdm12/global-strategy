@@ -57,7 +57,7 @@ func _load_political_regimes() -> void:
 func _create_country_info_panel() -> void:
 	var panel := PanelContainer.new()
 	panel.position = Vector2(18, 98)
-	panel.custom_minimum_size = Vector2(350, 250)
+	panel.custom_minimum_size = Vector2(350, 285)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("#172a2c", 0.94)
@@ -70,8 +70,11 @@ func _create_country_info_panel() -> void:
 	style.content_margin_bottom = 10
 	panel.add_theme_stylebox_override("panel", style)
 
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 8)
+	panel.add_child(content)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(322, 190)
+	scroll.custom_minimum_size = Vector2(322, 210)
 	scroll.mouse_filter = Control.MOUSE_FILTER_STOP
 	country_info_label = Label.new()
 	country_info_label.text = "Выберите страну на карте"
@@ -80,13 +83,13 @@ func _create_country_info_panel() -> void:
 	country_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	country_info_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(country_info_label)
-	panel.add_child(scroll)
+	content.add_child(scroll)
 	start_game_button = Button.new()
 	start_game_button.text = "НАЧАТЬ ИГРУ  →"
 	start_game_button.custom_minimum_size = Vector2(0, 42)
 	start_game_button.disabled = true
 	start_game_button.pressed.connect(_start_game)
-	panel.add_child(start_game_button)
+	content.add_child(start_game_button)
 	add_child(panel)
 
 func _on_country_selected(country_name: String) -> void:
