@@ -1,7 +1,7 @@
 extends Control
 
 signal country_selected(country_name: String)
-signal regions_loaded(country_name: String, regions: Array
+signal regions_loaded(country_name: String, regions: Array)
 
 const DATA_PATH := "res://Data/world_countries.txt"
 const CITIES_PATH := "res://Data/world_cities.json"
