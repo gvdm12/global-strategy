@@ -1,0 +1,427 @@
+extends Control
+
+const MAIN_MENU_SCENE := "res://MainMenu.tscn"
+const CITIES_PATH := "res://Data/world_cities.json"
+const BUILDING_OPTIONS: Array[Dictionary] = [
+	{"id":"road", "name":"Дороги и транспорт", "category":"Инфраструктура", "cost":120.0, "description":"Повышает инфраструктуру и доступность городов."},
+	{"id":"housing", "name":"Жилой квартал", "category":"Для населения", "cost":150.0, "description":"Улучшает жилищные условия и настроение жителей."},
+	{"id":"hospital", "name":"Больница", "category":"Для населения", "cost":190.0, "description":"Повышает качество медицинской помощи."},
+	{"id":"school", "name":"Школа", "category":"Образование", "cost":130.0, "description":"Развивает базовое образование."},
+	{"id":"university", "name":"Университет", "category":"Образование и наука", "cost":260.0, "description":"Ускоряет развитие человеческого капитала."},
+	{"id":"factory", "name":"Промышленное предприятие", "category":"Экономика", "cost":280.0, "description":"Увеличивает промышленный потенциал."},
+	{"id":"power", "name":"Энергетический объект", "category":"Инфраструктура", "cost":240.0, "description":"Укрепляет энергетическую инфраструктуру."},
+	{"id":"research", "name":"Научный центр", "category":"Наука", "cost":230.0, "description":"Поддерживает научные исследования."}
+]
+
+var page_title: Label
+var page_body: VBoxContainer
+var top_stats: Label
+var date_label: Label
+var log_body: VBoxContainer
+var selected_city: String = ""
+var available_cities: Array[String] = []
+
+func _ready() -> void:
+	if GameState.country_state == null:
+		get_tree().change_scene_to_file(MAIN_MENU_SCENE)
+		return
+	GameState.state_changed.connect(_refresh_current_page)
+	_load_cities()
+	_build_interface()
+	_show_page("Обзор")
+
+func _load_cities() -> void:
+	var capital := str(GameState.country_profile.get("capital", "Столица"))
+	available_cities.append(capital)
+	if not FileAccess.file_exists(CITIES_PATH):
+		selected_city = capital
+		return
+	var file := FileAccess.open(CITIES_PATH, FileAccess.READ)
+	if file == null:
+		selected_city = capital
+		return
+	var parsed = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) == TYPE_DICTIONARY and parsed.has("places"):
+		var map_name := str(GameState.country_profile.get("map_name", GameState.country_state.country_name))
+		for place in parsed["places"]:
+			if typeof(place) != TYPE_DICTIONARY:
+				continue
+			var country_name := str(place.get("c", ""))
+			if country_name == map_name or country_name == GameState.country_state.country_name:
+				var city_name := str(place.get("n", ""))
+				if city_name != "" and not available_cities.has(city_name):
+					available_cities.append(city_name)
+	selected_city = capital
+
+func _build_interface() -> void:
+	var background := ColorRect.new()
+	background.color = Color("#101c27")
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(background)
+
+	var root := VBoxContainer.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_theme_constant_override("separation", 10)
+	root.add_theme_constant_override("margin_left", 16)
+	root.add_theme_constant_override("margin_right", 16)
+	root.add_theme_constant_override("margin_top", 14)
+	root.add_theme_constant_override("margin_bottom", 14)
+	add_child(root)
+
+	var header := PanelContainer.new()
+	header.custom_minimum_size.y = 76
+	_apply_panel_style(header, "#1a2b38", "#47616d")
+	root.add_child(header)
+	var header_row := HBoxContainer.new()
+	header_row.add_theme_constant_override("separation", 18)
+	header.add_child(header_row)
+
+	var title_column := VBoxContainer.new()
+	title_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header_row.add_child(title_column)
+	var country_title := _label(GameState.country_state.country_name.to_upper(), 21, "#f2f0e7")
+	title_column.add_child(country_title)
+	date_label = _label("", 12, "#9bb6bd")
+	title_column.add_child(date_label)
+	top_stats = _label("", 14, "#d4e0dc")
+	top_stats.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	header_row.add_child(top_stats)
+
+	var advance_button := _button("ЗАВЕРШИТЬ МЕСЯЦ  →")
+	advance_button.custom_minimum_size = Vector2(210, 46)
+	advance_button.pressed.connect(func(): GameState.advance_month())
+	header_row.add_child(advance_button)
+
+	var main_row := HBoxContainer.new()
+	main_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	main_row.add_theme_constant_override("separation", 10)
+	root.add_child(main_row)
+
+	var navigation_panel := PanelContainer.new()
+	navigation_panel.custom_minimum_size.x = 205
+	_apply_panel_style(navigation_panel, "#172632", "#344d5b")
+	main_row.add_child(navigation_panel)
+	var navigation := VBoxContainer.new()
+	navigation.add_theme_constant_override("separation", 7)
+	navigation_panel.add_child(navigation)
+	navigation.add_child(_label("ГОСУДАРСТВО", 12, "#83aeb5"))
+	for page in ["Обзор", "Политика", "Экономика", "Города", "Строительство", "Дипломатия", "Исследования"]:
+		var nav_button := _button(page)
+		nav_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nav_button.pressed.connect(func(): _show_page(page))
+		navigation.add_child(nav_button)
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	navigation.add_child(spacer)
+	var back_button := _button("← Выбор страны")
+	back_button.pressed.connect(func(): get_tree().change_scene_to_file("res://WorldMap.tscn"))
+	navigation.add_child(back_button)
+
+	var center_panel := PanelContainer.new()
+	center_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_apply_panel_style(center_panel, "#172632", "#344d5b")
+	main_row.add_child(center_panel)
+	var center_scroll := ScrollContainer.new()
+	center_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	center_panel.add_child(center_scroll)
+	page_body = VBoxContainer.new()
+	page_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page_body.add_theme_constant_override("separation", 12)
+	center_scroll.add_child(page_body)
+
+	var log_panel := PanelContainer.new()
+	log_panel.custom_minimum_size.x = 245
+	_apply_panel_style(log_panel, "#172632", "#344d5b")
+	main_row.add_child(log_panel)
+	var log_column := VBoxContainer.new()
+	log_column.add_theme_constant_override("separation", 8)
+	log_panel.add_child(log_column)
+	log_column.add_child(_label("СОБЫТИЯ", 13, "#83aeb5"))
+	log_body = VBoxContainer.new()
+	log_body.add_theme_constant_override("separation", 8)
+	log_column.add_child(log_body)
+	_refresh_header()
+	_refresh_log()
+
+func _show_page(page: String) -> void:
+	if page_body == null:
+		return
+	for child in page_body.get_children():
+		page_body.remove_child(child)
+		child.queue_free()
+	page_title = _label(page.to_upper(), 20, "#f0eee4")
+	page_body.add_child(page_title)
+	match page:
+		"Обзор":
+			_build_overview()
+		"Политика":
+			_build_politics()
+		"Экономика":
+			_build_economy()
+		"Города":
+			_build_cities()
+		"Строительство":
+			_build_construction()
+		"Дипломатия":
+			_build_diplomacy()
+		"Исследования":
+			_build_research()
+	_refresh_header()
+
+func _build_overview() -> void:
+	var state = GameState.country_state
+	var stats := _card("СОСТОЯНИЕ ГОСУДАРСТВА")
+	stats.add_child(_label("Глава государства: " + GameState.president_name, 15, "#e4e9e1"))
+	stats.add_child(_label("Правительство: " + GameState.government_name, 13, "#b8c8c6"))
+	stats.add_child(_label("Политический курс: " + GameState.political_course, 13, "#b8c8c6"))
+	stats.add_child(_label("Население: " + _format_number(state.population) + " человек", 14, "#e4e9e1"))
+	stats.add_child(_label("Стабильность: %d/100     Доверие: %d/100     Счастье: %d/100" % [state.stability, GameState.government_trust, GameState.happiness], 14, "#e4e9e1"))
+	stats.add_child(_label("Развитие: %d     Промышленность: %d     Сельское хозяйство: %d     Инфраструктура: %d" % [state.development, state.industry, state.agriculture, state.infrastructure], 13, "#b8c8c6"))
+	page_body.add_child(stats)
+
+	var economy := _card("ЭКОНОМИКА • ИГРОВЫЕ ПОКАЗАТЕЛИ")
+	economy.add_child(_label("Казна: %s млн игровых единиц" % _format_number(roundi(state.treasury)), 16, "#d9e7d8"))
+	economy.add_child(_label("Доходы за месяц: %.1f млн     Расходы: %.1f млн" % [GameState.monthly_income, GameState.monthly_expenses], 13, "#b8c8c6"))
+	economy.add_child(_label("Налоговая ставка: %d%%" % GameState.tax_rate, 13, "#b8c8c6"))
+	page_body.add_child(economy)
+
+	var next := _card("БЫСТРЫЕ ДЕЙСТВИЯ")
+	var actions := HBoxContainer.new()
+	actions.add_child(_button_action("Управлять налогами", "Экономика"))
+	actions.add_child(_button_action("Построить объект", "Строительство"))
+	actions.add_child(_button_action("Открыть дипломатию", "Дипломатия"))
+	next.add_child(actions)
+	page_body.add_child(next)
+
+func _build_politics() -> void:
+	var card := _card("ПОЛИТИЧЕСКОЕ УПРАВЛЕНИЕ")
+	card.add_child(_label("Глава государства: " + GameState.president_name, 15, "#e4e9e1"))
+	card.add_child(_label("В этой тестовой сборке реальные действующие руководители пока не загружены. Здесь будет отдельная система президента и кабинета министров.", 13, "#aebfbd"))
+	var policy_select := OptionButton.new()
+	policy_select.add_item("Сбалансированное развитие")
+	policy_select.add_item("Социальные инвестиции")
+	policy_select.add_item("Экономический рост")
+	policy_select.add_item("Инфраструктурное развитие")
+	policy_select.add_item("Финансовая экономия")
+	var policies := ["Сбалансированное развитие", "Социальные инвестиции", "Экономический рост", "Инфраструктурное развитие", "Финансовая экономия"]
+	var current_index := policies.find(GameState.political_course)
+	policy_select.select(maxi(0, current_index))
+	card.add_child(_label("Курс правительства", 13, "#83aeb5"))
+	card.add_child(policy_select)
+	var apply_button := _button("ПРИМЕНИТЬ ПОЛИТИЧЕСКИЙ КУРС")
+	apply_button.pressed.connect(func(): GameState.apply_policy(policies[policy_select.selected]))
+	card.add_child(apply_button)
+	page_body.add_child(card)
+
+	var indicators := _card("ОБЩЕСТВЕННЫЕ ПОКАЗАТЕЛИ")
+	indicators.add_child(_label("Стабильность: %d/100" % GameState.country_state.stability, 14, "#e4e9e1"))
+	indicators.add_child(_label("Доверие к правительству: %d/100" % GameState.government_trust, 14, "#e4e9e1"))
+	indicators.add_child(_label("Счастье населения: %d/100" % GameState.happiness, 14, "#e4e9e1"))
+	page_body.add_child(indicators)
+
+func _build_economy() -> void:
+	var card := _card("ГОСУДАРСТВЕННЫЙ БЮДЖЕТ")
+	card.add_child(_label("Казна: %.1f млн игровых единиц" % GameState.country_state.treasury, 16, "#d9e7d8"))
+	card.add_child(_label("Ожидаемые доходы: %.1f млн/месяц" % GameState.monthly_income, 14, "#b8c8c6"))
+	card.add_child(_label("Ожидаемые расходы: %.1f млн/месяц" % GameState.monthly_expenses, 14, "#b8c8c6"))
+	card.add_child(_label("Баланс: %.1f млн/месяц" % (GameState.monthly_income - GameState.monthly_expenses), 14, "#e4e9e1"))
+	card.add_child(_label("Налоговая ставка: %d%%" % GameState.tax_rate, 14, "#83aeb5"))
+	var tax_slider := HSlider.new()
+	tax_slider.min_value = 5
+	tax_slider.max_value = 35
+	tax_slider.step = 1
+	tax_slider.value = GameState.tax_rate
+	tax_slider.custom_minimum_size.x = 420
+	card.add_child(tax_slider)
+	var tax_value := _label("%d%%" % GameState.tax_rate, 14, "#e4e9e1")
+	card.add_child(tax_value)
+	tax_slider.value_changed.connect(func(value: float): tax_value.text = "%d%%" % roundi(value))
+	var apply_tax := _button("УСТАНОВИТЬ НАЛОГОВУЮ СТАВКУ")
+	apply_tax.pressed.connect(func(): GameState.set_tax_rate(roundi(tax_slider.value)))
+	card.add_child(apply_tax)
+	page_body.add_child(card)
+	var note := _card("ПРИМЕЧАНИЕ")
+	note.add_child(_label("Финансовые суммы пока являются игровыми условными единицами, а не реальной статистикой страны. Доходы и расходы пересчитываются каждый игровой месяц.", 13, "#aebfbd"))
+	page_body.add_child(note)
+
+func _build_cities() -> void:
+	var card := _card("ГОРОДА И РАЗВИТИЕ")
+	card.add_child(_label("Выбери город, чтобы использовать его в строительстве.", 13, "#aebfbd"))
+	for city in available_cities:
+		var city_row := HBoxContainer.new()
+		var city_label := _label(city + ("  •  столица" if city == str(GameState.country_profile.get("capital", "")) else ""), 14, "#e4e9e1")
+		city_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		city_row.add_child(city_label)
+		var choose := _button("ВЫБРАТЬ")
+		choose.pressed.connect(func(): selected_city = city; _show_page("Строительство"))
+		city_row.add_child(choose)
+		card.add_child(city_row)
+	page_body.add_child(card)
+	var totals := _card("ГОРОДСКАЯ ИНФРАСТРУКТУРА")
+	totals.add_child(_label("Всего построек: %d" % GameState.buildings.size(), 15, "#e4e9e1"))
+	for city_name in GameState.city_buildings.keys():
+		totals.add_child(_label("%s: %d объектов" % [str(city_name), GameState.city_buildings[city_name].size()], 13, "#b8c8c6"))
+	page_body.add_child(totals)
+
+func _build_construction() -> void:
+	var card := _card("СТРОИТЕЛЬСТВО И УЛУЧШЕНИЯ")
+	card.add_child(_label("Выбранный город: " + selected_city, 15, "#e4e9e1"))
+	var city_select := OptionButton.new()
+	for city in available_cities:
+		city_select.add_item(city)
+	var selected_index := available_cities.find(selected_city)
+	city_select.select(maxi(0, selected_index))
+	city_select.item_selected.connect(func(index: int): selected_city = available_cities[index])
+	card.add_child(city_select)
+	card.add_child(_label("Категории: инфраструктура, население, образование, экономика и наука.", 13, "#aebfbd"))
+	for building in BUILDING_OPTIONS:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var details := VBoxContainer.new()
+		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		details.add_child(_label(str(building["name"]) + "  •  %.0f млн" % float(building["cost"]), 14, "#e4e9e1"))
+		details.add_child(_label(str(building["description"]), 11, "#9fb3b3"))
+		row.add_child(details)
+		var build_button := _button("ПОСТРОИТЬ")
+		build_button.pressed.connect(func(): GameState.build_in_city(selected_city, building))
+		row.add_child(build_button)
+		card.add_child(row)
+	page_body.add_child(card)
+	var built := _card("УЖЕ ПОСТРОЕНО")
+	if GameState.buildings.is_empty():
+		built.add_child(_label("Пока нет построенных объектов.", 13, "#aebfbd"))
+	else:
+		for item in GameState.buildings:
+			built.add_child(_label("%s — %s" % [str(item.get("city", "")), str(item.get("name", ""))], 13, "#e4e9e1"))
+	page_body.add_child(built)
+
+func _build_diplomacy() -> void:
+	var card := _card("МЕЖДУНАРОДНЫЕ ОТНОШЕНИЯ")
+	card.add_child(_label("Отношения с соседями, торговля и гуманитарные программы.", 13, "#aebfbd"))
+	if GameState.relations.is_empty():
+		card.add_child(_label("В базе не указаны сухопутные соседи. Позже добавим морскую дипломатию и международные организации.", 14, "#e4e9e1"))
+	else:
+		for relation in GameState.relations:
+			var row := VBoxContainer.new()
+			row.add_child(_label("%s  •  отношения: %d/100" % [str(relation.get("name", "")), int(relation.get("relation", 50))], 14, "#e4e9e1"))
+			var actions := HBoxContainer.new()
+			var trade_button := _button("ТОРГОВОЕ СОГЛАШЕНИЕ")
+			var neighbor_id := str(relation.get("id", ""))
+			trade_button.disabled = bool(relation.get("trade", false))
+			trade_button.pressed.connect(func(): GameState.establish_trade(neighbor_id))
+			actions.add_child(trade_button)
+			var aid_button := _button("ГУМАНИТАРНАЯ ПОМОЩЬ • 50 млн")
+			aid_button.pressed.connect(func(): GameState.send_humanitarian_aid(neighbor_id))
+			actions.add_child(aid_button)
+			row.add_child(actions)
+			card.add_child(row)
+	page_body.add_child(card)
+
+func _build_research() -> void:
+	var card := _card("ТЕХНОЛОГИИ И ИССЛЕДОВАНИЯ")
+	card.add_child(_label("Начни исследование. Прогресс увеличивается каждый игровой месяц.", 13, "#aebfbd"))
+	if GameState.active_research != "":
+		card.add_child(_label("Текущее исследование: %s — %d%%" % [_technology_name(GameState.active_research), GameState.research_progress], 15, "#d9e7d8"))
+		var progress := ProgressBar.new()
+		progress.max_value = 100
+		progress.value = GameState.research_progress
+		card.add_child(progress)
+	for technology in GameState.technologies:
+		var id := str(technology.get("id", ""))
+		var row := HBoxContainer.new()
+		var details := VBoxContainer.new()
+		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		details.add_child(_label(str(technology.get("name", "")) + "  •  %.0f млн" % float(technology.get("cost", 0)), 14, "#e4e9e1"))
+		details.add_child(_label(str(technology.get("effect", "")), 12, "#9fb3b3"))
+		row.add_child(details)
+		var research_button := _button("ИЗУЧАТЬ")
+		research_button.disabled = GameState.completed_research.has(id) or GameState.active_research != ""
+		research_button.pressed.connect(func(): GameState.start_research(id))
+		row.add_child(research_button)
+		card.add_child(row)
+	page_body.add_child(card)
+	var completed := _card("ИЗУЧЕННЫЕ ТЕХНОЛОГИИ")
+	completed.add_child(_label(", ".join(GameState.completed_research) if not GameState.completed_research.is_empty() else "Пока нет завершённых исследований.", 13, "#b8c8c6"))
+	page_body.add_child(completed)
+
+func _refresh_current_page() -> void:
+	_refresh_header()
+	_refresh_log()
+	if page_title != null:
+		var current := page_title.text.to_lower().capitalize()
+		_show_page(current)
+
+func _refresh_header() -> void:
+	if top_stats == null:
+		return
+	date_label.text = "ГОД %d • %02d МЕСЯЦ • ХОД %d" % [GameState.current_year, GameState.current_month, GameState.current_turn]
+	top_stats.text = "КАЗНА  %.0f млн     НАСЕЛЕНИЕ  %s" % [GameState.country_state.treasury, _format_number(GameState.country_state.population)]
+
+func _refresh_log() -> void:
+	if log_body == null:
+		return
+	for child in log_body.get_children():
+		log_body.remove_child(child)
+		child.queue_free()
+	for message in GameState.event_log:
+		log_body.add_child(_label("• " + message, 11, "#b8c8c6"))
+
+func _technology_name(id: String) -> String:
+	for technology in GameState.technologies:
+		if str(technology.get("id", "")) == id:
+			return str(technology.get("name", id))
+	return id
+
+func _button_action(text_value: String, target_page: String) -> Button:
+	var result := _button(text_value)
+	result.pressed.connect(func(): _show_page(target_page))
+	return result
+
+func _card(title: String) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	_apply_panel_style(panel, "#203440", "#405b66")
+	page_body.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 9)
+	panel.add_child(column)
+	column.add_child(_label(title, 12, "#83aeb5"))
+	return column
+
+func _label(text_value: String, font_size: int, color_value: String) -> Label:
+	var label := Label.new()
+	label.text = text_value
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", Color(color_value))
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
+
+func _button(text_value: String) -> Button:
+	var button := Button.new()
+	button.text = text_value
+	button.custom_minimum_size.y = 38
+	button.add_theme_font_size_override("font_size", 12)
+	return button
+
+func _apply_panel_style(panel: PanelContainer, background: String, border_color: String) -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(background)
+	style.border_color = Color(border_color)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(7)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 10
+	style.content_margin_bottom = 10
+	panel.add_theme_stylebox_override("panel", style)
+
+func _format_number(value: int) -> String:
+	var raw := str(value)
+	var result := ""
+	for index in range(raw.length()):
+		if index > 0 and (raw.length() - index) % 3 == 0:
+			result += " "
+		result += raw.substr(index, 1)
+	return result
