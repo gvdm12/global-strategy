@@ -50,7 +50,7 @@ text = "GLOBAL STRATEGY"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.47451, 0.72549, 0.772549, 1)
 theme_override_font_sizes/font_size = 10
-text = "МИРОВАЯ КАРТА • ПРОТОТИП"
+text = "WORLD ATLAS • РЕАЛЬНЫЕ ГРАНИЦЫ СТРАН"
 
 [node name="ZoomInButton" type="Button" parent="Interface"]
 anchors_preset = 10
@@ -82,7 +82,7 @@ offset_right = 470.0
 offset_bottom = -18.0
 theme_override_colors/font_color = Color(0.756863, 0.827451, 0.847059, 1)
 theme_override_font_sizes/font_size = 12
-text = "Перетаскивай карту мышью  •  Колесо мыши — масштаб"
+text = "ЛКМ — перемещение  •  Колесо — масштаб  •  Данные Natural Earth 1:50m"
 
 [node name="BackButton" type="Button" parent="Interface"]
 anchors_preset = 15
