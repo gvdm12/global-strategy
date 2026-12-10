@@ -223,7 +223,8 @@ func _build_interface() -> void:
 		{"label":"НАСЕЛЕНИЕ", "mode":"population"},
 		{"label":"ЭКОНОМИКА", "mode":"economy"},
 		{"label":"РАЗВИТИЕ", "mode":"development"},
-		{"label":"ОТНОШЕНИЯ", "mode":"diplomacy"}
+		{"label":"ОТНОШЕНИЯ", "mode":"diplomacy"},
+		{"label":"ВЛАДЕНИЕ", "mode":"ownership"}
 	]:
 		var mode_button := _button(str(mode_data["label"]))
 		mode_button.toggle_mode = true
