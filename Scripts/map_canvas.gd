@@ -1,55 +1,149 @@
 extends Control
 
+const DATA_PATH := "res://Data/world_countries.json"
+
+const LAND_PALETTE: Array[Color] = [
+	Color("#c9bd98"),
+	Color("#b9b28f"),
+	Color("#d0c39e"),
+	Color("#b7ad88"),
+	Color("#c4b38f"),
+	Color("#c1bb9c"),
+	Color("#b8b69a"),
+	Color("#cdbb9a")
+]
+
 var zoom_level: float = 1.0
 var map_offset := Vector2.ZERO
 var dragging := false
 var last_mouse_position := Vector2.ZERO
+var country_shapes: Array[Dictionary] = []
+var map_loaded := false
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_load_country_data()
 	queue_redraw()
 
-func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("#092333"))
+func _load_country_data() -> void:
+	if not FileAccess.file_exists(DATA_PATH):
+		push_error("Не найден файл границ стран: " + DATA_PATH)
+		return
 
-	var grid_color := Color(0.28, 0.53, 0.61, 0.22)
+	var file := FileAccess.open(DATA_PATH, FileAccess.READ)
+	if file == null:
+		push_error("Не удалось открыть файл границ стран.")
+		return
+
+	var parsed = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("features"):
+		push_error("Файл карты имеет неверный формат.")
+		return
+
+	for feature in parsed["features"]:
+		var country_name: String = str(feature.get("n", ""))
+		var geometry_type: String = str(feature.get("t", ""))
+		var coordinates = feature.get("c", [])
+		var polygons: Array = []
+
+		if geometry_type == "Polygon":
+			polygons.append(coordinates)
+		elif geometry_type == "MultiPolygon":
+			polygons = coordinates
+		else:
+			continue
+
+		var country_color: Color = LAND_PALETTE[posmod(country_name.hash(), LAND_PALETTE.size())]
+		for polygon in polygons:
+			if polygon.is_empty():
+				continue
+			var outer_ring = polygon[0]
+			if outer_ring.size() < 3:
+				continue
+
+			var points := PackedVector2Array()
+			for coordinate in outer_ring:
+				if coordinate.size() >= 2:
+					points.append(Vector2(float(coordinate[0]), float(coordinate[1])))
+
+			if points.size() >= 3:
+				country_shapes.append({
+					"name": country_name,
+					"points": points,
+					"color": country_color
+				})
+
+	map_loaded = not country_shapes.is_empty()
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color("#667b7c"))
+
+	var map_size := _get_map_size()
+	var map_rect := Rect2((size - map_size) * 0.5, map_size)
+	_draw_ocean_details(map_rect)
+
+	if not map_loaded:
+		draw_string(ThemeDB.fallback_font, Vector2(30, 60), "Загрузка карты стран...", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#f0e8d2"))
+		return
+
+	for country in country_shapes:
+		var source_points: PackedVector2Array = country["points"]
+		var screen_points := PackedVector2Array()
+		for point in source_points:
+			screen_points.append(_project_point(point, map_rect))
+
+		draw_colored_polygon(screen_points, country["color"])
+
+		var border_points := screen_points.duplicate()
+		border_points.append(screen_points[0])
+		draw_polyline(border_points, Color("#655d4d"), 0.9 * zoom_level, true)
+
+func _get_map_size() -> Vector2:
+	var map_width := minf(size.x, size.y * 2.0)
+	return Vector2(map_width, map_width * 0.5)
+
+func _project_point(longitude_latitude: Vector2, map_rect: Rect2) -> Vector2:
+	var longitude: float = longitude_latitude.x
+	var latitude: float = longitude_latitude.y
+	var x := (longitude + 180.0) / 360.0 * map_rect.size.x
+	var y := (90.0 - latitude) / 180.0 * map_rect.size.y
+	var point := map_rect.position + Vector2(x, y)
+	var center := size * 0.5
+	return center + map_offset + (point - center) * zoom_level
+
+func _draw_ocean_details(map_rect: Rect2) -> void:
+	var transformed_rect := Rect2(
+		size * 0.5 + map_offset + (map_rect.position - size * 0.5) * zoom_level,
+		map_rect.size * zoom_level
+	)
+	var grid_color := Color("#d4d5c3")
+	grid_color.a = 0.10
+
 	for longitude in range(-150, 181, 30):
-		var top := _map_point(Vector2(500.0 + longitude * 2.5, 0))
-		var bottom := _map_point(Vector2(500.0 + longitude * 2.5, 500))
+		var x := (longitude + 180.0) / 360.0 * map_rect.size.x
+		var top := _project_point(Vector2(longitude, 90.0), map_rect)
+		var bottom := _project_point(Vector2(longitude, -90.0), map_rect)
 		draw_line(top, bottom, grid_color, 1.0)
-	for latitude in range(60, 451, 60):
-		var left := _map_point(Vector2(0, latitude))
-		var right := _map_point(Vector2(1000, latitude))
+
+	for latitude in range(-60, 91, 30):
+		var y := (90.0 - latitude) / 180.0 * map_rect.size.y
+		var left := _project_point(Vector2(-180.0, latitude), map_rect)
+		var right := _project_point(Vector2(180.0, latitude), map_rect)
 		draw_line(left, right, grid_color, 1.0)
 
-	var land_shapes: Array[PackedVector2Array] = [
-		PackedVector2Array([Vector2(75, 95), Vector2(120, 55), Vector2(205, 48), Vector2(255, 78), Vector2(285, 125), Vector2(255, 160), Vector2(220, 178), Vector2(205, 225), Vector2(165, 245), Vector2(135, 205), Vector2(105, 190), Vector2(85, 145)]),
-		PackedVector2Array([Vector2(235, 250), Vector2(285, 265), Vector2(315, 315), Vector2(300, 370), Vector2(275, 430), Vector2(245, 390), Vector2(225, 325)]),
-		PackedVector2Array([Vector2(420, 85), Vector2(465, 55), Vector2(520, 65), Vector2(555, 95), Vector2(605, 78), Vector2(665, 88), Vector2(715, 65), Vector2(805, 85), Vector2(875, 125), Vector2(900, 165), Vector2(850, 190), Vector2(800, 175), Vector2(770, 210), Vector2(715, 190), Vector2(675, 225), Vector2(630, 205), Vector2(600, 245), Vector2(555, 220), Vector2(520, 180), Vector2(480, 190), Vector2(450, 155)]),
-		PackedVector2Array([Vector2(470, 225), Vector2(525, 220), Vector2(565, 255), Vector2(550, 320), Vector2(520, 385), Vector2(490, 365), Vector2(465, 300), Vector2(445, 255)]),
-		PackedVector2Array([Vector2(590, 205), Vector2(630, 220), Vector2(650, 255), Vector2(630, 285), Vector2(605, 260)]),
-		PackedVector2Array([Vector2(755, 300), Vector2(805, 285), Vector2(850, 305), Vector2(865, 345), Vector2(825, 370), Vector2(780, 355), Vector2(750, 330)]),
-		PackedVector2Array([Vector2(350, 45), Vector2(390, 25), Vector2(415, 55), Vector2(390, 90), Vector2(355, 80)])
-	]
-
-	for shape in land_shapes:
-		var transformed := PackedVector2Array()
-		for point in shape:
-			transformed.append(_map_point(point))
-		draw_colored_polygon(transformed, Color("#527b70"))
-		var outline := transformed.duplicate()
-		outline.append(transformed[0])
-		draw_polyline(outline, Color("#8eb2a0"), 1.5, true)
-
-	for island in [Vector2(890, 215), Vector2(905, 225), Vector2(920, 235), Vector2(690, 250), Vector2(700, 260), Vector2(370, 220)]:
-		draw_circle(_map_point(island), maxf(2.0, 3.0 * zoom_level), Color("#719889"))
-
-func _map_point(point: Vector2) -> Vector2:
-	var base_scale := minf(size.x / 1000.0, size.y / 500.0)
-	return size * 0.5 + map_offset + (point - Vector2(500, 250)) * base_scale * zoom_level
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 481516
+	for i in range(900):
+		var dot := transformed_rect.position + Vector2(
+			rng.randf() * transformed_rect.size.x,
+			rng.randf() * transformed_rect.size.y
+		)
+		var grain := Color("#e0d9bd") if i % 2 == 0 else Color("#344b4c")
+		grain.a = 0.055
+		draw_circle(dot, 0.7, grain)
 
 func zoom_in() -> void:
-	zoom_level = minf(zoom_level * 1.25, 4.0)
+	zoom_level = minf(zoom_level * 1.25, 5.0)
 	queue_redraw()
 
 func zoom_out() -> void:
