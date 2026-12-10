@@ -119,7 +119,7 @@ func _build_interface() -> void:
 	for page in ["Обзор", "Политика", "Экономика", "Города", "Строительство", "Дипломатия", "Исследования"]:
 		var nav_button := _button(page)
 		nav_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		nav_button.pressed.connect(func(): _show_page(page))
+		nav_button.pressed.connect(_show_page.bind(page))
 		navigation.add_child(nav_button)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -247,7 +247,6 @@ func _build_economy() -> void:
 	var apply_tax := _button("УСТАНОВИТЬ НАЛОГОВУЮ СТАВКУ")
 	apply_tax.pressed.connect(func(): GameState.set_tax_rate(roundi(tax_slider.value)))
 	card.add_child(apply_tax)
-	page_body.add_child(card)
 	var note := _card("ПРИМЕЧАНИЕ")
 	note.add_child(_label("Финансовые суммы пока являются игровыми условными единицами, а не реальной статистикой страны. Доходы и расходы пересчитываются каждый игровой месяц.", 13, "#aebfbd"))
 
@@ -289,7 +288,7 @@ func _build_construction() -> void:
 		details.add_child(_label(str(building["description"]), 11, "#9fb3b3"))
 		row.add_child(details)
 		var build_button := _button("ПОСТРОИТЬ")
-		build_button.pressed.connect(func(): GameState.build_in_city(selected_city, building))
+		build_button.pressed.connect(_on_build_requested.bind(building.duplicate(true)))
 		row.add_child(build_button)
 		card.add_child(row)
 	page_body.add_child(card)
@@ -313,10 +312,10 @@ func _build_diplomacy() -> void:
 			var trade_button := _button("ТОРГОВОЕ СОГЛАШЕНИЕ")
 			var neighbor_id := str(relation.get("id", ""))
 			trade_button.disabled = bool(relation.get("trade", false))
-			trade_button.pressed.connect(func(): GameState.establish_trade(neighbor_id))
+			trade_button.pressed.connect(GameState.establish_trade.bind(neighbor_id))
 			actions.add_child(trade_button)
 			var aid_button := _button("ГУМАНИТАРНАЯ ПОМОЩЬ • 50 млн")
-			aid_button.pressed.connect(func(): GameState.send_humanitarian_aid(neighbor_id))
+			aid_button.pressed.connect(GameState.send_humanitarian_aid.bind(neighbor_id))
 			actions.add_child(aid_button)
 			row.add_child(actions)
 			card.add_child(row)
@@ -341,7 +340,7 @@ func _build_research() -> void:
 		row.add_child(details)
 		var research_button := _button("ИЗУЧАТЬ")
 		research_button.disabled = GameState.completed_research.has(id) or GameState.active_research != ""
-		research_button.pressed.connect(func(): GameState.start_research(id))
+		research_button.pressed.connect(GameState.start_research.bind(id))
 		row.add_child(research_button)
 		card.add_child(row)
 	page_body.add_child(card)
@@ -369,6 +368,9 @@ func _refresh_log() -> void:
 		child.queue_free()
 	for message in GameState.event_log:
 		log_body.add_child(_label("• " + message, 11, "#b8c8c6"))
+
+func _on_build_requested(building: Dictionary) -> void:
+	GameState.build_in_city(selected_city, building)
 
 func _technology_name(id: String) -> String:
 	for technology in GameState.technologies:
