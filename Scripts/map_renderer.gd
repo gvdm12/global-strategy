@@ -8,7 +8,7 @@ var region_borders: Array = []
 var region_shapes: Array[Dictionary] = []
 
 func _shape_color(shape: Dictionary) -> Color:
-	if map_mode == "political":
+	if map_mode == "political" or map_mode == "ownership":
 		return shape.get("color", Color("#b8c2ad"))
 	var country_name := str(shape.get("name", ""))
 	var metrics: Dictionary = map_metrics.get(country_name, {})
