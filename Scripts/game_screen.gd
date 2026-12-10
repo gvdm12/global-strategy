@@ -177,7 +177,7 @@ func _build_interface() -> void:
 	event_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	event_bar.offset_left = 188
 	event_bar.offset_top = -48
-	event_bar.offset_right = -14
+	event_bar.offset_right = -420
 	event_bar.offset_bottom = -12
 	event_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_apply_panel_style(event_bar, "#172632", "#435b65")
@@ -185,6 +185,28 @@ func _build_interface() -> void:
 	log_body = VBoxContainer.new()
 	event_bar.add_child(log_body)
 	_refresh_log()
+
+	# Small map zoom controls stay available without taking focus from the map.
+	var zoom_panel := PanelContainer.new()
+	zoom_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	zoom_panel.offset_left = -62
+	zoom_panel.offset_top = -132
+	zoom_panel.offset_right = -14
+	zoom_panel.offset_bottom = -64
+	zoom_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_apply_panel_style(zoom_panel, "#172632", "#60727a")
+	add_child(zoom_panel)
+	var zoom_column := VBoxContainer.new()
+	zoom_column.add_theme_constant_override("separation", 3)
+	zoom_panel.add_child(zoom_column)
+	var zoom_in_button := _button("+")
+	zoom_in_button.custom_minimum_size = Vector2(34, 28)
+	zoom_in_button.pressed.connect(func(): map_view.call("zoom_in"))
+	zoom_column.add_child(zoom_in_button)
+	var zoom_out_button := _button("−")
+	zoom_out_button.custom_minimum_size = Vector2(34, 28)
+	zoom_out_button.pressed.connect(func(): map_view.call("zoom_out"))
+	zoom_column.add_child(zoom_out_button)
 
 func _show_page(page: String) -> void:
 	if page_body == null:
