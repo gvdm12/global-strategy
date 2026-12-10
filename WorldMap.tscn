@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://Scripts/world_map.gd" id="1_world_map"]
+[ext_resource type="Script" path="res://Scripts/map_canvas.gd" id="2_map_canvas"]
 
 [node name="WorldMap" type="Control"]
 layout_mode = 3
@@ -10,3 +11,87 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_world_map")
+
+[node name="MapCanvas" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 1
+script = ExtResource("2_map_canvas")
+
+[node name="Interface" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Header" type="PanelContainer" parent="Interface"]
+offset_left = 18.0
+offset_top = 18.0
+offset_right = 378.0
+offset_bottom = 84.0
+
+[node name="HeaderText" type="VBoxContainer" parent="Interface/Header"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Interface/Header/HeaderText"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.917647, 0.952941, 0.956863, 1)
+theme_override_font_sizes/font_size = 18
+text = "GLOBAL STRATEGY"
+
+[node name="Subtitle" type="Label" parent="Interface/Header/HeaderText"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.47451, 0.72549, 0.772549, 1)
+theme_override_font_sizes/font_size = 10
+text = "МИРОВАЯ КАРТА • ПРОТОТИП"
+
+[node name="ZoomInButton" type="Button" parent="Interface"]
+anchors_preset = 10
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -130.0
+offset_top = 20.0
+offset_right = -82.0
+offset_bottom = 64.0
+text = "+"
+
+[node name="ZoomOutButton" type="Button" parent="Interface"]
+anchors_preset = 10
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -74.0
+offset_top = 20.0
+offset_right = -26.0
+offset_bottom = 64.0
+text = "−"
+
+[node name="Hint" type="Label" parent="Interface"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = -42.0
+offset_right = 470.0
+offset_bottom = -18.0
+theme_override_colors/font_color = Color(0.756863, 0.827451, 0.847059, 1)
+theme_override_font_sizes/font_size = 12
+text = "Перетаскивай карту мышью  •  Колесо мыши — масштаб"
+
+[node name="BackButton" type="Button" parent="Interface"]
+anchors_preset = 15
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -190.0
+offset_top = -68.0
+offset_right = -20.0
+offset_bottom = -20.0
+text = "←  ГЛАВНОЕ МЕНЮ"
