@@ -522,6 +522,7 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 					occupied_labels.append(label_rect)
 
 	_draw_country_names(map_size, transform_origin, font, occupied_labels)
+	_draw_region_names(map_size, transform_origin, font, occupied_labels)
 
 	var minimum_city_population := 5000000
 	if zoom_level >= 3.2:
@@ -555,6 +556,36 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 			if _label_is_free(label_rect, occupied_labels):
 				draw_string(font, point + Vector2(5, -2), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#e7eadf"))
 				occupied_labels.append(label_rect)
+
+func _draw_region_names(map_size: Vector2, transform_origin: Vector2, font: Font, occupied_labels: Array[Rect2]) -> void:
+	if zoom_level < 1.7 or region_features.is_empty():
+		return
+	for feature_value in region_features:
+		if typeof(feature_value) != TYPE_DICTIONARY:
+			continue
+		var feature: Dictionary = feature_value
+		var polygons_value = feature.get("polygons", [])
+		if typeof(polygons_value) != TYPE_ARRAY or polygons_value.is_empty():
+			continue
+		var polygon: PackedVector2Array = polygons_value[0]
+		if polygon.size() < 3:
+			continue
+		var center := Vector2.ZERO
+		for point in polygon:
+			center += point
+		center /= float(polygon.size())
+		var screen_point := _geographic_to_screen(center.x, center.y, map_size, transform_origin)
+		if not _point_is_visible(screen_point):
+			continue
+		var label := str(feature.get("name", ""))
+		var label_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_CENTER, -1, 9)
+		if label_size.x > 150.0:
+			continue
+		var label_rect := Rect2(screen_point - Vector2(label_size.x * 0.5, 6.0), Vector2(label_size.x + 5.0, 13.0))
+		if not _label_is_free(label_rect, occupied_labels):
+			continue
+		draw_string(font, screen_point + Vector2(-label_size.x * 0.5, 0.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#f8e9c7", 0.92))
+		occupied_labels.append(label_rect)
 
 func _draw_country_names(map_size: Vector2, transform_origin: Vector2, font: Font, occupied_labels: Array[Rect2]) -> void:
 	if zoom_level < 0.9:
