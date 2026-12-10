@@ -24,6 +24,16 @@ var map_viewport: SubViewport
 var map_texture: ViewportTexture
 var selected_country := ""
 
+func _number_or(value: Variant, fallback: float) -> float:
+	var value_type := typeof(value)
+	if value_type == TYPE_INT or value_type == TYPE_FLOAT:
+		return value
+	if value_type == TYPE_STRING:
+		var text_value: String = value
+		if text_value.is_valid_float():
+			return text_value.to_float()
+	return fallback
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_load_country_data()
@@ -84,13 +94,15 @@ func _load_city_data() -> void:
 	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("places"):
 		return
 	for place in parsed["places"]:
+		if typeof(place) != TYPE_DICTIONARY:
+			continue
 		city_points.append({
 			"name": str(place.get("n", "")),
 			"country": str(place.get("c", "")),
-			"longitude": place.get("x", 0.0),
-			"latitude": place.get("y", 0.0),
+			"longitude": _number_or(place.get("x", null), 0.0),
+			"latitude": _number_or(place.get("y", null), 0.0),
 			"capital": false,
-			"population": roundi(place.get("p", 0))
+			"population": roundi(_number_or(place.get("p", null), 0.0))
 		})
 
 func _load_capital_data() -> void:
@@ -104,6 +116,8 @@ func _load_capital_data() -> void:
 	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("capitals"):
 		return
 	for place in parsed["capitals"]:
+		if typeof(place) != TYPE_DICTIONARY:
+			continue
 		capital_points.append({
 			"country": str(place.get("country", "")),
 			"name": str(place.get("name", "")),
@@ -198,8 +212,8 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 	if zoom_level >= 1.35:
 		for capital in capital_points:
 			var point := _geographic_to_screen(
-				capital["longitude"],
-				capital["latitude"],
+				_number_or(capital.get("longitude", null), 0.0),
+				_number_or(capital.get("latitude", null), 0.0),
 				map_size,
 				transform_origin
 			)
@@ -224,11 +238,11 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 
 	if zoom_level >= 2.5:
 		for city in city_points:
-			if roundi(city["population"]) < minimum_city_population:
+			if roundi(_number_or(city.get("population", null), 0.0)) < minimum_city_population:
 				continue
 			var point := _geographic_to_screen(
-				city["longitude"],
-				city["latitude"],
+				_number_or(city.get("longitude", null), 0.0),
+				_number_or(city.get("latitude", null), 0.0),
 				map_size,
 				transform_origin
 			)
