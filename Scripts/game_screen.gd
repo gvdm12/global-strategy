@@ -2,6 +2,7 @@ extends Control
 
 const MAIN_MENU_SCENE := "res://MainMenu.tscn"
 const CITIES_PATH := "res://Data/world_cities.json"
+const MAP_CANVAS_SCRIPT = preload("res://Scripts/map_canvas.gd")
 const BUILDING_OPTIONS: Array[Dictionary] = [
 	{"id":"road", "name":"Дороги и транспорт", "category":"Инфраструктура", "cost":120.0, "description":"Повышает инфраструктуру и доступность городов."},
 	{"id":"housing", "name":"Жилой квартал", "category":"Для населения", "cost":150.0, "description":"Улучшает жилищные условия и настроение жителей."},
@@ -117,7 +118,7 @@ func _build_interface() -> void:
 	navigation.add_theme_constant_override("separation", 7)
 	navigation_panel.add_child(navigation)
 	navigation.add_child(_label("ГОСУДАРСТВО", 12, "#83aeb5"))
-	for page in ["Обзор", "Политика", "Экономика", "Города", "Строительство", "Дипломатия", "Исследования"]:
+	for page in ["Карта", "Обзор", "Политика", "Экономика", "Города", "Строительство", "Дипломатия", "Исследования"]:
 		var nav_button := _button(page)
 		nav_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nav_button.pressed.connect(_show_page.bind(page))
@@ -166,6 +167,8 @@ func _show_page(page: String) -> void:
 	page_title = _label(page.to_upper(), 20, "#f0eee4")
 	page_body.add_child(page_title)
 	match page:
+		"Карта":
+			_build_map()
 		"Обзор":
 			_build_overview()
 		"Политика":
@@ -181,6 +184,16 @@ func _show_page(page: String) -> void:
 		"Исследования":
 			_build_research()
 	_refresh_header()
+
+func _build_map() -> void:
+	page_body.add_child(_label("Карта мира • текущая страна выделена светлой границей. Перемещай карту мышью и используй колесо для масштаба.", 13, "#aebfbd"))
+	var map_view := Control.new()
+	map_view.set_script(MAP_CANVAS_SCRIPT)
+	map_view.custom_minimum_size = Vector2(720, 500)
+	map_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	map_view.set("selected_country", str(GameState.country_profile.get("map_name", GameState.country_state.country_name)))
+	page_body.add_child(map_view)
 
 func _build_overview() -> void:
 	var state = GameState.country_state
