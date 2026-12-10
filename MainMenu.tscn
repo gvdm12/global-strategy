@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://2bj25m3ibgth"]
 
-[ext_resource type="Script" path="res://Scripts/main_menu.gd" id="1_main_menu"]
+[ext_resource type="Script" uid="uid://dp647ny70cgy3" path="res://Scripts/main_menu.gd" id="1_main_menu"]
 
-[node name="MainMenu" type="Control"]
+[node name="MainMenu" type="Control" unique_id=1085577493]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -11,22 +11,25 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_main_menu")
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="Background" type="ColorRect" parent="." unique_id=875642266]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_left = 1.0
+offset_right = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.027451, 0.07451, 0.129412, 1)
 
-[node name="Accent" type="ColorRect" parent="."]
+[node name="Accent" type="ColorRect" parent="." unique_id=1952802404]
+layout_mode = 0
 offset_right = 12.0
 offset_bottom = 900.0
 color = Color(0.062745, 0.168627, 0.231373, 1)
 
-[node name="Content" type="VBoxContainer" parent="."]
-anchors_preset = 8
+[node name="Content" type="VBoxContainer" parent="." unique_id=2058326845]
+layout_mode = 0
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
@@ -40,34 +43,35 @@ grow_vertical = 2
 theme_override_constants/separation = 22
 alignment = 1
 
-[node name="Eyebrow" type="Label" parent="Content"]
+[node name="Eyebrow" type="Label" parent="Content" unique_id=519329853]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.411765, 0.72549, 0.788235, 1)
 theme_override_font_sizes/font_size = 17
 text = "ГЛОБАЛЬНАЯ СТРАТЕГИЯ"
 horizontal_alignment = 1
 
-[node name="Title" type="Label" parent="Content"]
+[node name="Title" type="Label" parent="Content" unique_id=1773932771]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.929412, 0.956863, 0.964706, 1)
 theme_override_font_sizes/font_size = 54
-text = "WORLD\nDOMINION"
+text = "WORLD
+DOMINION"
 horizontal_alignment = 1
 
-[node name="Subtitle" type="Label" parent="Content"]
+[node name="Subtitle" type="Label" parent="Content" unique_id=538130634]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.568627, 0.654902, 0.701961, 1)
 theme_override_font_sizes/font_size = 16
 text = "Создай свою историю на мировой арене"
 horizontal_alignment = 1
 
-[node name="StartButton" type="Button" parent="Content"]
+[node name="StartButton" type="Button" parent="Content" unique_id=164923593]
 custom_minimum_size = Vector2(280, 58)
 layout_mode = 2
 theme_override_font_sizes/font_size = 17
 text = "ОТКРЫТЬ КАРТУ МИРА"
 
-[node name="Version" type="Label" parent="Content"]
+[node name="Version" type="Label" parent="Content" unique_id=520906116]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.345098, 0.443137, 0.498039, 1)
 theme_override_font_sizes/font_size = 11
