@@ -5,6 +5,7 @@ signal country_selected(country_name: String)
 const DATA_PATH := "res://Data/world_countries.txt"
 const CITIES_PATH := "res://Data/world_cities.json"
 const CAPITALS_PATH := "res://Data/current_capitals.json"
+const PROFILES_PATH := "res://Data/world_country_profiles.json"
 const MAP_RENDERER_SCRIPT = preload("res://Scripts/map_renderer.gd")
 const LAND_PALETTE: Array[Color] = [
 	Color("#c7b58d"), Color("#b8c29a"), Color("#d0b998"), Color("#aebdba"),
@@ -25,6 +26,8 @@ var map_loaded := false
 var map_viewport: SubViewport
 var map_texture: ViewportTexture
 var selected_country := ""
+var map_mode := "political"
+var country_metrics: Dictionary = {}
 
 func _number_or(value: Variant, fallback: float) -> float:
 	var value_type := typeof(value)
@@ -41,6 +44,9 @@ func _ready() -> void:
 	_load_country_data()
 	_load_city_data()
 	_load_capital_data()
+	_load_profile_metrics()
+	if not GameState.state_changed.is_connected(_refresh_map_metrics):
+		GameState.state_changed.connect(_refresh_map_metrics)
 	call_deferred("_create_cached_map")
 
 func _load_country_data() -> void:
@@ -128,6 +134,81 @@ func _load_capital_data() -> void:
 			"latitude": place.get("y", 0.0)
 		})
 
+func _load_profile_metrics() -> void:
+	if not FileAccess.file_exists(PROFILES_PATH):
+		return
+	var file := FileAccess.open(PROFILES_PATH, FileAccess.READ)
+	if file == null:
+		return
+	var parsed = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return
+	var profiles: Array = parsed.get("countries", [])
+	var max_population := 1.0
+	for profile in profiles:
+		if typeof(profile) == TYPE_DICTIONARY:
+			max_population = maxf(max_population, _number_or(profile.get("population", null), 0.0))
+	for profile in profiles:
+		if typeof(profile) != TYPE_DICTIONARY:
+			continue
+		var map_name := str(profile.get("map_name", profile.get("name", "")))
+		var country_id := str(profile.get("id", ""))
+		var gameplay_value = profile.get("gameplay", {})
+		var gameplay: Dictionary = gameplay_value if typeof(gameplay_value) == TYPE_DICTIONARY else {}
+		var population := _number_or(profile.get("population", null), 0.0)
+		var development := _number_or(gameplay.get("development", null), 45.0)
+		var industry := _number_or(gameplay.get("industry", null), 40.0)
+		var world_state: Dictionary = GameState.world_states.get(country_id, {})
+		if not world_state.is_empty():
+			population = _number_or(world_state.get("population", population), population)
+			development = _number_or(world_state.get("development", development), development)
+			industry = _number_or(world_state.get("industry", industry), industry)
+		var population_index := 0.0
+		if population > 0.0:
+			population_index = clampf(log(population + 1.0) / log(max_population + 1.0) * 100.0, 0.0, 100.0)
+		country_metrics[map_name] = {
+			"population": population_index,
+			"development": development,
+			"economy": development * 0.45 + industry * 0.55,
+			"diplomacy": 50.0
+		}
+	_refresh_map_metrics()
+
+func _refresh_map_metrics() -> void:
+	if GameState.country_state == null:
+		return
+	for relation in GameState.relations:
+		var map_name := str(relation.get("map_name", ""))
+		if country_metrics.has(map_name):
+			var metrics: Dictionary = country_metrics[map_name]
+			metrics["diplomacy"] = _number_or(relation.get("relation", 50), 50.0)
+			country_metrics[map_name] = metrics
+	var own_name := str(GameState.country_profile.get("map_name", GameState.country_state.country_name))
+	var own_population := float(GameState.country_state.population)
+	var max_population := 1.0
+	for metrics in country_metrics.values():
+		max_population = maxf(max_population, _number_or(metrics.get("population_raw", null), 0.0))
+	var own_profile_population := maxf(1.0, own_population)
+	var own_metrics: Dictionary = country_metrics.get(own_name, {})
+	own_metrics["population"] = clampf(log(own_profile_population + 1.0) / log(2000000000.0) * 100.0, 0.0, 100.0)
+	own_metrics["development"] = float(GameState.country_state.development)
+	own_metrics["economy"] = float(GameState.country_state.development) * 0.45 + float(GameState.country_state.industry) * 0.55
+	own_metrics["diplomacy"] = 100.0
+	country_metrics[own_name] = own_metrics
+	if map_viewport != null and map_viewport.get_child_count() > 0:
+		var renderer = map_viewport.get_child(0)
+		renderer.set("map_metrics", country_metrics)
+		renderer.set("map_mode", map_mode)
+		renderer.queue_redraw()
+
+func set_map_mode(mode: String) -> void:
+	map_mode = mode
+	if map_viewport != null and map_viewport.get_child_count() > 0:
+		var renderer = map_viewport.get_child(0)
+		renderer.set("map_mode", map_mode)
+		renderer.set("map_metrics", country_metrics)
+		renderer.queue_redraw()
+
 func _create_cached_map() -> void:
 	if not map_loaded:
 		queue_redraw()
@@ -158,6 +239,7 @@ func _create_cached_map() -> void:
 		var border := screen_points.duplicate()
 		border.append(border[0])
 		shapes_for_renderer.append({
+			"name": str(country.get("name", "")),
 			"triangles": triangles,
 			"border": border,
 			"color": country["color"]
@@ -174,6 +256,8 @@ func _create_cached_map() -> void:
 	renderer.set_script(MAP_RENDERER_SCRIPT)
 	renderer.set("map_size", map_size)
 	renderer.set("render_shapes", shapes_for_renderer)
+	renderer.set("map_metrics", country_metrics)
+	renderer.set("map_mode", map_mode)
 	map_viewport.add_child(renderer)
 	map_texture = map_viewport.get_texture()
 	queue_redraw()
