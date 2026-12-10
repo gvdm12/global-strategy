@@ -4,6 +4,7 @@ const MAIN_MENU_SCENE := "res://MainMenu.tscn"
 const PROFILES_PATH := "res://Data/world_country_profiles.json"
 const COUNTRY_STATE_MODEL = preload("res://Scripts/country_state.gd")
 const REGIMES_PATH := "res://Data/political_regimes_2025.json"
+const GAME_SCENE := "res://GameScreen.tscn"
 
 @onready var map_canvas: Node = $MapCanvas
 @onready var zoom_in_button: Button = $Interface/ZoomInButton
@@ -13,6 +14,8 @@ const REGIMES_PATH := "res://Data/political_regimes_2025.json"
 var country_profiles: Array[Dictionary] = []
 var country_info_label: Label
 var selected_country_state: CountryState
+var selected_country_profile: Dictionary = {}
+var start_game_button: Button
 var political_regimes: Dictionary = {}
 var regime_labels: Dictionary = {}
 
@@ -55,7 +58,7 @@ func _create_country_info_panel() -> void:
 	var panel := PanelContainer.new()
 	panel.position = Vector2(18, 98)
 	panel.custom_minimum_size = Vector2(350, 250)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("#172a2c", 0.94)
 	style.border_color = Color("#81928a", 0.65)
@@ -68,7 +71,7 @@ func _create_country_info_panel() -> void:
 	panel.add_theme_stylebox_override("panel", style)
 
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(322, 230)
+	scroll.custom_minimum_size = Vector2(322, 190)
 	scroll.mouse_filter = Control.MOUSE_FILTER_STOP
 	country_info_label = Label.new()
 	country_info_label.text = "Выберите страну на карте"
@@ -78,6 +81,12 @@ func _create_country_info_panel() -> void:
 	country_info_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(country_info_label)
 	panel.add_child(scroll)
+	start_game_button = Button.new()
+	start_game_button.text = "НАЧАТЬ ИГРУ  →"
+	start_game_button.custom_minimum_size = Vector2(0, 42)
+	start_game_button.disabled = true
+	start_game_button.pressed.connect(_start_game)
+	panel.add_child(start_game_button)
 	add_child(panel)
 
 func _on_country_selected(country_name: String) -> void:
@@ -88,10 +97,14 @@ func _on_country_selected(country_name: String) -> void:
 			break
 
 	if profile.is_empty():
+		selected_country_profile = {}
+		start_game_button.disabled = true
 		selected_country_state = null
 		country_info_label.text = "%s\nПрофиль страны пока не добавлен." % country_name
 		return
 
+	selected_country_profile = profile.duplicate(true)
+	start_game_button.disabled = false
 	selected_country_state = COUNTRY_STATE_MODEL.from_profile(profile)
 	var state := selected_country_state
 	var capital := str(profile.get("capital", "Не указана"))
@@ -163,6 +176,12 @@ func _on_country_selected(country_name: String) -> void:
 	result += "\nИнфраструктура: %d" % state.infrastructure
 	result += "\nИгровая казна: " + _format_integer(roundi(state.treasury))
 	country_info_label.text = result
+
+func _start_game() -> void:
+	if selected_country_profile.is_empty():
+		return
+	GameState.start_new_game(selected_country_profile, country_profiles)
+	get_tree().change_scene_to_file(GAME_SCENE)
 
 func _role_name(role: String) -> String:
 	match role:
