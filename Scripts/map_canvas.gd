@@ -280,7 +280,9 @@ func _on_region_request_completed(result: int, response_code: int, _headers: Pac
 		var content := body.get_string_from_utf8()
 		var iso3 := str(country_iso3_by_map_name.get(requested_region_country_name, ""))
 		if iso3.length() == 3:
-			DirAccess.make_dir_recursive("user://admin_regions")
+			var directory := DirAccess.open("user://")
+			if directory != null:
+				directory.make_dir_recursive("admin_regions")
 			var file := FileAccess.open("user://admin_regions/%s.geojson" % iso3, FileAccess.WRITE)
 			if file != null:
 				file.store_string(content)
