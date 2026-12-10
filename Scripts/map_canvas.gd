@@ -15,6 +15,8 @@ const LAND_PALETTE: Array[Color] = [
 ]
 
 var zoom_level: float = 1.0
+const MIN_ZOOM := 1.0
+const MAX_ZOOM := 5.0
 var map_offset := Vector2.ZERO
 var dragging := false
 var press_position := Vector2.ZERO
@@ -438,12 +440,21 @@ func _get_country_shape(country_name: String) -> Dictionary:
 func _get_map_size() -> Vector2:
 	return Vector2(maxf(1.0, size.x), maxf(1.0, size.y))
 
+func _clamp_map_offset() -> void:
+	# At the minimum zoom the map fills the viewport. At higher zoom,
+	# panning is limited so at least one map edge always covers each viewport edge.
+	var overflow := (zoom_level - 1.0) * size * 0.5
+	map_offset.x = clampf(map_offset.x, -overflow.x, overflow.x)
+	map_offset.y = clampf(map_offset.y, -overflow.y, overflow.y)
+
 func zoom_in() -> void:
-	zoom_level = minf(zoom_level * 1.25, 5.0)
+	zoom_level = minf(zoom_level * 1.25, MAX_ZOOM)
+	_clamp_map_offset()
 	queue_redraw()
 
 func zoom_out() -> void:
-	zoom_level = maxf(zoom_level / 1.25, 0.65)
+	zoom_level = maxf(zoom_level / 1.25, MIN_ZOOM)
+	_clamp_map_offset()
 	queue_redraw()
 
 func _select_country_at(mouse_position: Vector2) -> void:
@@ -491,6 +502,7 @@ func _gui_input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
 		if is_node_ready():
+			_clamp_map_offset()
 			if map_viewport != null:
 				map_viewport.queue_free()
 				map_viewport = null
