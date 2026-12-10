@@ -90,6 +90,7 @@ func _build_relations() -> void:
 			"map_name": str(profile.get("map_name", profile.get("name", ""))),
 			"relation": 50,
 			"trade": false,
+			"trade_offer": false,
 			"aid_received": 0,
 			"leader_name": str(profile.get("leader_name", "Не назначен")),
 			"is_neighbor": neighbor_ids.has(foreign_id),
@@ -230,19 +231,27 @@ func establish_trade(country_id: String) -> void:
 			_add_log("Торговое соглашение уже действует.")
 			state_changed.emit()
 			return
-		var score := roundi(_number_or(relation.get("relation", 50), 50.0))
-		var acceptance := clampi(score + (12 if bool(relation.get("is_neighbor", false)) else 0) + int(GameState.country_state.development / 10) - 35, 5, 90)
-		var roll := posmod(absi(hash(country_id + str(current_turn) + str(current_year))), 100)
-		if roll < acceptance:
+		if bool(relation.get("trade_offer", false)):
+			relation["trade_offer"] = false
 			relation["trade"] = true
-			relation["relation"] = mini(100, score + 8)
-			relation["last_action"] = "Торговое соглашение"
+			relation["relation"] = mini(100, roundi(_number_or(relation.get("relation", 50), 50.0)) + 8)
+			relation["last_action"] = "Принято входящее торговое предложение"
 			trade_bonus += 8.0
-			_add_log("%s приняла торговое соглашение. Доходы от торговли увеличены." % str(relation.get("name", "Страна")))
+			_add_log("Принято торговое предложение государства %s." % str(relation.get("name", "страны")))
 		else:
-			relation["relation"] = maxi(0, score - 2)
-			relation["last_action"] = "Отклонено торговое предложение"
-			_add_log("%s отклонила торговое предложение." % str(relation.get("name", "Страна")))
+			var score := roundi(_number_or(relation.get("relation", 50), 50.0))
+			var acceptance := clampi(score + (12 if bool(relation.get("is_neighbor", false)) else 0) + int(country_state.development / 10) - 35, 5, 90)
+			var roll := posmod(absi(hash(country_id + str(current_turn) + str(current_year))), 100)
+			if roll < acceptance:
+				relation["trade"] = true
+				relation["relation"] = mini(100, score + 8)
+				relation["last_action"] = "Торговое соглашение"
+				trade_bonus += 8.0
+				_add_log("%s приняла торговое соглашение. Доходы от торговли увеличены." % str(relation.get("name", "Страна")))
+			else:
+				relation["relation"] = maxi(0, score - 2)
+				relation["last_action"] = "Отклонено торговое предложение"
+				_add_log("%s отклонила торговое предложение." % str(relation.get("name", "Страна")))
 		_calculate_budget()
 		state_changed.emit()
 		return
@@ -308,11 +317,10 @@ func _process_foreign_turn() -> void:
 		relation["relation"] = clampi(score, 0, 100)
 		if not bool(relation.get("trade", false)) and score >= 72:
 			var chance := posmod(absi(hash(str(relation.get("id", "")) + "offer" + str(current_turn))), 100)
-			if chance < (8 if neighbor else 3):
-				relation["trade"] = true
-				relation["last_action"] = "Торговое предложение ИИ"
-				trade_bonus += 8.0
-				_add_log("%s предложила торговое соглашение. Оно автоматически принято." % str(relation.get("name", "Страна")))
+			if chance < (8 if neighbor else 3) and not bool(relation.get("trade_offer", false)):
+				relation["trade_offer"] = true
+				relation["last_action"] = "Входящее торговое предложение"
+				_add_log("%s направила торговое предложение. Решение за вами." % str(relation.get("name", "Страна")))
 	_calculate_budget()
 
 func send_humanitarian_aid(neighbor_id: String) -> void:
