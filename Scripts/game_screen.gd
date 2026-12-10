@@ -26,6 +26,8 @@ var current_page := "Обзор"
 var selected_city: String = ""
 var selected_diplomacy_id: String = ""
 var available_cities: Array[String] = []
+var navigation_buttons: Array[Button] = []
+var map_mode_buttons: Array[Button] = []
 
 func _number_or(value: Variant, fallback: float) -> float:
 	var value_type := typeof(value)
@@ -102,7 +104,7 @@ func _build_interface() -> void:
 	top_stats = _label("", 13, "#e0e7dc")
 	top_stats.autowrap_mode = TextServer.AUTOWRAP_OFF
 	top_stats.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	top_stats.custom_minimum_size = Vector2(430, 38)
+	top_stats.custom_minimum_size = Vector2(520, 38)
 	top_stats.size_flags_horizontal = Control.SIZE_SHRINK_END
 	top_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	top_stats.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -117,28 +119,27 @@ func _build_interface() -> void:
 	navigation_panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	navigation_panel.offset_left = 14
 	navigation_panel.offset_top = 92
-	navigation_panel.offset_right = 174
-	navigation_panel.offset_bottom = -18
-	navigation_panel.custom_minimum_size.x = 160
+	navigation_panel.offset_right = 184
+	navigation_panel.offset_bottom = -68
+	navigation_panel.custom_minimum_size.x = 170
 	navigation_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(navigation_panel, "#172632", "#60727a")
 	add_child(navigation_panel)
 	var navigation := VBoxContainer.new()
 	navigation.add_theme_constant_override("separation", 5)
 	navigation_panel.add_child(navigation)
-	navigation.add_child(_label("УПРАВЛЕНИЕ", 11, "#91b8bd"))
-	for page in ["Карта", "Обзор", "Политика", "Экономика", "Города", "Строительство", "Дипломатия", "Исследования"]:
+	navigation.add_child(_label("ГОСУДАРСТВО", 11, "#91b8bd"))
+	for page in ["Обзор", "Политика", "Экономика", "Города", "Строительство", "Дипломатия", "Исследования"]:
 		var nav_button := _button(page)
+		nav_button.toggle_mode = true
 		nav_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		nav_button.custom_minimum_size.y = 34
+		nav_button.custom_minimum_size.y = 38
 		nav_button.pressed.connect(_show_page.bind(page))
 		navigation.add_child(nav_button)
+		navigation_buttons.append(nav_button)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	navigation.add_child(spacer)
-	var close_panel_button := _button("Скрыть панель")
-	close_panel_button.pressed.connect(func(): page_panel.visible = false)
-	navigation.add_child(close_panel_button)
 	var back_button := _button("← Выбор страны")
 	back_button.pressed.connect(func(): get_tree().change_scene_to_file("res://WorldMap.tscn"))
 	navigation.add_child(back_button)
@@ -146,11 +147,11 @@ func _build_interface() -> void:
 	# Context window overlays the map only when a menu is opened.
 	page_panel = PanelContainer.new()
 	page_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	page_panel.offset_left = -404
+	page_panel.offset_left = -374
 	page_panel.offset_top = 92
 	page_panel.offset_right = -14
-	page_panel.offset_bottom = -18
-	page_panel.custom_minimum_size.x = 390
+	page_panel.offset_bottom = -92
+	page_panel.custom_minimum_size.x = 360
 	page_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(page_panel, "#172632", "#60727a")
 	add_child(page_panel)
@@ -177,15 +178,15 @@ func _build_interface() -> void:
 	page_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page_body.add_theme_constant_override("separation", 12)
 	scroll.add_child(page_body)
-	page_panel.visible = false
+	page_panel.visible = true
 
-	# A restrained event ticker replaces the permanent right-hand text column.
+	# Compact event and map-mode bars occupy the lower map edge.
 	var event_bar := PanelContainer.new()
 	event_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	event_bar.offset_left = 188
-	event_bar.offset_top = -48
-	event_bar.offset_right = -420
-	event_bar.offset_bottom = -12
+	event_bar.offset_left = 196
+	event_bar.offset_top = -84
+	event_bar.offset_right = -390
+	event_bar.offset_bottom = -56
 	event_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_apply_panel_style(event_bar, "#172632", "#435b65")
 	add_child(event_bar)
@@ -219,6 +220,8 @@ func _show_page(page: String) -> void:
 	if page_body == null:
 		return
 	current_page = page
+	for nav_button in navigation_buttons:
+		nav_button.button_pressed = nav_button.text == page
 	page_panel.visible = true
 	page_title.text = page.to_upper()
 	for child in page_body.get_children():
@@ -496,7 +499,7 @@ func _refresh_header() -> void:
 	if top_stats == null:
 		return
 	date_label.text = "ГОД %d • %02d МЕСЯЦ • ХОД %d" % [GameState.current_year, GameState.current_month, GameState.current_turn]
-	top_stats.text = "КАЗНА: %.0f млн   |   НАСЕЛЕНИЕ: %s" % [GameState.country_state.treasury, _format_number(GameState.country_state.population)]
+	top_stats.text = "КАЗНА %.0f млн   •   БЮДЖЕТ %+.1f   •   НАСЕЛЕНИЕ %s" % [GameState.country_state.treasury, GameState.monthly_income - GameState.monthly_expenses, _format_number(GameState.country_state.population)]
 
 func _refresh_log() -> void:
 	if log_body == null:
