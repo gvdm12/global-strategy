@@ -193,7 +193,7 @@ func _build_interface() -> void:
 	event_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	event_bar.offset_left = 196
 	event_bar.offset_top = -84
-	event_bar.offset_right = -390
+	event_bar.offset_right = -450
 	event_bar.offset_bottom = -56
 	event_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_apply_panel_style(event_bar, "#172632", "#435b65")
@@ -207,7 +207,7 @@ func _build_interface() -> void:
 	modes_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	modes_panel.offset_left = 196
 	modes_panel.offset_top = -50
-	modes_panel.offset_right = -390
+	modes_panel.offset_right = -450
 	modes_panel.offset_bottom = -10
 	modes_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(modes_panel, "#172632", "#60727a")
@@ -235,9 +235,9 @@ func _build_interface() -> void:
 	# Zoom controls stay in the visible map strip, outside the country inspector.
 	var zoom_panel := PanelContainer.new()
 	zoom_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	zoom_panel.offset_left = -432
+	zoom_panel.offset_left = -488
 	zoom_panel.offset_top = -126
-	zoom_panel.offset_right = -384
+	zoom_panel.offset_right = -440
 	zoom_panel.offset_bottom = -58
 	zoom_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(zoom_panel, "#172632", "#60727a")
