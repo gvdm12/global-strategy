@@ -1,43 +1,238 @@
 extends RefCounted
 class_name Economy4X
 
-static func process_month(state: Dictionary, data: Dictionary) -> void:
-	var stability_factor := clampf(0.5 + (float(state.get("stability", 0)) + 3.0) * (0.7 / 6.0), 0.5, 1.2)
-	var income := 0.0
-	var food := 0.0
-	var materials := 0.0
-	var oil := 0.0
-	var coal := 0.0
-	for province_value in state.get("provinces", []):
+# Monthly resource model. Values are abstract game units, not historical currency.
+static func process_month(state: Dictionary, _data: Dictionary) -> void:
+	_process_construction(state)
+	var resources: Dictionary = state.get("resources", {}).duplicate(true)
+	var player_id := str(state.get("player_id", ""))
+	var provinces: Array = state.get("provinces", [])
+	var stability_factor := clampf(0.82 + float(state.get("stability", 0)) * 0.045, 0.55, 1.12)
+	var tax_rate := clampf(float(state.get("tax_rate", 15.0)), 5.0, 35.0)
+	var tax_efficiency := 1.0
+	if state.get("active_laws", []).has("tax_reform"):
+		tax_efficiency += 0.08
+	if state.get("active_laws", []).has("corporate_tax"):
+		tax_efficiency += 0.06
+	if state.get("active_laws", []).has("local_autonomy"):
+		tax_efficiency -= 0.04
+
+	var population := 0.0
+	var gross_output := {"gold":0.0,"food":0.0,"materials":0.0,"oil":0.0,"coal":0.0}
+	var region_count := 0
+	var industry_levels := 0.0
+	var agriculture_levels := 0.0
+	var development_levels := 0.0
+	var building_upkeep := 0.0
+	for province_value in provinces:
 		if typeof(province_value) != TYPE_DICTIONARY:
 			continue
 		var province: Dictionary = province_value
-		if str(province.get("owner", "")) != str(state.get("player_id", "")):
+		if str(province.get("owner", "")) != player_id:
 			continue
-		var modifiers := float(province.get("modifier", 0.0))
-		var multiplier := maxf(0.1, 1.0 + modifiers) * stability_factor
-		income += float(province.get("gold", 1.0)) * multiplier
-		food += float(province.get("food", 1.0)) * multiplier
-		materials += float(province.get("materials", 1.0)) * multiplier
-		if str(province.get("resource", "")) == "oil":
-			oil += 1.0 * multiplier
-		elif str(province.get("resource", "")) == "coal":
-			coal += 1.0 * multiplier
+		region_count += 1
+		var local_population := maxf(0.1, float(province.get("population", 1.0)))
+		population += local_population
+		var modifier := float(province.get("modifier", 0.0))
+		var infrastructure := float(province.get("infrastructure", 40.0)) / 100.0
+		var output_factor := maxf(0.25, 1.0 + modifier) * stability_factor * (0.85 + infrastructure * 0.3)
+		gross_output["gold"] += float(province.get("gold", 1.0)) * output_factor
+		gross_output["food"] += float(province.get("food", 1.0)) * output_factor
+		gross_output["materials"] += float(province.get("materials", 1.0)) * output_factor
+		match str(province.get("resource", "none")):
+			"oil":
+				gross_output["oil"] += 1.0 * output_factor
+			"coal":
+				gross_output["coal"] += 1.0 * output_factor
+		industry_levels += float(province.get("industry", 40.0))
+		agriculture_levels += float(province.get("agriculture", 40.0))
+		development_levels += float(province.get("development", 40.0))
+		for building_value in province.get("buildings", []):
+			if typeof(building_value) == TYPE_DICTIONARY:
+				building_upkeep += float(building_value.get("upkeep", 0.0))
+
+	if region_count == 0:
+		region_count = 1
+	var tax_income := population * tax_rate * 0.12 * tax_efficiency
+	var industrial_income := industry_levels / float(region_count) * 0.035 * float(region_count)
 	var trade_income := 0.0
-	for relation_value in state.get("relations", []):
-		if typeof(relation_value) == TYPE_DICTIONARY and bool(relation_value.get("trade", false)):
-			trade_income += float(relation_value.get("trade_income", 1.0))
-	var upkeep := float(state.get("army_count", 0)) * 0.08 + float(state.get("building_upkeep", 0.0))
-	var balance := income + trade_income - upkeep
-	state["resources"]["gold"] = float(state["resources"].get("gold", 0.0)) + balance
-	state["resources"]["food"] = float(state["resources"].get("food", 0.0)) + food - float(state.get("population", 1.0)) * 0.015
-	state["resources"]["materials"] = float(state["resources"].get("materials", 0.0)) + materials
-	state["resources"]["oil"] = float(state["resources"].get("oil", 0.0)) + oil
-	state["resources"]["coal"] = float(state["resources"].get("coal", 0.0)) + coal
-	state["last_economy"] = {"income": income + trade_income, "upkeep": upkeep, "balance": balance, "food": food, "materials": materials, "oil": oil, "coal": coal}
-	if float(state["resources"]["gold"]) < 0.0:
-		state["resources"]["gold"] = 0.0
+	var import_food := 0.0
+	var import_materials := 0.0
+	var trade_cost := 0.0
+	var relations: Array = state.get("relations", [])
+	for relation_value in relations:
+		if typeof(relation_value) != TYPE_DICTIONARY:
+			continue
+		var relation: Dictionary = relation_value
+		if not bool(relation.get("trade", false)):
+			continue
+		var volume := maxf(0.0, float(relation.get("trade_volume", relation.get("trade_income", 1.0))))
+		var tariff := clampf(float(relation.get("tariff_percent", 5.0)) / 100.0, 0.0, 0.35)
+		trade_income += volume * (0.65 + tariff)
+		import_food += maxf(0.0, float(relation.get("food_import", 0.15)))
+		import_materials += maxf(0.0, float(relation.get("materials_import", 0.1)))
+		trade_cost += volume * 0.45
+
+	var consumption_rate := 0.34
+	if state.get("active_laws", []).has("food_rationing"):
+		consumption_rate -= 0.06
+	var food_consumption := population * consumption_rate
+	var army_count := 0
+	for army_value in state.get("armies", []):
+		if typeof(army_value) == TYPE_DICTIONARY and str(army_value.get("owner", player_id)) == player_id:
+			army_count += 1
+	var army_upkeep := float(army_count) * 0.9
+	var administration := float(region_count) * 0.22
+	var education := float(state.get("education_budget", 8.0))
+	var healthcare := float(state.get("healthcare_budget", 7.0))
+	var infrastructure_cost := float(state.get("infrastructure_budget", 6.0))
+	var defense := float(state.get("defense_budget", 8.0))
+	var social := float(state.get("social_budget", 4.0))
+	var total_income := tax_income + industrial_income + gross_output["gold"] + trade_income
+	var total_expenses := administration + education + healthcare + infrastructure_cost + defense + social + army_upkeep + building_upkeep + trade_cost
+	var law_modifiers: Dictionary = state.get("law_modifiers", {})
+	total_income += float(law_modifiers.get("gold", 0.0))
+	food_consumption = maxf(0.0, food_consumption - float(law_modifiers.get("food", 0.0)))
+	defense += float(law_modifiers.get("defense", 0.0))
+	social += float(law_modifiers.get("social", 0.0))
+	total_expenses = administration + education + healthcare + infrastructure_cost + defense + social + army_upkeep + building_upkeep + trade_cost
+	var balance := total_income - total_expenses
+
+	resources["gold"] = maxf(0.0, float(resources.get("gold", 0.0)) + balance)
+	resources["food"] = maxf(0.0, float(resources.get("food", 0.0)) + gross_output["food"] + import_food - food_consumption)
+	resources["materials"] = maxf(0.0, float(resources.get("materials", 0.0)) + gross_output["materials"] + import_materials - float(state.get("materials_consumption", 0.6)))
+	resources["oil"] = maxf(0.0, float(resources.get("oil", 0.0)) + gross_output["oil"] - float(state.get("oil_consumption", 0.35)))
+	resources["coal"] = maxf(0.0, float(resources.get("coal", 0.0)) + gross_output["coal"] - float(state.get("coal_consumption", 0.25)))
+	state["resources"] = resources
+	state["population"] = population
+	state["last_economy"] = {
+		"income":total_income,"tax_income":tax_income,"industrial_income":industrial_income,
+		"trade_income":trade_income,"upkeep":total_expenses,"balance":balance,
+		"food_produced":gross_output["food"],"food_consumed":food_consumption,
+		"materials_produced":gross_output["materials"],"oil_produced":gross_output["oil"],
+		"coal_produced":gross_output["coal"],"army_upkeep":army_upkeep,
+		"administration":administration,"education":education,"healthcare":healthcare,
+		"infrastructure":infrastructure_cost,"defense":defense,"social":social,
+		"building_upkeep":building_upkeep,"trade_cost":trade_cost,
+		"population":population,"regions":region_count
+	}
+	var food_stock := float(resources.get("food", 0.0))
+	if food_stock < 1.0:
 		state["stability"] = maxi(-3, int(state.get("stability", 0)) - 1)
-	if float(state["resources"]["food"]) < 0.0:
-		state["resources"]["food"] = 0.0
+		state["happiness"] = maxi(0, int(state.get("happiness", 50)) - 4)
+		state["last_economy"]["shortage"] = "Продовольственный кризис"
+	elif food_stock > population * 3.0:
+		state["happiness"] = mini(100, int(state.get("happiness", 50)) + 1)
+	if balance < -8.0:
 		state["stability"] = maxi(-3, int(state.get("stability", 0)) - 1)
+		state["government_trust"] = maxi(0, int(state.get("government_trust", 50)) - 2)
+	elif balance > 8.0:
+		state["government_trust"] = mini(100, int(state.get("government_trust", 50)) + 1)
+
+static func set_tax_rate(state: Dictionary, value: float) -> bool:
+	state["tax_rate"] = clampf(value, 5.0, 35.0)
+	return true
+
+static func set_budget(state: Dictionary, category: String, value: float) -> bool:
+	if not ["education", "healthcare", "infrastructure", "defense", "social"].has(category):
+		return false
+	state[category + "_budget"] = clampf(value, 0.0, 30.0)
+	return true
+
+static func _process_construction(state: Dictionary) -> void:
+	var queue: Array = state.get("construction_queue", [])
+	var remaining: Array = []
+	var provinces: Array = state.get("provinces", [])
+	for project_value in queue:
+		if typeof(project_value) != TYPE_DICTIONARY:
+			continue
+		var project: Dictionary = project_value
+		project["months_remaining"] = maxi(0, int(project.get("months_remaining", 1)) - 1)
+		if int(project["months_remaining"]) > 0:
+			remaining.append(project)
+			continue
+		var province_id := str(project.get("province_id", ""))
+		for index in range(provinces.size()):
+			if typeof(provinces[index]) != TYPE_DICTIONARY or str(provinces[index].get("id", "")) != province_id:
+				continue
+			var province: Dictionary = provinces[index]
+			var buildings: Array = province.get("buildings", [])
+			buildings.append({
+				"id":str(project.get("building_id", "")),
+				"name":str(project.get("name", "Объект")),
+				"upkeep":float(project.get("upkeep", 0.0))
+			})
+			province["buildings"] = buildings
+			match str(project.get("building_id", "")):
+				"farm":
+					province["food"] = float(province.get("food", 1.0)) + 1.5
+					province["agriculture"] = mini(100, int(province.get("agriculture", 40)) + 8)
+				"factory":
+					province["gold"] = float(province.get("gold", 1.0)) + 1.2
+					province["materials"] = float(province.get("materials", 1.0)) + 0.8
+					province["industry"] = mini(100, int(province.get("industry", 40)) + 10)
+				"road", "railway":
+					province["infrastructure"] = mini(100, int(province.get("infrastructure", 40)) + 15)
+				"port":
+					province["gold"] = float(province.get("gold", 1.0)) + 1.0
+					province["infrastructure"] = mini(100, int(province.get("infrastructure", 40)) + 8)
+				"university":
+					province["development"] = mini(100, int(province.get("development", 40)) + 12)
+					state["science"] = float(state.get("science", 4.0)) + 0.5
+				"fortification":
+					province["fort_level"] = mini(5, int(province.get("fort_level", 0)) + 1)
+				"barracks":
+					province["garrison"] = minf(150.0, float(province.get("garrison", 70.0)) + 15.0)
+			provinces[index] = province
+			state["last_construction_report"] = "Завершено строительство: %s — %s." % [str(province.get("name", province_id)), str(project.get("name", "объект"))]
+			break
+	state["provinces"] = provinces
+	state["construction_queue"] = remaining
+
+static func queue_construction(state: Dictionary, province_id: String, building_id: String) -> bool:
+	var catalog := {
+		"farm":{"name":"Агрокомплекс","gold":22.0,"materials":8.0,"months":2,"upkeep":0.4},
+		"factory":{"name":"Промышленный завод","gold":35.0,"materials":18.0,"months":3,"upkeep":0.8},
+		"road":{"name":"Дорожная сеть","gold":18.0,"materials":10.0,"months":2,"upkeep":0.3},
+		"railway":{"name":"Железнодорожный узел","gold":32.0,"materials":20.0,"months":3,"upkeep":0.6},
+		"port":{"name":"Морской порт","gold":38.0,"materials":24.0,"months":4,"upkeep":0.9},
+		"university":{"name":"Университет","gold":30.0,"materials":15.0,"months":3,"upkeep":0.7},
+		"fortification":{"name":"Укрепления","gold":26.0,"materials":18.0,"months":3,"upkeep":0.5},
+		"barracks":{"name":"Казармы","gold":24.0,"materials":16.0,"months":2,"upkeep":0.6}
+	}
+	if not catalog.has(building_id):
+		return false
+	var province_index := -1
+	var provinces: Array = state.get("provinces", [])
+	for index in range(provinces.size()):
+		if typeof(provinces[index]) == TYPE_DICTIONARY and str(provinces[index].get("id", "")) == province_id and str(provinces[index].get("owner", "")) == str(state.get("player_id", "")):
+			province_index = index
+			break
+	if province_index < 0:
+		return false
+	var province: Dictionary = provinces[province_index]
+	var buildings: Array = province.get("buildings", [])
+	var queue: Array = state.get("construction_queue", [])
+	var occupied := buildings.size()
+	for project_value in queue:
+		if typeof(project_value) == TYPE_DICTIONARY and str(project_value.get("province_id", "")) == province_id:
+			occupied += 1
+	if occupied >= 4:
+		return false
+	var resources: Dictionary = state.get("resources", {})
+	var spec: Dictionary = catalog[building_id]
+	if float(resources.get("gold", 0.0)) < float(spec["gold"]) or float(resources.get("materials", 0.0)) < float(spec["materials"]):
+		return false
+	resources["gold"] = float(resources.get("gold", 0.0)) - float(spec["gold"])
+	resources["materials"] = float(resources.get("materials", 0.0)) - float(spec["materials"])
+	state["resources"] = resources
+	queue.append({
+		"id":int(state.get("next_project_id", 1)),
+		"province_id":province_id,"building_id":building_id,
+		"name":str(spec["name"]),"months_remaining":int(spec["months"]),
+		"upkeep":float(spec["upkeep"])
+	})
+	state["next_project_id"] = int(state.get("next_project_id", 1)) + 1
+	state["construction_queue"] = queue
+	return true
+

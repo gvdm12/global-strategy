@@ -10,7 +10,8 @@ static func process_month(state: Dictionary, data: Dictionary) -> void:
 		state["active_technology"] = ""
 		return
 	var province_count := _owned_province_count(state)
-	var monthly_points := maxf(1.0, float(state.get("science", 4.0)) + float(province_count) * 0.15)
+	var law_modifiers: Dictionary = state.get("law_modifiers", {})
+	var monthly_points := maxf(1.0, float(state.get("science", 4.0)) + float(province_count) * 0.15 + float(law_modifiers.get("science", 0.0)))
 	var cost := float(tech.get("cost", 100.0))
 	var progress := float(state.get("research_progress", 0.0)) + monthly_points
 	state["research_progress"] = progress
