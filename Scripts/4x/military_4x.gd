@@ -277,13 +277,34 @@ static func _countries_at_war(state: Dictionary, first_id: String, second_id: St
 	return false
 
 static func start_siege(state: Dictionary, province_id: String) -> bool:
-	var sieges: Array = state.get("sieges", [])
-	for siege in sieges:
-		if str(siege.get("province_id", "")) == province_id and str(siege.get("status", "active")) == "active":
-			return false
-	sieges.append({"province_id": province_id, "months": 0, "duration": 3 + (absi(hash(province_id)) % 4), "status": "active", "garrison": 100.0})
-	state["sieges"] = sieges
-	return true
+	if _has_active_siege(state, province_id):
+		return false
+	var target := _find_province(state, province_id)
+	if target.is_empty():
+		return false
+	var player_id := str(state.get("player_id", ""))
+	var target_owner := str(target.get("owner", ""))
+	if target_owner == player_id or not _countries_at_war(state, player_id, target_owner):
+		return false
+	for army_value in state.get("armies", []):
+		if typeof(army_value) != TYPE_DICTIONARY:
+			continue
+		var army: Dictionary = army_value
+		if str(army.get("owner", player_id)) != player_id or not _are_adjacent(str(army.get("location", "")), province_id):
+			continue
+		var sieges: Array = state.get("sieges", [])
+		sieges.append({
+			"province_id":province_id,
+			"attacker_id":int(army.get("id", -1)),
+			"attacker_owner":player_id,
+			"months":0,
+			"duration":2 + int(target.get("fort_level", 0)) * 2,
+			"status":"active",
+			"garrison":float(target.get("garrison", 70.0))
+		})
+		state["sieges"] = sieges
+		return true
+	return false
 
 static func recruit(state: Dictionary, unit: Dictionary) -> bool:
 	var cost := float(unit.get("cost", 20.0))
