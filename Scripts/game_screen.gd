@@ -510,6 +510,8 @@ func _build_historical_4x() -> void:
 	var politics := _card("ЗАКОНЫ И ФРАКЦИИ")
 	var factions: Dictionary = campaign.get("factions", {})
 	politics.add_child(_label("Знать: %.0f%%  •  Купцы: %.0f%%  •  Народ: %.0f%%" % [float(factions.get("nobility", 0.0)), float(factions.get("merchants", 0.0)), float(factions.get("people", 0.0))], 10, "#c7d0c8"))
+	politics.add_child(_label("Государственный контроль: %.0f/100 • доверие: %d/100 • счастье: %d/100" % [float(campaign.get("state_control", 45.0)), int(campaign.get("government_trust", 50)), int(campaign.get("happiness", 55))], 10, "#d9c58f"))
+	politics.add_child(_label("Законы имеют постоянные экономические и общественные последствия. Отмена закона не возвращает первоначальные расходы.", 9, "#aebfbd"))
 	var active_laws: Array = campaign.get("active_laws", [])
 	var law_count := 0
 	for law in Historical4X.data.get("laws", []):
@@ -746,12 +748,26 @@ func _build_historical_4x() -> void:
 				if typeof(project_value) == TYPE_DICTIONARY and str(project_value.get("province_id", "")) == selected_historical_province_id:
 					construction_card.add_child(_label("В очереди: %s • осталось %d мес." % [str(project_value.get("name", "Объект")), int(project_value.get("months_remaining", 0))], 10, "#d9c58f"))
 	var government := _card("ГОСУДАРСТВЕННОЕ УСТРОЙСТВО")
-	government.add_child(_label("Текущая форма: " + str(campaign.get("government_form", "parliamentary")), 10, "#c7d0c8"))
+	var current_government := str(campaign.get("government_form", "parliamentary"))
+	var government_names := {"parliamentary":"Парламентская","authoritarian":"Авторитарная","technocratic":"Технократическая"}
+	government.add_child(_label("Текущая форма: " + str(government_names.get(current_government, current_government)), 10, "#c7d0c8"))
+	government.add_child(_label("Смена формы правления влияет на фракции и показатели. После реформы действует шестимесячный период стабилизации.", 9, "#aebfbd"))
+	var government_locked := int(campaign.get("government_change_cooldown", 0)) > 0
+	if government_locked:
+		government.add_child(_label("До следующей смены: %d мес." % int(campaign.get("government_change_cooldown", 0)), 10, "#d9c58f"))
 	for form in [{"id":"parliamentary","name":"Парламентская"},{"id":"authoritarian","name":"Авторитарная"},{"id":"technocratic","name":"Технократическая"}]:
 		var form_button := _button(str(form["name"]))
-		form_button.disabled = str(campaign.get("government_form", "")) == str(form["id"])
+		form_button.disabled = government_locked or current_government == str(form["id"])
 		form_button.pressed.connect(_set_4x_government.bind(str(form["id"])))
 		government.add_child(form_button)
+	var response := _card("УРЕГУЛИРОВАНИЕ ОБЩЕСТВЕННОЙ НАПРЯЖЁННОСТИ")
+	response.add_child(_label("Меры стоят золота и уменьшают недовольство в принадлежащих стране провинциях. Эффект отражается на счастье, доверии и новостях.", 9, "#aebfbd"))
+	for action in [{"id":"dialogue","name":"Общественный диалог • 8 золота","tip":"Снизить недовольство, немного повысить доверие и счастье."},{"id":"social_package","name":"Социальный пакет • 18 золота","tip":"Сильнее снизить недовольство и повысить счастье; укрепить стабильность."},{"id":"administrative_reform","name":"Административная реформа • 12 золота","tip":"Умеренно снизить недовольство и повысить доверие к учреждениям."}]:
+		var response_button := _button(str(action["name"]))
+		response_button.tooltip_text = str(action["tip"])
+		response_button.disabled = float(resources.get("gold", 0.0)) < (8.0 if str(action["id"]) == "dialogue" else (18.0 if str(action["id"]) == "social_package" else 12.0))
+		response_button.pressed.connect(_resolve_4x_social_tension.bind(str(action["id"])))
+		response.add_child(response_button)
 	var difficulty := _card("СЛОЖНОСТЬ ИИ")
 	for level in [{"id":"easy","name":"Лёгкая"},{"id":"normal","name":"Обычная"},{"id":"hard","name":"Сложная"}]:
 		var difficulty_button := _button(str(level["name"]))
@@ -823,6 +839,10 @@ func _resolve_4x_event(option_index: int) -> void:
 
 func _set_4x_government(form_id: String) -> void:
 	Historical4X.set_government_form(form_id)
+	_refresh_4x_page()
+
+func _resolve_4x_social_tension(action: String) -> void:
+	Historical4X.resolve_social_tension(action)
 	_refresh_4x_page()
 
 func _set_4x_difficulty(level: String) -> void:
