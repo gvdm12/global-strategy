@@ -459,6 +459,7 @@ func _build_cities() -> void:
 		var city_building_list: Array = GameState.city_buildings.get(city, [])
 		var city_level := 1 + int(city_building_list.size() / 3)
 		city_card.add_child(_label("Население: %s человек" % _format_number(population), 13, "#e4e9e1"))
+		city_card.add_child(_label("Гарнизон: %s  •  Защита: %d/100" % [_format_number(GameState.get_city_garrison(city)), GameState.get_city_defense(city)], 11, "#b8c8c6"))
 		city_card.add_child(_label("Уровень развития: %d   •   Слоты: %d/%d" % [city_level, city_building_list.size(), GameState.get_city_building_slots(city)], 12, "#b8c8c6"))
 		if city_building_list.size() > 0:
 			var building_names: Array[String] = []
