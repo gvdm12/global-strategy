@@ -347,6 +347,7 @@ func _on_region_request_completed(result: int, response_code: int, _headers: Pac
 		_load_admin_regions(next_country)
 
 func _apply_admin_regions(country_name: String, json_text: String) -> void:
+	var iso3 := str(country_iso3_by_map_name.get(country_name, ""))
 	var parsed = JSON.parse_string(json_text)
 	if typeof(parsed) != TYPE_DICTIONARY:
 		_apply_fallback_admin_region(country_name)
