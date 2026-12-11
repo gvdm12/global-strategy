@@ -133,7 +133,7 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	_build_relations()
 	_build_world_states()
 	_build_world_diplomacy()
-	Historical4X.start_campaign(country_state.country_id)
+	Historical4X.start_campaign(country_state.country_id, country_profile)
 	_add_log("Начало нового государства: %s." % country_state.country_name)
 	state_changed.emit()
 
