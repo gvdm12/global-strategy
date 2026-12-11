@@ -39,7 +39,7 @@ func _load_data() -> void:
 		"units": _load_json(UNIT_PATH).get("units", [])
 	}
 
-func start_campaign(player_id: String) -> void:
+func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> void:
 	if data.is_empty():
 		_load_data()
 	var scenario: Dictionary = data.get("scenario", {})
@@ -63,8 +63,20 @@ func start_campaign(player_id: String) -> void:
 				"benefit": 20.0,
 				"trade": false
 			})
+	var replaced_id := ""
 	if player.is_empty():
-		player = {"id": player_id, "name": player_id, "capital": "Столица", "personality": "cautious", "power": 35, "prestige": 20}
+		replaced_id = "POL"
+		player = {
+			"id": player_id,
+			"name": str(selected_profile.get("name", selected_profile.get("map_name", player_id))),
+			"capital": str(selected_profile.get("capital", "Столица")),
+			"personality": "cautious",
+			"power": 38,
+			"prestige": 30
+		}
+		for relation_index in range(relations.size() - 1, -1, -1):
+			if str(relations[relation_index].get("id", "")) == replaced_id:
+				relations.remove_at(relation_index)
 	state = {
 		"version": 1,
 		"scenario_id": str(scenario.get("id", "world_1936")),
@@ -80,7 +92,6 @@ func start_campaign(player_id: String) -> void:
 		"science": 4.0,
 		"stability": 1,
 		"prestige": int(player.get("prestige", 30)),
-		"military_power": float(player.get("power", 45)),
 		"army_count": 2,
 		"building_upkeep": 0.0,
 		"provinces": scenario.get("provinces", []).duplicate(true),
@@ -105,6 +116,10 @@ func start_campaign(player_id: String) -> void:
 		"military_power": float(player.get("power", 45)),
 		"sieges": []
 	}
+	if not replaced_id.is_empty():
+		for province in state["provinces"]:
+			if str(province.get("owner", "")) == replaced_id:
+				province["owner"] = player_id
 	initialized = true
 	_sync_player_provinces()
 	campaign_changed.emit()
@@ -137,22 +152,19 @@ func advance_month() -> void:
 	campaign_changed.emit()
 
 func _check_outcome() -> void:
+	if not str(state.get("outcome", "")).is_empty():
+		return
 	var victory: Dictionary = data.get("scenario", {}).get("victory", {})
 	if int(state.get("owned_provinces", 0)) >= int(victory.get("province_control", 24)) or int(state.get("prestige", 0)) >= int(victory.get("prestige", 180)):
 		state["outcome"] = "victory"
-	elif int(state.get("bankruptcy_months", 0)) >= int(victory.get("bankruptcy_months", 6)):
+		return
+	if int(state.get("bankruptcy_months", 0)) >= int(victory.get("bankruptcy_months", 6)):
 		state["outcome"] = "defeat"
-	var capital_exists := false
+		return
 	for province in state.get("provinces", []):
-		if bool(province.get("capital", false)):
-			capital_exists = true
-			if str(province.get("owner", "")) == str(state.get("player_id", "")):
-				return
-	if capital_exists:
-		state["outcome"] = "defeat"
-	for relation in state.get("relations", []):
-		if str(relation.get("id", "")) == str(state.get("player_id", "")) and str(relation.get("status", "")) == "war":
-			pass
+		if bool(province.get("capital", false)) and str(province.get("owner", "")) != str(state.get("player_id", "")):
+			state["outcome"] = "defeat"
+			return
 
 func start_research(technology_id: String) -> bool:
 	var result := RESEARCH_SCRIPT.start_research(state, technology_id, data)
