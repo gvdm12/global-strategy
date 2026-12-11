@@ -519,7 +519,9 @@ func _build_historical_4x() -> void:
 		if typeof(relation) != TYPE_DICTIONARY:
 			continue
 		var relation_name := str(relation.get("name", ""))
-		diplomacy.add_child(_label("%s  •  %s  •  доверие %d" % [relation_name, str(relation.get("status", "peace")), int(relation.get("trust", 50))], 10, "#c7d0c8"))
+		diplomacy.add_child(_label("%s  •  %s  •  доверие %d/100" % [relation_name, str(relation.get("status", "peace")), int(relation.get("trust", 50))], 10, "#c7d0c8"))
+		diplomacy.add_child(_label("Стратегия ИИ: %s • казна %.1f • промышленность %.0f • армий %d" % [str(relation.get("ai_strategy", "balanced")), float(relation.get("ai_treasury", 0.0)), float(relation.get("ai_industry", relation.get("power", 40.0))), int(relation.get("ai_armies", 0))], 9, "#aebfbd"))
+		diplomacy.add_child(_label("Последнее решение ИИ: " + str(relation.get("ai_last_action", "нет данных")), 9, "#d9c58f"))
 		var target_id := str(relation.get("id", ""))
 		var trade_button := _button("Торговое соглашение: " + relation_name)
 		trade_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "trade"))
