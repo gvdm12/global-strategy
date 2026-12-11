@@ -343,7 +343,25 @@ func _show_page(page: String) -> void:
 			_build_research()
 		"Сценарии":
 			_build_scenarios()
+		"Руководство":
+			_build_guide()
 	_refresh_header()
+
+func _build_guide() -> void:
+	var intro := _card("КАК УПРАВЛЯТЬ ГОСУДАРСТВОМ")
+	intro.add_child(_label("Твоя задача — развивать страну, поддерживать устойчивый бюджет, сохранять стабильность и выстраивать отношения с другими государствами. Все действия выполняются через разделы слева.", 12, "#eee7d6"))
+	var turns := _card("1. ВРЕМЯ И ХОДЫ")
+	turns.add_child(_label("«Следующий день» продвигает календарь на один день. Авто-режим делает это автоматически. Скорость x1/x2/x5 меняет частоту автоматических ходов. События и изменения показателей появляются в ленте под картой.", 11, "#d4d0c3"))
+	var economy := _card("2. БЮДЖЕТ И ЭКОНОМИКА")
+	economy.add_child(_label("Казна — запас денег государства. Доходы поступают от налогов, промышленности, торговли и построек. Расходы идут на управление, инфраструктуру, население и армию. Если расходы постоянно выше доходов, казна будет сокращаться.", 11, "#d4d0c3"))
+	var stability := _card("3. ПОЛИТИКА И НАСЕЛЕНИЕ")
+	stability.add_child(_label("Стабильность отражает устойчивость страны, доверие — поддержку правительства, счастье — настроение населения. Политический курс и решения влияют на эти показатели и на бюджет.", 11, "#d4d0c3"))
+	var diplomacy := _card("4. ДИПЛОМАТИЯ")
+	diplomacy.add_child(_label("Выбери другую страну на карте или в разделе дипломатии. Торговля приносит экономические преимущества. Пакт о ненападении снижает риск конфликта. Союз требует уже установленных соглашений. Гуманитарная помощь стоит денег.", 11, "#d4d0c3"))
+	var growth := _card("5. ГОРОДА, ПРОВИНЦИИ И РАЗВИТИЕ")
+	growth.add_child(_label("В городах размещаются объекты. Провинции позволяют управлять налогами, населением и региональными улучшениями. Исследования открывают постоянные бонусы. Режимы карты внизу показывают политику, население, экономику, развитие, дипломатию и владение.", 11, "#d4d0c3"))
+	var map_help := _card("6. УПРАВЛЕНИЕ КАРТОЙ")
+	map_help.add_child(_label("ЛКМ по стране — выбрать её и открыть информацию или дипломатию. Зажми ЛКМ и двигай мышь — перемещение карты. Колесо мыши или кнопки +/− — масштаб. Кнопка ◎ возвращает обзор всего мира.", 11, "#d4d0c3"))
 
 func _build_overview() -> void:
 	var state = GameState.country_state
@@ -973,12 +991,14 @@ func _button_action(text_value: String, target_page: String) -> Button:
 
 func _card(title: String) -> VBoxContainer:
 	var panel := PanelContainer.new()
-	_apply_panel_style(panel, "#203440", "#405b66")
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_apply_panel_style(panel, "#2c3b3e", "#8c7953")
 	page_body.add_child(panel)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 6)
+	column.add_theme_constant_override("separation", 7)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.add_child(column)
-	column.add_child(_label(title, 12, "#83aeb5"))
+	column.add_child(_label(title, 11, "#d4bd86"))
 	return column
 
 func _label(text_value: String, font_size: int, color_value: String) -> Label:
@@ -996,27 +1016,27 @@ func _button(text_value: String) -> Button:
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_size_override("font_size", 11)
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color("#263b48")
-	normal.border_color = Color("#536d78")
+	normal.bg_color = Color("#34464a")
+	normal.border_color = Color("#8e7a50")
 	normal.set_border_width_all(1)
-	normal.set_corner_radius_all(4)
+	normal.set_corner_radius_all(2)
 	normal.content_margin_left = 8
 	normal.content_margin_right = 8
 	normal.content_margin_top = 5
 	normal.content_margin_bottom = 5
 	var hover := normal.duplicate()
-	hover.bg_color = Color("#345363")
-	hover.border_color = Color("#9cb7b1")
+	hover.bg_color = Color("#465b58")
+	hover.border_color = Color("#d7c18d")
 	var pressed := normal.duplicate()
-	pressed.bg_color = Color("#526b60")
-	pressed.border_color = Color("#d1bc7a")
+	pressed.bg_color = Color("#75613d")
+	pressed.border_color = Color("#e1cc99")
 	button.add_theme_stylebox_override("normal", normal)
 	button.add_theme_stylebox_override("hover", hover)
 	button.add_theme_stylebox_override("pressed", pressed)
 	button.add_theme_stylebox_override("hover_pressed", pressed)
-	button.add_theme_color_override("font_color", Color("#e8eee8"))
-	button.add_theme_color_override("font_hover_color", Color("#ffffff"))
-	button.add_theme_color_override("font_pressed_color", Color("#fff3d1"))
+	button.add_theme_color_override("font_color", Color("#eee7d6"))
+	button.add_theme_color_override("font_hover_color", Color("#fffaf0"))
+	button.add_theme_color_override("font_pressed_color", Color("#fff0c8"))
 	return button
 
 func _apply_panel_style(panel: PanelContainer, background: String, border_color: String) -> void:
@@ -1024,11 +1044,11 @@ func _apply_panel_style(panel: PanelContainer, background: String, border_color:
 	style.bg_color = Color(background)
 	style.border_color = Color(border_color)
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(7)
-	style.content_margin_left = 8
-	style.content_margin_right = 8
-	style.content_margin_top = 7
-	style.content_margin_bottom = 7
+	style.set_corner_radius_all(3)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 9
+	style.content_margin_bottom = 9
 	panel.add_theme_stylebox_override("panel", style)
 
 func _format_number(value: int) -> String:
