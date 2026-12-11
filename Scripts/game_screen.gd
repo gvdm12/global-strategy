@@ -526,6 +526,7 @@ func _build_historical_4x() -> void:
 		diplomacy.add_child(_label("%s  •  %s  •  доверие %d/100" % [relation_name, str(relation.get("status", "peace")), int(relation.get("trust", 50))], 10, "#c7d0c8"))
 		diplomacy.add_child(_label("Стратегия ИИ: %s • казна %.1f • промышленность %.0f • армий %d" % [str(relation.get("ai_strategy", "balanced")), float(relation.get("ai_treasury", 0.0)), float(relation.get("ai_industry", relation.get("power", 40.0))), int(relation.get("ai_armies", 0))], 9, "#aebfbd"))
 		diplomacy.add_child(_label("Последнее решение ИИ: " + str(relation.get("ai_last_action", "нет данных")), 9, "#d9c58f"))
+		var target_id := str(relation.get("id", ""))
 		diplomacy.add_child(_label("Напряжённость: %d/100  •  Давление у границ: %d  •  Риск войны: %s" % [int(relation.get("tension", 0)), int(relation.get("border_pressure", 0)), "ВЫСОКИЙ" if bool(relation.get("war_risk", false)) else "низкий"], 9, "#e4c98c"))
 		diplomacy.add_child(_label("Соперничество: %s  •  Территориальные претензии: %d" % ["да" if bool(relation.get("rivalry", false)) else "нет", relation.get("claims", []).size()], 9, "#aebfbd"))
 		var improve_button := _button("Улучшить отношения (5 золота): " + relation_name)
@@ -553,11 +554,10 @@ func _build_historical_4x() -> void:
 		var claim_button := _button("Заявить территориальную претензию: " + relation_name)
 		claim_button.disabled = claim_count == 0 or str(relation.get("status", "peace")) == "war"
 		claim_button.pressed.connect(func():
-			if claim_select.item_count > 0:
+			if claim_select.item_count > 0 and claim_select.selected >= 0:
 				_claim_4x_territory(target_id, str(claim_select.get_item_metadata(claim_select.selected)))
 		)
 		diplomacy.add_child(claim_button)
-		var target_id := str(relation.get("id", ""))
 		var trade_button := _button("Торговое соглашение: " + relation_name)
 		trade_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "trade"))
 		diplomacy.add_child(trade_button)
