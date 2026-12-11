@@ -121,6 +121,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 			if str(province.get("owner", "")) == replaced_id:
 				province["owner"] = player_id
 	initialized = true
+	MILITARY_SCRIPT.initialize_armies(state)
 	_sync_player_provinces()
 	campaign_changed.emit()
 
@@ -220,6 +221,36 @@ func set_difficulty(value: String) -> bool:
 	campaign_changed.emit()
 	return true
 
+func move_army(army_id: int, destination_province_id: String) -> bool:
+	var result := MILITARY_SCRIPT.order_move(state, army_id, destination_province_id)
+	if result:
+		campaign_changed.emit()
+	return result
+
+func movement_targets(army_id: int) -> Array:
+	var army: Dictionary = {}
+	for army_value in state.get("armies", []):
+		if typeof(army_value) == TYPE_DICTIONARY and int(army_value.get("id", -1)) == army_id:
+			army = army_value
+			break
+	if army.is_empty():
+		return []
+	var current := str(army.get("location", ""))
+	var result: Array = []
+	for target_id in MILITARY_SCRIPT.ADJACENCY.get(current, []):
+		for province_value in state.get("provinces", []):
+			if typeof(province_value) != TYPE_DICTIONARY or str(province_value.get("id", "")) != str(target_id):
+				continue
+			var owner := str(province_value.get("owner", ""))
+			var allowed := owner == str(state.get("player_id", ""))
+			for relation in state.get("relations", []):
+				if str(relation.get("id", "")) == owner and str(relation.get("status", "peace")) == "war":
+					allowed = true
+			if allowed:
+				result.append(province_value)
+			break
+	return result
+
 func start_siege(province_id: String) -> bool:
 	var result := MILITARY_SCRIPT.start_siege(state, province_id)
 	if result:
@@ -267,5 +298,7 @@ func from_dictionary(payload: Dictionary) -> void:
 	if initialized:
 		if data.is_empty():
 			_load_data()
+		if state.get("armies", []).is_empty():
+			MILITARY_SCRIPT.initialize_armies(state)
 		_sync_player_provinces()
 		campaign_changed.emit()

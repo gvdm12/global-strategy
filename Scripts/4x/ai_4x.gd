@@ -3,23 +3,75 @@ class_name AI4X
 
 static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	var relations: Array = state.get("relations", [])
-	for relation_value in relations:
-		if typeof(relation_value) != TYPE_DICTIONARY:
+	var turn := int(state.get("turn", 1))
+	var player_power := float(state.get("military_power", 50.0))
+	for index in range(relations.size()):
+		if typeof(relations[index]) != TYPE_DICTIONARY:
 			continue
-		var relation: Dictionary = relation_value
-		if str(relation.get("status", "peace")) == "war":
-			continue
+		var relation: Dictionary = relations[index]
+		var status := str(relation.get("status", "peace"))
 		var personality := str(relation.get("personality", "cautious"))
 		var trust := int(relation.get("trust", 50))
-		var player_power := float(state.get("military_power", 50.0))
 		var target_power := float(relation.get("power", 50.0))
-		var success := clampf(target_power / maxf(1.0, player_power), 0.1, 1.5)
-		var risk := 0.0 if personality == "trader" else (20.0 if personality == "aggressor" else 35.0)
 		var difficulty := str(state.get("difficulty", "normal"))
-		var difficulty_factor := 0.8 if difficulty == "easy" else (1.25 if difficulty == "hard" else 1.0)
-		var goal_score := float(relation.get("benefit", 20.0)) * success * difficulty_factor - risk
-		if personality == "aggressor" and goal_score > 45.0 and trust < 25:
-			relation["status"] = "war"
-		elif personality == "trader" and trust >= 55:
-			relation["trade"] = true
+		var difficulty_factor := 0.75 if difficulty == "easy" else (1.3 if difficulty == "hard" else 1.0)
+		var power_ratio := target_power / maxf(1.0, player_power)
+		var roll := posmod(absi(hash(str(relation.get("id", "")) + ":" + str(turn) + ":diplomacy")), 100)
+		if status == "peace":
+			if personality == "aggressor":
+				var aggression_score := (power_ratio * 35.0 + (100 - trust) * 0.45) * difficulty_factor
+				if aggression_score >= 55.0 and roll < clampi(roundi(aggression_score - 42.0), 4, 28):
+					relation["status"] = "war"
+					relation["last_action"] = "Объявлена война"
+					relation["trust"] = maxi(0, trust - 35)
+				elif trust < 35 and roll < 5:
+					relation["status"] = "war"
+					relation["last_action"] = "Военная эскалация"
+			elif personality == "trader":
+				if trust >= 48 and roll < 9:
+					relation["trade"] = true
+					relation["last_action"] = "Торговое соглашение предложено ИИ"
+					relation["trust"] = mini(100, trust + 2)
+			else:
+				if power_ratio > 1.35 and roll < 3:
+					relation["last_action"] = "Усилена оборонительная готовность"
+				elif trust >= 70 and roll < 5:
+					relation["trade"] = true
+					relation["last_action"] = "Осторожное торговое предложение"
+		else:
+			if personality == "cautious" and trust >= 45 and roll < 4:
+				relation["last_action"] = "Запрошено дипломатическое посредничество"
+		relations[index] = relation
 	state["relations"] = relations
+
+	# AI armies receive a one-province order when their country is at war with the player.
+	var armies: Array = state.get("armies", [])
+	var player_id := str(state.get("player_id", ""))
+	for army_index in range(armies.size()):
+		if typeof(armies[army_index]) != TYPE_DICTIONARY:
+			continue
+		var army: Dictionary = armies[army_index]
+		var owner := str(army.get("owner", ""))
+		if owner.is_empty() or owner == player_id or not str(army.get("destination", "")).is_empty():
+			continue
+		var at_war := false
+		for relation in relations:
+			if str(relation.get("id", "")) == owner and str(relation.get("status", "peace")) == "war":
+				at_war = true
+				break
+		if not at_war:
+			continue
+		var current := str(army.get("location", ""))
+		for next_id in Military4X.ADJACENCY.get(current, []):
+			for province_value in state.get("provinces", []):
+				if typeof(province_value) != TYPE_DICTIONARY:
+					continue
+				var province: Dictionary = province_value
+				if str(province.get("id", "")) == str(next_id) and str(province.get("owner", "")) == player_id:
+					army["destination"] = str(next_id)
+					army["movement_progress"] = 0
+					break
+			if not str(army.get("destination", "")).is_empty():
+				break
+		armies[army_index] = army
+	state["armies"] = armies
