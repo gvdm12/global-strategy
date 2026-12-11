@@ -162,7 +162,8 @@ static func resolve_social_tension(state: Dictionary, action: String) -> bool:
 		var province: Dictionary = provinces[index]
 		if str(province.get("owner", "")) != player_id:
 			continue
-		province["unrest"] = clampf(float(province.get("unrest", 0.0)) - float(spec["unrest"]), 0.0, 100.0)
+		var current_unrest := float(province.get("unrest", 100.0 - float(province.get("happiness", state.get("happiness", 55)))))
+		province["unrest"] = clampf(current_unrest - float(spec["unrest"]), 0.0, 100.0)
 		province["happiness"] = clampf(float(province.get("happiness", state["happiness"])) + float(spec["happiness"]) * 0.5, 0.0, 100.0)
 		provinces[index] = province
 	state["provinces"] = provinces
