@@ -528,7 +528,8 @@ func _build_historical_4x() -> void:
 				location_name = str(province_value.get("name", location_id))
 				break
 		var army_row := VBoxContainer.new()
-		army_row.add_child(_label("%s • %s • сила %.0f%%" % [str(army_data.get("name", "Армия")), location_name, float(army_data.get("strength", 100.0))], 11, "#e4e9e1"))
+		var supply_label := "снабжается" if bool(army_data.get("supplied", true)) else "без снабжения"
+		army_row.add_child(_label("%s • %s • сила %.0f%% • %s • мораль %d" % [str(army_data.get("name", "Армия")), location_name, float(army_data.get("strength", 100.0)), supply_label, int(army_data.get("morale", 60))], 10, "#e4e9e1"))
 		var target_select := OptionButton.new()
 		target_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var targets: Array = Historical4X.movement_targets(army_id)
@@ -548,6 +549,19 @@ func _build_historical_4x() -> void:
 		if not movement_status.is_empty():
 			army_row.add_child(_label("Приказано следовать в провинцию: " + movement_status, 10, "#d9c58f"))
 		movement.add_child(army_row)
+	var active_sieges: Array = campaign.get("sieges", [])
+	if not active_sieges.is_empty():
+		var siege_card := _card("АКТИВНЫЕ ОСАДЫ")
+		for siege_value in active_sieges:
+			if typeof(siege_value) != TYPE_DICTIONARY:
+				continue
+			var siege: Dictionary = siege_value
+			var siege_name := str(siege.get("province_id", "Провинция"))
+			for province_value in campaign.get("provinces", []):
+				if str(province_value.get("id", "")) == siege_name:
+					siege_name = str(province_value.get("name", siege_name))
+					break
+			siege_card.add_child(_label("%s • месяц осады %d/%d" % [siege_name, int(siege.get("months", 0)), int(siege.get("duration", 0))], 10, "#d9c58f"))
 	var province_card := _card("40 ПРОВИНЦИЙ СЦЕНАРИЯ")
 	for province_value in campaign.get("provinces", []):
 		if typeof(province_value) != TYPE_DICTIONARY:
