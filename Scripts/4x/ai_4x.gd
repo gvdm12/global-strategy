@@ -15,7 +15,9 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		var target_power := float(relation.get("power", 50.0))
 		var success := clampf(target_power / maxf(1.0, player_power), 0.1, 1.5)
 		var risk := 0.0 if personality == "trader" else (20.0 if personality == "aggressor" else 35.0)
-		var goal_score := float(relation.get("benefit", 20.0)) * success - risk
+		var difficulty := str(state.get("difficulty", "normal"))
+		var difficulty_factor := 0.8 if difficulty == "easy" else (1.25 if difficulty == "hard" else 1.0)
+		var goal_score := float(relation.get("benefit", 20.0)) * success * difficulty_factor - risk
 		if personality == "aggressor" and goal_score > 45.0 and trust < 25:
 			relation["status"] = "war"
 		elif personality == "trader" and trust >= 55:
