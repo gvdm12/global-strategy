@@ -265,6 +265,13 @@ static func _write_province(state: Dictionary, updated: Dictionary) -> void:
 	state["provinces"] = provinces
 
 static func _countries_at_war(state: Dictionary, first_id: String, second_id: String) -> bool:
+	for relation_value in state.get("relations", []):
+		if typeof(relation_value) == TYPE_DICTIONARY:
+			var relation: Dictionary = relation_value
+			var relation_id := str(relation.get("id", ""))
+			var joined_target := str(relation.get("joined_war_target", ""))
+			if (relation_id == first_id and joined_target == second_id) or (relation_id == second_id and joined_target == first_id):
+				return true
 	var player_id := str(state.get("player_id", ""))
 	var other_id := second_id if first_id == player_id else first_id
 	if first_id != player_id and second_id != player_id:
