@@ -740,7 +740,7 @@ func _find_campaign_city(city_name: String, country_name: String) -> Vector2:
 
 func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 	var font: Font = ThemeDB.fallback_font
-	var occupied_labels: Array[Rect2] = []
+	var occupied_labels: Dictionary = {}
 	var capital_screen_points: Array[Vector2] = []
 
 	if zoom_level >= 1.8:
@@ -762,7 +762,6 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 				var label_rect := Rect2(point + Vector2(6, -13), Vector2(label_size.x + 10, 16))
 				if _label_is_free(label_rect, occupied_labels):
 					draw_string(font, point + Vector2(6, -3), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#fff4d8"))
-					occupied_labels.append(label_rect)
 
 	_draw_cached_country_names(map_size, transform_origin, font, occupied_labels)
 	_draw_region_names(map_size, transform_origin, font, occupied_labels)
@@ -800,7 +799,7 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 				draw_string(font, point + Vector2(5, -2), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#e7eadf"))
 				occupied_labels.append(label_rect)
 
-func _draw_region_names(map_size: Vector2, transform_origin: Vector2, font: Font, occupied_labels: Array[Rect2]) -> void:
+func _draw_region_names(map_size: Vector2, transform_origin: Vector2, font: Font, occupied_labels: Dictionary) -> void:
 	if zoom_level < 2.8 or region_features.is_empty():
 		return
 	for feature_value in region_features:
@@ -828,7 +827,6 @@ func _draw_region_names(map_size: Vector2, transform_origin: Vector2, font: Font
 		if not _label_is_free(label_rect, occupied_labels):
 			continue
 		draw_string(font, screen_point + Vector2(-label_size.x * 0.5, 0.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#f8e9c7", 0.92))
-		occupied_labels.append(label_rect)
 
 func _draw_cached_country_names(map_size: Vector2, transform_origin: Vector2, font: Font, occupied_labels: Array[Rect2]) -> void:
 	if zoom_level < 1.05:
@@ -867,10 +865,25 @@ func _geographic_to_screen(longitude: float, latitude: float, map_size: Vector2,
 func _point_is_visible(point: Vector2) -> bool:
 	return point.x >= -30.0 and point.y >= -30.0 and point.x <= size.x + 30.0 and point.y <= size.y + 30.0
 
-func _label_is_free(candidate: Rect2, occupied: Array[Rect2]) -> bool:
-	for existing in occupied:
-		if candidate.intersects(existing):
-			return false
+func _label_is_free(candidate: Rect2, occupied: Dictionary) -> bool:
+	const CELL_SIZE := 72.0
+	var min_x := floori(candidate.position.x / CELL_SIZE)
+	var max_x := floori(candidate.end.x / CELL_SIZE)
+	var min_y := floori(candidate.position.y / CELL_SIZE)
+	var max_y := floori(candidate.end.y / CELL_SIZE)
+	for cell_y in range(min_y, max_y + 1):
+		for cell_x in range(min_x, max_x + 1):
+			var key := "%d:%d" % [cell_x, cell_y]
+			var bucket: Array = occupied.get(key, [])
+			for existing_value in bucket:
+				if candidate.intersects(existing_value):
+					return false
+	for cell_y in range(min_y, max_y + 1):
+		for cell_x in range(min_x, max_x + 1):
+			var key := "%d:%d" % [cell_x, cell_y]
+			if not occupied.has(key):
+				occupied[key] = []
+			occupied[key].append(candidate)
 	return true
 
 func _get_country_shape(country_name: String) -> Dictionary:
