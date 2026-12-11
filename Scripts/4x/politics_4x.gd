@@ -146,6 +146,9 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	state_control = clampf(state_control + control_modifier, 0.0, 100.0)
 	state["state_control"] = state_control
 	_process_faction_politics(state, support)
+	_process_parliament(state)
+	_process_political_events(state)
+	_apply_cabinet_effects(state)
 	state["law_modifiers"] = {
 		"gold":gold_modifier,"science":science_modifier,"food":food_modifier,
 		"defense":defense_modifier,"social":social_modifier,
@@ -314,6 +317,7 @@ static func _hold_election(state: Dictionary, headline: String) -> void:
 	var winner := _strongest_faction(factions)
 	var previous := str(state.get("ruling_faction", "people"))
 	state["ruling_faction"] = winner
+	_elect_parliament(state)
 	state["political_leader"] = _faction_leader_title(winner)
 	if previous != winner:
 		state["government_trust"] = mini(100, int(state.get("government_trust", 50)) + 3)
@@ -362,3 +366,241 @@ static func _push_political_news(state: Dictionary, headline: String, body: Stri
 	var news: Array = state.get("world_news", [])
 	news.push_front({"turn":int(state.get("turn", 1)),"year":int(state.get("year", 1936)),"month":int(state.get("month", 1)),"category":"politics","headline":headline,"body":body})
 	state["world_news"] = news.slice(0, 60)
+
+
+static func _party_definitions() -> Array:
+	return [
+		{"id":"social_democrats","name":"Социал-демократы","ideology":"Социал-демократия","people":0.82,"merchants":0.18,"nobility":0.05},
+		{"id":"liberals","name":"Либералы","ideology":"Либерализм","people":0.28,"merchants":0.82,"nobility":0.12},
+		{"id":"conservatives","name":"Консерваторы","ideology":"Консерватизм","people":0.12,"merchants":0.28,"nobility":0.82},
+		{"id":"nationalists","name":"Национальный блок","ideology":"Национализм","people":0.32,"merchants":0.18,"nobility":0.72},
+		{"id":"agrarians","name":"Аграрная партия","ideology":"Аграризм","people":0.58,"merchants":0.08,"nobility":0.42}
+	]
+
+static func _calculate_party_support(factions: Dictionary) -> Dictionary:
+	var raw: Dictionary = {}
+	var total := 0.0
+	for party in _party_definitions():
+		var score := float(factions.get("people", 35.0)) * float(party["people"]) + float(factions.get("merchants", 30.0)) * float(party["merchants"]) + float(factions.get("nobility", 35.0)) * float(party["nobility"])
+		raw[str(party["id"])] = maxf(0.1, score)
+		total += maxf(0.1, score)
+	for party_id in raw.keys():
+		raw[party_id] = roundf(float(raw[party_id]) * 100.0 / maxf(1.0, total))
+	return raw
+
+static func _party_name(party_id: String) -> String:
+	for party in _party_definitions():
+		if str(party["id"]) == party_id:
+			return str(party["name"])
+	return "Независимые депутаты"
+
+static func _process_parliament(state: Dictionary) -> void:
+	var factions: Dictionary = state.get("factions", {"people":35.0,"merchants":30.0,"nobility":35.0})
+	var parliament: Dictionary = state.get("parliament", {})
+	var support := _calculate_party_support(factions)
+	var seats: Dictionary = {}
+	var total_seats := 0
+	for party_id in support.keys():
+		var count := roundi(float(support[party_id]))
+		seats[party_id] = count
+		total_seats += count
+	if total_seats != 100:
+		var largest := "social_democrats"
+		for party_id in seats.keys():
+			if int(seats[party_id]) > int(seats.get(largest, 0)):
+				largest = str(party_id)
+		seats[largest] = maxi(0, int(seats[largest]) + 100 - total_seats)
+	parliament["party_support"] = support
+	parliament["seats"] = seats
+	parliament["total_seats"] = 100
+	var ruling_party := str(parliament.get("ruling_party", "social_democrats"))
+	if not seats.has(ruling_party):
+		ruling_party = _strongest_party(support)
+		parliament["ruling_party"] = ruling_party
+	var coalition: Array = parliament.get("coalition", [])
+	if coalition.is_empty():
+		coalition = [ruling_party]
+	var coalition_seats := 0
+	for party_id in coalition:
+		coalition_seats += int(seats.get(str(party_id), 0))
+	if coalition_seats < 51:
+		var next_party := _strongest_party_excluding(support, coalition)
+		if not next_party.is_empty():
+			coalition.append(next_party)
+			coalition_seats += int(seats.get(next_party, 0))
+	parliament["coalition"] = coalition
+	parliament["majority_seats"] = coalition_seats
+	parliament["opposition_seats"] = maxi(0, 100 - coalition_seats)
+	parliament["government_name"] = _party_name(ruling_party) + (" и коалиция" if coalition.size() > 1 else "")
+	state["parliament"] = parliament
+
+static func _strongest_party(support: Dictionary) -> String:
+	var best_id := "social_democrats"
+	var best := -1.0
+	for party_id in support.keys():
+		if float(support[party_id]) > best:
+			best = float(support[party_id])
+			best_id = str(party_id)
+	return best_id
+
+static func _strongest_party_excluding(support: Dictionary, excluded: Array) -> String:
+	var best_id := ""
+	var best := -1.0
+	for party_id in support.keys():
+		if excluded.has(party_id):
+			continue
+		if float(support[party_id]) > best:
+			best = float(support[party_id])
+			best_id = str(party_id)
+	return best_id
+
+static func _elect_parliament(state: Dictionary) -> void:
+	var factions: Dictionary = state.get("factions", {})
+	var support := _calculate_party_support(factions)
+	var winner := _strongest_party(support)
+	var coalition: Array = [winner]
+	var seats := roundi(float(support.get(winner, 0.0)))
+	if seats < 51:
+		var partner := _strongest_party_excluding(support, coalition)
+		if not partner.is_empty():
+			coalition.append(partner)
+			seats += roundi(float(support.get(partner, 0.0)))
+	var parliament := {
+		"party_support":support,
+		"seats":support.duplicate(true),
+		"total_seats":100,
+		"ruling_party":winner,
+		"coalition":coalition,
+		"majority_seats":seats,
+		"opposition_seats":maxi(0, 100 - seats),
+		"last_election_turn":int(state.get("turn", 1)),
+		"government_name":_party_name(winner) + (" и коалиция" if coalition.size() > 1 else "")
+	}
+	state["parliament"] = parliament
+	state["political_leader"] = _party_name(winner)
+	_push_political_news(state, "Состоялись парламентские выборы", "Больше всего мест получила партия «%s». Правящая коалиция располагает %d из 100 мест." % [_party_name(winner), seats])
+
+static func get_minister_candidates(portfolio: String) -> Array:
+	var candidates := [
+		{"id":"irina_volkova","name":"Ирина Волкова","party":"social_democrats","skill":3,"specialty":"социальная политика"},
+		{"id":"pavel_smirnov","name":"Павел Смирнов","party":"social_democrats","skill":2,"specialty":"трудовые отношения"},
+		{"id":"anna_morozova","name":"Анна Морозова","party":"liberals","skill":3,"specialty":"финансы и торговля"},
+		{"id":"sergey_lebedev","name":"Сергей Лебедев","party":"liberals","skill":2,"specialty":"государственное управление"},
+		{"id":"mikhail_orlov","name":"Михаил Орлов","party":"conservatives","skill":3,"specialty":"государственные институты"},
+		{"id":"elena_belova","name":"Елена Белова","party":"conservatives","skill":2,"specialty":"внутренняя политика"},
+		{"id":"viktor_sokolov","name":"Виктор Соколов","party":"nationalists","skill":3,"specialty":"безопасность"},
+		{"id":"nina_egorova","name":"Нина Егорова","party":"nationalists","skill":2,"specialty":"дипломатия"},
+		{"id":"alexey_ivanov","name":"Алексей Иванов","party":"agrarians","skill":3,"specialty":"региональное развитие"},
+		{"id":"olga_fedorova","name":"Ольга Фёдорова","party":"agrarians","skill":2,"specialty":"продовольственная политика"}
+	]
+	var result: Array = []
+	for candidate in candidates:
+		result.append(candidate)
+	return result
+
+static func appoint_minister(state: Dictionary, portfolio: String, candidate_id: String) -> bool:
+	var allowed := ["economy", "interior", "foreign", "defense"]
+	if not allowed.has(portfolio):
+		return false
+	var candidate: Dictionary = {}
+	for item in get_minister_candidates(portfolio):
+		if str(item["id"]) == candidate_id:
+			candidate = item
+			break
+	if candidate.is_empty():
+		return false
+	var resources: Dictionary = state.get("resources", {})
+	if float(resources.get("gold", 0.0)) < 8.0:
+		return false
+	resources["gold"] = float(resources.get("gold", 0.0)) - 8.0
+	state["resources"] = resources
+	var cabinet: Dictionary = state.get("cabinet", {})
+	cabinet[portfolio] = candidate.duplicate(true)
+	state["cabinet"] = cabinet
+	var parliament: Dictionary = state.get("parliament", {})
+	var coalition: Array = parliament.get("coalition", [])
+	var party_id := str(candidate.get("party", ""))
+	if not coalition.has(party_id):
+		var factions: Dictionary = state.get("factions", {})
+		factions["people"] = float(factions.get("people", 35.0)) + 0.5
+		state["factions"] = factions
+		state["government_trust"] = maxi(0, int(state.get("government_trust", 50)) - 1)
+	_push_political_news(state, "Назначен новый министр", "%s назначен(а) на должность %s. Квалификация: %d/3." % [str(candidate["name"]), _portfolio_name(portfolio), int(candidate["skill"])])
+	return true
+
+static func _portfolio_name(portfolio: String) -> String:
+	match portfolio:
+		"economy":
+			return "министра экономики"
+		"interior":
+			return "министра внутренних дел"
+		"foreign":
+			return "министра иностранных дел"
+		"defense":
+			return "министра обороны"
+	return "министра"
+
+static func _apply_cabinet_effects(state: Dictionary) -> void:
+	var cabinet: Dictionary = state.get("cabinet", {})
+	var effects := {"gold":0.0,"science":0.0,"unrest_reduction":0.0,"military_quality":0.0,"trade":0.0}
+	var economy: Dictionary = cabinet.get("economy", {})
+	var interior: Dictionary = cabinet.get("interior", {})
+	var foreign: Dictionary = cabinet.get("foreign", {})
+	var defense: Dictionary = cabinet.get("defense", {})
+	var economy_skill := float(economy.get("skill", 0))
+	var interior_skill := float(interior.get("skill", 0))
+	var foreign_skill := float(foreign.get("skill", 0))
+	var defense_skill := float(defense.get("skill", 0))
+	effects["gold"] += economy_skill * 0.22
+	effects["trade"] += economy_skill * 0.025
+	effects["unrest_reduction"] += interior_skill * 0.12
+	effects["science"] += foreign_skill * 0.08
+	effects["military_quality"] += defense_skill * 0.008
+	state["cabinet_effects"] = effects
+
+static func _process_political_events(state: Dictionary) -> void:
+	var pending: Dictionary = state.get("pending_political_event", {})
+	if not pending.is_empty():
+		return
+	var turn := int(state.get("turn", 1))
+	if turn < 4 or turn % 18 != 0:
+		return
+	var events := [
+		{"id":"labor_dispute","title":"Трудовой спор","description":"Профсоюзы требуют улучшить условия труда. Коалиция спорит о цене уступок.","options":[{"id":"workers","name":"Пойти на уступки • 10 золота"},{"id":"employers","name":"Поддержать предпринимателей • 5 золота"}]},
+		{"id":"budget_audit","title":"Скандал с бюджетом","description":"Комиссия парламента обнаружила спорные расходы министерства. Депутаты требуют расследования.","options":[{"id":"audit","name":"Провести независимую проверку • 8 золота"},{"id":"dismiss","name":"Отправить чиновников в отставку • 4 золота"}]},
+		{"id":"education_bill","title":"Закон об образовании","description":"Парламент обсуждает расширение сети школ и университетов. Партии предлагают разные источники финансирования.","options":[{"id":"schools","name":"Принять компромиссный закон • 12 золота"},{"id":"delay","name":"Отложить законопроект"}]}
+	]
+	var event_index := int((turn / 18) % events.size())
+	state["pending_political_event"] = events[event_index].duplicate(true)
+	_push_political_news(state, str(events[event_index]["title"]), str(events[event_index]["description"]))
+
+static func resolve_political_event(state: Dictionary, choice: String) -> bool:
+	var event: Dictionary = state.get("pending_political_event", {})
+	if event.is_empty():
+		return false
+	var effects := {
+		"workers":{"cost":10.0,"happiness":4,"trust":2,"people":3.0,"merchants":-1.0,"unrest":-4.0,"body":"Правительство пошло на уступки работникам и профсоюзам."},
+		"employers":{"cost":5.0,"happiness":-2,"trust":-1,"people":-2.0,"merchants":3.0,"unrest":2.0,"body":"Кабинет поддержал предпринимателей, вызвав недовольство части работников."},
+		"audit":{"cost":8.0,"happiness":1,"trust":5,"people":1.0,"merchants":0.0,"unrest":-2.0,"body":"Независимая проверка бюджета укрепила доверие к государственным учреждениям."},
+		"dismiss":{"cost":4.0,"happiness":0,"trust":2,"people":0.5,"merchants":0.0,"unrest":-1.0,"body":"Несколько чиновников отправлены в отставку после парламентского скандала."},
+		"schools":{"cost":12.0,"happiness":3,"trust":3,"people":2.0,"merchants":1.0,"unrest":-1.0,"body":"Парламент принял компромиссную программу развития образования."},
+		"delay":{"cost":0.0,"happiness":-1,"trust":-1,"people":-1.0,"merchants":0.0,"unrest":1.0,"body":"Парламент отложил обсуждение законопроекта об образовании."}
+	}
+	if not effects.has(choice):
+		return false
+	var effect: Dictionary = effects[choice]
+	var resources: Dictionary = state.get("resources", {})
+	if float(resources.get("gold", 0.0)) < float(effect["cost"]):
+		return false
+	resources["gold"] = float(resources.get("gold", 0.0)) - float(effect["cost"])
+	state["resources"] = resources
+	state["happiness"] = clampi(int(state.get("happiness", 55)) + int(effect["happiness"]), 0, 100)
+	state["government_trust"] = clampi(int(state.get("government_trust", 50)) + int(effect["trust"]), 0, 100)
+	state["national_unrest"] = clampf(float(state.get("national_unrest", 0.0)) + float(effect["unrest"]), 0.0, 100.0)
+	var factions: Dictionary = state.get("factions", {})
+	factions["people"] = maxf(0.0, float(factions.get("people", 35.0)) + float(effect["people"]))
+	factions["merchants"] = maxf(0.0, float(factions.get("merchants", 30.0)) + float(effect["merchants"]))
+	state["factions"] = factions
+	state["pending_political_event"] = {}
+	_push_political_news(state, "Парламент принял решение", str(effect["body"]))
+	return true
