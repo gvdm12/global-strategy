@@ -88,7 +88,7 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	country_state = COUNTRY_STATE_MODEL.from_profile(country_profile)
 	country_state.treasury = maxf(500.0, 600.0 + (country_state.population / 1000000.0) * 20.0)
 	current_turn = 1
-	current_year = 2026
+	current_year = 1936
 	current_month = 1
 	current_day = 1
 	days_elapsed = 0
@@ -133,6 +133,7 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	_build_relations()
 	_build_world_states()
 	_build_world_diplomacy()
+	Historical4X.start_campaign(country_state.country_id)
 	_add_log("Начало нового государства: %s." % country_state.country_name)
 	state_changed.emit()
 
@@ -1447,6 +1448,9 @@ func advance_day() -> void:
 func advance_month() -> void:
 	if country_state == null:
 		return
+	current_turn += 1
+	current_day = 1
+	days_elapsed += 30
 	_process_diplomatic_ai()
 	_calculate_budget()
 	var balance: float = monthly_income - monthly_expenses
@@ -1503,6 +1507,7 @@ func advance_month() -> void:
 	_process_world_diplomacy()
 	_process_world_events()
 	_process_domestic_events()
+	Historical4X.advance_month()
 	if active_research != "":
 		research_progress += 25
 		if research_progress >= 100:
@@ -1642,7 +1647,8 @@ func save_game() -> bool:
 	if country_state == null:
 		return false
 	var payload := {
-		"version": 1,
+		"version": 2,
+		"campaign_4x": Historical4X.to_dictionary(),
 		"country_profile": country_profile.duplicate(true),
 		"country_profiles": country_profiles.duplicate(true),
 		"country_state": country_state.to_dictionary(),
@@ -1728,7 +1734,7 @@ func load_game() -> bool:
 	var saved_resources = saved_state.get("resources", [])
 	country_state.resources = saved_resources.duplicate(true) if typeof(saved_resources) == TYPE_ARRAY else []
 	current_turn = roundi(_number_or(parsed.get("current_turn", 1), 1.0))
-	current_year = roundi(_number_or(parsed.get("current_year", 2026), 2026.0))
+	current_year = roundi(_number_or(parsed.get("current_year", 1936), 1936.0))
 	current_month = clampi(roundi(_number_or(parsed.get("current_month", 1), 1.0)), 1, 12)
 	current_day = clampi(roundi(_number_or(parsed.get("current_day", 1), 1.0)), 1, 30)
 	days_elapsed = maxi(0, roundi(_number_or(parsed.get("days_elapsed", 0), 0.0)))
@@ -1822,6 +1828,9 @@ func load_game() -> bool:
 	for item in parsed.get("event_log", []):
 		event_log.append(str(item))
 	_calculate_budget()
+	var saved_campaign = parsed.get("campaign_4x", {})
+	if typeof(saved_campaign) == TYPE_DICTIONARY and not saved_campaign.is_empty():
+		Historical4X.from_dictionary(saved_campaign)
 	state_changed.emit()
 	return true
 
