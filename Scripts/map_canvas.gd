@@ -26,7 +26,13 @@ var dragging := false
 var press_position := Vector2.ZERO
 var last_mouse_position := Vector2.ZERO
 var country_shapes: Array[Dictionary] = []
+var country_spatial_grid: Dictionary = {}
+var country_label_data: Array[Dictionary] = []
+var capital_lookup: Dictionary = {}
 var loaded_region_country_name := ""
+const MAP_GRID_COLUMNS := 36
+const MAP_GRID_ROWS := 18
+const MAP_TEXTURE_SIZE := Vector2(2400.0, 1200.0)
 var city_points: Array[Dictionary] = []
 var capital_points: Array[Dictionary] = []
 var map_loaded := false
@@ -120,13 +126,54 @@ func _load_country_data() -> void:
 					max_x = maxf(max_x, point.x)
 					min_y = minf(min_y, point.y)
 					max_y = maxf(max_y, point.y)
+				var bounds := Rect2(Vector2(min_x, min_y), Vector2(max_x - min_x, max_y - min_y))
+				var render_points := Geometry2D.simplify_polyline(points, 0.055)
+				if render_points.size() < 3:
+					render_points = points
 				country_shapes.append({
 					"name": country_name,
 					"points": points,
-					"bounds": Rect2(Vector2(min_x, min_y), Vector2(max_x - min_x, max_y - min_y)),
+					"render_points": render_points,
+					"bounds": bounds,
 					"color": country_color
 				})
+	_build_country_spatial_grid()
+	_build_country_label_cache()
 	map_loaded = not country_shapes.is_empty()
+
+func _build_country_spatial_grid() -> void:
+	country_spatial_grid.clear()
+	for shape_index in range(country_shapes.size()):
+		var bounds: Rect2 = country_shapes[shape_index].get("bounds", Rect2())
+		var min_column := clampi(floori((bounds.position.x + 180.0) / 360.0 * MAP_GRID_COLUMNS), 0, MAP_GRID_COLUMNS - 1)
+		var max_column := clampi(floori((bounds.end.x + 180.0) / 360.0 * MAP_GRID_COLUMNS), 0, MAP_GRID_COLUMNS - 1)
+		var min_row := clampi(floori((90.0 - bounds.end.y) / 180.0 * MAP_GRID_ROWS), 0, MAP_GRID_ROWS - 1)
+		var max_row := clampi(floori((90.0 - bounds.position.y) / 180.0 * MAP_GRID_ROWS), 0, MAP_GRID_ROWS - 1)
+		for row in range(min_row, max_row + 1):
+			for column in range(min_column, max_column + 1):
+				var key := "%d:%d" % [column, row]
+				if not country_spatial_grid.has(key):
+					country_spatial_grid[key] = []
+				country_spatial_grid[key].append(shape_index)
+
+func _build_country_label_cache() -> void:
+	country_label_data.clear()
+	var largest: Dictionary = {}
+	for shape in country_shapes:
+		var country_name := str(shape.get("name", ""))
+		var bounds: Rect2 = shape.get("bounds", Rect2())
+		var area := bounds.size.x * bounds.size.y
+		if not largest.has(country_name) or area > float(largest[country_name].get("area", 0.0)):
+			largest[country_name] = {"area": area, "bounds": bounds}
+	for country_name in largest.keys():
+		var bounds: Rect2 = largest[country_name]["bounds"]
+		country_label_data.append({
+			"name": str(country_name),
+			"longitude": bounds.position.x + bounds.size.x * 0.5,
+			"latitude": bounds.position.y + bounds.size.y * 0.5,
+			"width": bounds.size.x,
+			"height": bounds.size.y
+		})
 
 func _load_city_data() -> void:
 	if not FileAccess.file_exists(CITIES_PATH):
@@ -163,13 +210,15 @@ func _load_capital_data() -> void:
 	for place in parsed["capitals"]:
 		if typeof(place) != TYPE_DICTIONARY:
 			continue
-		capital_points.append({
+		var capital := {
 			"country": str(place.get("country", "")),
 			"name": str(place.get("name", "")),
 			"role": str(place.get("role", "capital")),
 			"longitude": place.get("x", 0.0),
 			"latitude": place.get("y", 0.0)
-		})
+		}
+		capital_points.append(capital)
+		capital_lookup[str(capital["country"])] = capital
 
 func _load_profile_metrics() -> void:
 	if not FileAccess.file_exists(PROFILES_PATH):
@@ -557,11 +606,15 @@ func _create_cached_map() -> void:
 	if not map_loaded:
 		queue_redraw()
 		return
+	if map_viewport != null and is_instance_valid(map_viewport):
+		queue_redraw()
+		return
 	var map_size := _get_map_size()
 	var shapes_for_renderer: Array[Dictionary] = []
 	for country in country_shapes:
 		var screen_points := PackedVector2Array()
-		for point in country["points"]:
+		var render_points: PackedVector2Array = country.get("render_points", country["points"])
+		for point in render_points:
 			var px: float = (point.x + 180.0) / 360.0 * map_size.x
 			var py: float = (90.0 - point.y) / 180.0 * map_size.y
 			screen_points.append(Vector2(px, py))
@@ -590,10 +643,9 @@ func _create_cached_map() -> void:
 		})
 
 	map_viewport = SubViewport.new()
-	# Render the political layer at 2x resolution so zooming does not enlarge a
-	# one-screen-pixel texture into visibly blurred country borders.
-	# Render at native resolution instead of rebuilding a 2x viewport.
-	map_viewport.size = Vector2i(maxi(1, roundi(map_size.x)), maxi(1, roundi(map_size.y)))
+	# Fixed 2:1 atlas texture: viewport resizes no longer rebuild and triangulate
+	# every country polygon on the main thread.
+	map_viewport.size = Vector2i(roundi(MAP_TEXTURE_SIZE.x), roundi(MAP_TEXTURE_SIZE.y))
 	map_viewport.transparent_bg = false
 	map_viewport.disable_3d = true
 	map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -619,11 +671,13 @@ func _draw() -> void:
 		return
 
 	var map_size := _get_map_size()
-	var transform_origin := size * 0.5 + map_offset - size * 0.5 * zoom_level
-	var transformed_size := map_size * zoom_level
+	var base_scale := _get_base_map_scale()
+	var map_scale := base_scale * zoom_level
+	var transformed_size := map_size * map_scale
+	var transform_origin := (size - transformed_size) * 0.5 + map_offset
 	draw_texture_rect(map_texture, Rect2(transform_origin, transformed_size), false)
 
-	draw_set_transform(transform_origin, 0.0, Vector2.ONE * zoom_level)
+	draw_set_transform(transform_origin, 0.0, Vector2.ONE * map_scale)
 	if selected_country != "":
 		var selected_shape = _get_country_shape(selected_country)
 		if not selected_shape.is_empty():
@@ -634,7 +688,7 @@ func _draw() -> void:
 					(90.0 - p.y) / 180.0 * map_size.y
 				))
 			selected_points.append(selected_points[0])
-			draw_polyline(selected_points, Color("#fff0b0"), 2.8 / zoom_level, true)
+			draw_polyline(selected_points, Color("#fff0b0"), 2.8 / map_scale, true)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	_draw_place_labels(map_size, transform_origin)
@@ -655,13 +709,12 @@ func _draw_army_markers(map_size: Vector2, transform_origin: Vector2) -> void:
 			continue
 		var strength := roundi(_number_or(foreign_state.get("army_size", 1000), 1000.0))
 		var capital_position := Vector2.INF
-		for capital in capital_points:
-			if str(capital.get("country", "")) == foreign_map_name:
-				capital_position = Vector2(
-					_number_or(capital.get("longitude", null), 0.0),
-					_number_or(capital.get("latitude", null), 0.0)
-				)
-				break
+		var capital: Dictionary = capital_lookup.get(foreign_map_name, {})
+		if not capital.is_empty():
+			capital_position = Vector2(
+				_number_or(capital.get("longitude", null), 0.0),
+				_number_or(capital.get("latitude", null), 0.0)
+			)
 		if capital_position == Vector2.INF:
 			continue
 		var screen_position := _geographic_to_screen(capital_position.x, capital_position.y, map_size, transform_origin)
@@ -735,7 +788,7 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 					draw_string(font, point + Vector2(6, -3), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#fff4d8"))
 					occupied_labels.append(label_rect)
 
-	_draw_country_names(map_size, transform_origin, font, occupied_labels)
+	_draw_cached_country_names(map_size, transform_origin, font, occupied_labels)
 	_draw_region_names(map_size, transform_origin, font, occupied_labels)
 
 	var minimum_city_population := 12000000
@@ -801,54 +854,21 @@ func _draw_region_names(map_size: Vector2, transform_origin: Vector2, font: Font
 		draw_string(font, screen_point + Vector2(-label_size.x * 0.5, 0.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#f8e9c7", 0.92))
 		occupied_labels.append(label_rect)
 
-func _draw_country_names(map_size: Vector2, transform_origin: Vector2, font: Font, occupied_labels: Array[Rect2]) -> void:
+func _draw_cached_country_names(map_size: Vector2, transform_origin: Vector2, font: Font, occupied_labels: Array[Rect2]) -> void:
 	if zoom_level < 1.05:
 		return
-	# A country may contain many islands; place its label using the largest polygon,
-	# not whichever island happened to occur first in the source file.
-	var largest_shapes: Dictionary = {}
-	var largest_areas: Dictionary = {}
-	for country in country_shapes:
-		var country_name := str(country.get("name", ""))
-		var points: PackedVector2Array = country.get("points", PackedVector2Array())
-		if country_name.is_empty() or points.size() < 3:
+	var base_scale := _get_base_map_scale()
+	for country in country_label_data:
+		var polygon_width := float(country["width"]) / 360.0 * map_size.x * base_scale * zoom_level
+		var polygon_height := float(country["height"]) / 180.0 * map_size.y * base_scale * zoom_level
+		if polygon_width < 38.0 or polygon_height < 7.0:
 			continue
-		var min_x := 180.0
-		var max_x := -180.0
-		var min_y := 90.0
-		var max_y := -90.0
-		for point in points:
-			min_x = minf(min_x, point.x)
-			max_x = maxf(max_x, point.x)
-			min_y = minf(min_y, point.y)
-			max_y = maxf(max_y, point.y)
-		var area := (max_x - min_x) * (max_y - min_y)
-		if area > float(largest_areas.get(country_name, -1.0)):
-			largest_areas[country_name] = area
-			largest_shapes[country_name] = {
-				"points": points,
-				"min_x": min_x,
-				"max_x": max_x,
-				"min_y": min_y,
-				"max_y": max_y
-			}
-	for country_name in largest_shapes.keys():
-		var shape: Dictionary = largest_shapes[country_name]
-		var polygon_width := (float(shape["max_x"]) - float(shape["min_x"])) / 360.0 * map_size.x * zoom_level
-		var polygon_height := (float(shape["max_y"]) - float(shape["min_y"])) / 180.0 * map_size.y * zoom_level
-		var minimum_width := 42.0 if zoom_level < 2.0 else (28.0 if zoom_level < 3.2 else 16.0)
-		if polygon_width < minimum_width or polygon_height < 7.0:
-			continue
-		var center := Vector2(
-			(float(shape["min_x"]) + float(shape["max_x"])) * 0.5,
-			(float(shape["min_y"]) + float(shape["max_y"])) * 0.5
-		)
-		var position := _geographic_to_screen(center.x, center.y, map_size, transform_origin)
+		var position := _geographic_to_screen(float(country["longitude"]), float(country["latitude"]), map_size, transform_origin)
 		if not _point_is_visible(position):
 			continue
 		var base_size := 9 if zoom_level < 1.8 else (11 if zoom_level < 2.8 else (13 if zoom_level < 4.0 else 15))
-		var label := str(country_name).to_upper()
-		var max_text_width := maxf(8.0, polygon_width * 1.12)
+		var label := str(country["name"]).to_upper()
+		var max_text_width := maxf(8.0, polygon_width * 0.82)
 		var estimated_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_CENTER, -1, base_size)
 		var font_size := base_size
 		if estimated_size.x > max_text_width:
@@ -857,9 +877,8 @@ func _draw_country_names(map_size: Vector2, transform_origin: Vector2, font: Fon
 		var label_rect := Rect2(position - Vector2(label_size.x * 0.5, 8.0), Vector2(label_size.x + 5.0, 17.0))
 		if not _label_is_free(label_rect, occupied_labels):
 			continue
-		draw_string(font, position + Vector2(-label_size.x * 0.5 + 1.0, 1.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#101d24", 0.9))
-		var label_color := Color("#fff0b8") if label == selected_country.to_upper() else Color("#172a31")
-		draw_string(font, position + Vector2(-label_size.x * 0.5, 0.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, label_color)
+		draw_string(font, position + Vector2(-label_size.x * 0.5 + 1.0, 1.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#fff1d2", 0.85))
+		draw_string(font, position + Vector2(-label_size.x * 0.5, 0.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#293238"))
 		occupied_labels.append(label_rect)
 
 func _geographic_to_screen(longitude: float, latitude: float, map_size: Vector2, transform_origin: Vector2) -> Vector2:
@@ -867,7 +886,7 @@ func _geographic_to_screen(longitude: float, latitude: float, map_size: Vector2,
 		(longitude + 180.0) / 360.0 * map_size.x,
 		(90.0 - latitude) / 180.0 * map_size.y
 	)
-	return transform_origin + local_point * zoom_level
+	return transform_origin + local_point * _get_base_map_scale() * zoom_level
 
 func _point_is_visible(point: Vector2) -> bool:
 	return point.x >= -30.0 and point.y >= -30.0 and point.x <= size.x + 30.0 and point.y <= size.y + 30.0
@@ -885,12 +904,15 @@ func _get_country_shape(country_name: String) -> Dictionary:
 	return {}
 
 func _get_map_size() -> Vector2:
-	return Vector2(maxf(1.0, size.x), maxf(1.0, size.y))
+	return MAP_TEXTURE_SIZE
+
+func _get_base_map_scale() -> float:
+	return minf(maxf(1.0, size.x) / MAP_TEXTURE_SIZE.x, maxf(1.0, size.y) / MAP_TEXTURE_SIZE.y)
 
 func _clamp_map_offset() -> void:
 	# At the minimum zoom the map fills the viewport. At higher zoom,
 	# panning is limited so at least one map edge always covers each viewport edge.
-	var overflow := (zoom_level - 1.0) * size * 0.5
+	var overflow := (zoom_level - 1.0) * MAP_TEXTURE_SIZE * _get_base_map_scale() * 0.5
 	map_offset.x = clampf(map_offset.x, -overflow.x, overflow.x)
 	map_offset.y = clampf(map_offset.y, -overflow.y, overflow.y)
 
@@ -911,8 +933,9 @@ func reset_view() -> void:
 
 func _select_country_at(mouse_position: Vector2) -> void:
 	var map_size := _get_map_size()
-	var transform_origin := size * 0.5 + map_offset - size * 0.5 * zoom_level
-	var local_point := (mouse_position - transform_origin) / zoom_level
+	var map_scale := _get_base_map_scale() * zoom_level
+	var transform_origin := (size - map_size * map_scale) * 0.5 + map_offset
+	var local_point := (mouse_position - transform_origin) / map_scale
 	if local_point.x < 0.0 or local_point.y < 0.0 or local_point.x > map_size.x or local_point.y > map_size.y:
 		empty_space_clicked.emit()
 		return
@@ -942,7 +965,13 @@ func _select_country_at(mouse_position: Vector2) -> void:
 					region_selected.emit(str(region.get("id", "")), str(region.get("name", "Регион")))
 					queue_redraw()
 					return
-	for country in country_shapes:
+	var grid_column := clampi(floori((geographic_point.x + 180.0) / 360.0 * MAP_GRID_COLUMNS), 0, MAP_GRID_COLUMNS - 1)
+	var grid_row := clampi(floori((90.0 - geographic_point.y) / 180.0 * MAP_GRID_ROWS), 0, MAP_GRID_ROWS - 1)
+	var candidates: Array = country_spatial_grid.get("%d:%d" % [grid_column, grid_row], [])
+	for shape_index in candidates:
+		if shape_index < 0 or shape_index >= country_shapes.size():
+			continue
+		var country: Dictionary = country_shapes[shape_index]
 		var bounds: Rect2 = country.get("bounds", Rect2())
 		if not bounds.has_point(geographic_point):
 			continue
@@ -988,11 +1017,7 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_RESIZED:
-		if is_node_ready():
-			_clamp_map_offset()
-			if map_viewport != null:
-				map_viewport.queue_free()
-				map_viewport = null
-				map_texture = null
-			call_deferred("_create_cached_map")
+	if what == NOTIFICATION_RESIZED and is_node_ready():
+		# Keep the already triangulated world atlas; only its display transform changes.
+		_clamp_map_offset()
+		queue_redraw()
