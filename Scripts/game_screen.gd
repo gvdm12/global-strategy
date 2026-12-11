@@ -586,7 +586,7 @@ func _build_diplomacy() -> void:
 		action_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		action_button.custom_minimum_size = Vector2(0, 42)
 		action_button.add_theme_font_size_override("font_size", 10)
-				actions.add_child(action_button)
+		actions.add_child(action_button)
 	card.add_child(actions)
 	var selected_index := 0
 	for index in range(GameState.relations.size()):
