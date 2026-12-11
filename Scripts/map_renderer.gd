@@ -46,9 +46,10 @@ func _draw() -> void:
 		var fill_color: Color = region_shape.get("color", Color("#d0a6a6", 0.4))
 		for triangle in region_shape.get("triangles", []):
 			draw_colored_polygon(triangle, fill_color)
+	# Two-pass borders keep neighboring countries visually separated at every zoom.
 	for shape in render_shapes:
-		draw_polyline(shape["border"], Color("#273e45", 0.9), 1.45, true)
-		draw_polyline(shape["border"], Color("#d7d1b8", 0.42), 0.55, true)
+		draw_polyline(shape["border"], Color("#263a40", 0.98), 2.2, true)
+		draw_polyline(shape["border"], Color("#e8dfc7", 0.78), 0.85, true)
 	for region_border in region_borders:
 		if region_border is PackedVector2Array and region_border.size() >= 3:
 			draw_polyline(region_border, Color("#f4d58a", 0.95), 1.15, true)
