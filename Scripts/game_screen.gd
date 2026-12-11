@@ -833,7 +833,10 @@ func _build_historical_4x() -> void:
 		factions_card.add_child(_label(str(political_event.get("description", "")), 9, "#b8c8c6"))
 		for option in political_event.get("options", []):
 			var event_button := _button(str(option.get("name", "Принять решение")))
-			event_button.pressed.connect(_resolve_4x_political_event.bind(str(option.get("id", ""))))
+			var event_choice := str(option.get("id", ""))
+			var event_costs := {"workers":10.0,"employers":5.0,"audit":8.0,"dismiss":4.0,"schools":12.0,"delay":0.0}
+			event_button.disabled = float(resources.get("gold", 0.0)) < float(event_costs.get(event_choice, 0.0))
+			event_button.pressed.connect(_resolve_4x_political_event.bind(event_choice))
 			factions_card.add_child(event_button)
 
 	factions_card.add_child(_label("До очередных выборов: %d мес. • политическое доверие: %d/100" % [int(campaign.get("months_to_election", 48)), int(campaign.get("government_trust", 50))], 10, "#d9c58f"))
