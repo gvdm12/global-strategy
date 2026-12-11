@@ -106,6 +106,7 @@ func _build_interface() -> void:
 	map_view.connect("country_selected", _on_campaign_country_selected)
 	map_view.connect("regions_loaded", _on_regions_loaded)
 	map_view.connect("region_selected", _on_region_selected)
+	map_view.connect("historical_province_selected", _on_historical_province_selected)
 	map_view.connect("empty_space_clicked", _on_map_empty_space_clicked)
 	add_child(map_view)
 
@@ -549,6 +550,22 @@ func _build_historical_4x() -> void:
 		var marker := "★ " if bool(province.get("capital", false)) else ""
 		var owner_mark := "НАША" if str(province.get("owner", "")) == str(campaign.get("player_id", "")) else str(province.get("owner", ""))
 		province_card.add_child(_label("%s%s — %s • население %.1f млн • укрепления %d" % [marker, str(province.get("name", "")), owner_mark, float(province.get("population", 0.0)), int(province.get("fort_level", 0))], 9, "#c7d0c8"))
+	if not selected_historical_province_id.is_empty():
+		for province_value in campaign.get("provinces", []):
+			if typeof(province_value) != TYPE_DICTIONARY:
+				continue
+			var selected_province: Dictionary = province_value
+			if str(selected_province.get("id", "")) != selected_historical_province_id:
+				continue
+			var selected_owner := str(selected_province.get("owner", ""))
+			var province_inspector := _card("ВЫБРАННАЯ ПРОВИНЦИЯ • " + str(selected_province.get("name", "")))
+			province_inspector.add_child(_label("ID: %s  •  Владелец: %s  •  Население: %.1f млн" % [selected_historical_province_id, selected_owner, float(selected_province.get("population", 0.0))], 11, "#e4e9e1"))
+			province_inspector.add_child(_label("Ресурсы: золото %.1f  •  продовольствие %.1f  •  материалы %.1f  •  укрепления %d" % [float(selected_province.get("gold", 0.0)), float(selected_province.get("food", 0.0)), float(selected_province.get("materials", 0.0)), int(selected_province.get("fort_level", 0))], 10, "#c7d0c8"))
+			if selected_owner == str(campaign.get("player_id", "")):
+				province_inspector.add_child(_label("Эта провинция находится под вашим контролем. Армии можно направлять сюда из соседних областей.", 10, "#d9c58f"))
+			else:
+				province_inspector.add_child(_label("Чужая территория. Перемещение возможно только при объявленной войне и из соседней провинции.", 10, "#d9c58f"))
+			break
 	var government := _card("ГОСУДАРСТВЕННОЕ УСТРОЙСТВО")
 	government.add_child(_label("Текущая форма: " + str(campaign.get("government_form", "parliamentary")), 10, "#c7d0c8"))
 	for form in [{"id":"parliamentary","name":"Парламентская"},{"id":"authoritarian","name":"Авторитарная"},{"id":"technocratic","name":"Технократическая"}]:
@@ -1052,6 +1069,10 @@ func _on_campaign_country_selected(country_name: String) -> void:
 
 func _on_regions_loaded(country_name: String, regions: Array) -> void:
 	GameState.initialize_regions(country_name, regions, map_view.get("city_points"))
+
+func _on_historical_province_selected(province_id: String, _province_name: String) -> void:
+	selected_historical_province_id = province_id
+	_show_page("Историческая 4X")
 
 func _on_region_selected(region_id: String, _region_name: String) -> void:
 	if not GameState.region_states.has(region_id):
