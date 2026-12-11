@@ -3,6 +3,7 @@ extends Control
 signal country_selected(country_name: String)
 signal regions_loaded(country_name: String, regions: Array)
 signal region_selected(region_id: String, region_name: String)
+signal empty_space_clicked
 
 const DATA_PATH := "res://Data/world_countries.txt"
 const CITIES_PATH := "res://Data/world_cities.json"
@@ -396,7 +397,8 @@ func _apply_admin_regions(country_name: String, json_text: String) -> void:
 			region_borders.append(screen_border)
 		if geo_polygons.is_empty():
 			continue
-		var region_id := str(properties.get("shapeISO", feature.get("id", "")))
+		var source_region_id := str(properties.get("shapeISO", feature.get("id", "")))
+		var region_id := iso3 + "::" + source_region_id if not source_region_id.is_empty() else iso3 + "::" + str(properties.get("shapeName", "Регион"))
 		var region_name := str(properties.get("shapeName", "Регион"))
 		region_features.append({
 			"id": region_id if not region_id.is_empty() else region_name,
@@ -750,7 +752,7 @@ func _select_country_at(mouse_position: Vector2) -> void:
 		90.0 - local_point.y / map_size.y * 180.0
 	)
 	var own_map_name := str(game_state.country_profile.get("map_name", game_state.country_state.country_name)) if game_state != null and game_state.country_state != null else ""
-	if selected_country == own_map_name:
+	if not region_features.is_empty():
 		for region_value in region_features:
 			if typeof(region_value) != TYPE_DICTIONARY:
 				continue
@@ -771,6 +773,7 @@ func _select_country_at(mouse_position: Vector2) -> void:
 			_load_admin_regions(selected_country)
 			queue_redraw()
 			return
+	empty_space_clicked.emit()
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
