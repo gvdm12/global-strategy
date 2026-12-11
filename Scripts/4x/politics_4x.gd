@@ -250,6 +250,7 @@ static func _process_faction_politics(state: Dictionary, factions: Dictionary) -
 	if countdown == 0:
 		_hold_election(state, "Очередные выборы завершены")
 		countdown = 48
+		ruling = str(state.get("ruling_faction", "people"))
 	state["months_to_election"] = countdown
 
 	var crisis: Dictionary = state.get("political_crisis", {})
