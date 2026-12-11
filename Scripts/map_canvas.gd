@@ -497,6 +497,51 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	_draw_place_labels(map_size, transform_origin)
+	_draw_army_markers(map_size, transform_origin)
+
+
+func _draw_army_markers(map_size: Vector2, transform_origin: Vector2) -> void:
+	if game_state == null or game_state.country_state == null:
+		return
+	var own_map_name := str(game_state.country_profile.get("map_name", game_state.country_state.country_name))
+	var font: Font = ThemeDB.fallback_font
+	for army in game_state.armies:
+		var location := str(army.get("location", ""))
+		var destination := str(army.get("destination", ""))
+		var origin_geo := _find_campaign_city(location, own_map_name)
+		if origin_geo == Vector2.INF:
+			continue
+		var origin := _geographic_to_screen(origin_geo.x, origin_geo.y, map_size, transform_origin)
+		if not _point_is_visible(origin):
+			continue
+		if not destination.is_empty():
+			var destination_geo := _find_campaign_city(destination, own_map_name)
+			if destination_geo != Vector2.INF:
+				var destination_point := _geographic_to_screen(destination_geo.x, destination_geo.y, map_size, transform_origin)
+				if _point_is_visible(destination_point):
+					draw_line(origin, destination_point, Color("#f1c96e", 0.9), 2.0, true)
+					draw_circle(destination_point, 5.0, Color("#263b48"), true)
+					draw_circle(destination_point, 3.0, Color("#f1c96e"), true)
+		draw_circle(origin, 8.0, Color("#172a31"), true)
+		draw_circle(origin, 6.0, Color("#e1b85f"), true)
+		draw_circle(origin, 3.0, Color("#253e4a"), true)
+		var unit_label := "А" + str(army.get("id", ""))
+		draw_string(font, origin + Vector2(9, -7), unit_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fff1c8"))
+
+func _find_campaign_city(city_name: String, country_name: String) -> Vector2:
+	for city in city_points:
+		if str(city.get("name", "")) == city_name and str(city.get("country", "")) == country_name:
+			return Vector2(
+				_number_or(city.get("longitude", null), 0.0),
+				_number_or(city.get("latitude", null), 0.0)
+			)
+	for capital in capital_points:
+		if str(capital.get("name", "")) == city_name and str(capital.get("country", "")) == country_name:
+			return Vector2(
+				_number_or(capital.get("longitude", null), 0.0),
+				_number_or(capital.get("latitude", null), 0.0)
+			)
+	return Vector2.INF
 
 func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 	var font: Font = ThemeDB.fallback_font
