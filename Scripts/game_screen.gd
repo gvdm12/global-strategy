@@ -550,6 +550,8 @@ func _build_historical_4x() -> void:
 				claim_select.set_item_metadata(claim_count, str(province_value.get("id", "")))
 				claim_count += 1
 		claim_select.disabled = claim_count == 0
+		if claim_count > 0:
+			claim_select.select(0)
 		diplomacy.add_child(claim_select)
 		var claim_button := _button("Заявить территориальную претензию: " + relation_name)
 		claim_button.disabled = claim_count == 0 or str(relation.get("status", "peace")) == "war"
