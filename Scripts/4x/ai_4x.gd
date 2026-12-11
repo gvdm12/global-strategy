@@ -25,6 +25,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		var gold_output := 0.0
 		var food_output := 0.0
 		var population := 0.0
+		var player_occupied_count := 0
 		for province_value in provinces:
 			if typeof(province_value) != TYPE_DICTIONARY:
 				continue
@@ -37,6 +38,8 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 			food_output += float(province.get("food", 1.0))
 			if bool(province.get("capital", false)):
 				capital_id = str(province.get("id", ""))
+			if str(province.get("occupied_by", "")) == player_id:
+				player_occupied_count += 1
 
 		var nation_armies := 0
 		for army_value in armies:
@@ -56,11 +59,44 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		var threat := player_power / power
 		var strategy := "balanced"
 		var action := "Экономика и управление обновлены"
+		var peace_offer_value: Variant = relation.get("peace_offer", {})
+		var peace_offer: Dictionary = peace_offer_value if typeof(peace_offer_value) == TYPE_DICTIONARY else {}
+		if not peace_offer.is_empty() and str(peace_offer.get("from", "")) == player_id and status == "war":
+			var occupied_count_for_peace := player_occupied_count
+			var war_age := turn - int(relation.get("war_started_turn", turn))
+			if occupied_count_for_peace > 0 or war_age >= 4:
+				var requested_provinces: Array = peace_offer.get("province_ids", [])
+				for province_index in range(provinces.size()):
+					if typeof(provinces[province_index]) != TYPE_DICTIONARY:
+						continue
+					var peace_province: Dictionary = provinces[province_index]
+					if str(peace_province.get("id", "")) in requested_provinces and str(peace_province.get("owner", "")) == nation_id and str(peace_province.get("occupied_by", "")) == player_id:
+						peace_province["owner"] = player_id
+						peace_province["occupied_by"] = ""
+						provinces[province_index] = peace_province
+				var player_resources: Dictionary = state.get("resources", {})
+				player_resources["gold"] = float(player_resources.get("gold", 0.0)) + float(peace_offer.get("reparations", 0.0))
+				state["resources"] = player_resources
+				relation["status"] = "peace"
+				relation["peace_offer"] = {}
+				relation["trust"] = maxi(0, trust - 3)
+				status = "peace"
+				action = "Приняты условия мирного договора"
+				var news: Array = state.get("world_news", [])
+				news.push_front({"turn":turn,"year":year,"month":int(state.get("month", 1)),"category":"diplomacy","headline":"Мирный договор подписан","body":"Государство %s приняло предложенные условия мира." % str(relation.get("name", nation_id))})
+				state["world_news"] = news
+			elif turn - int(peace_offer.get("offered_turn", turn)) >= 3:
+				relation["peace_offer"] = {}
+				action = "Отклонено предложение о мире"
+				var news: Array = state.get("world_news", [])
+				news.push_front({"turn":turn,"year":year,"month":int(state.get("month", 1)),"category":"diplomacy","headline":"Мирные переговоры сорваны","body":"Государство %s отклонило предложение о мире." % str(relation.get("name", nation_id))})
+				state["world_news"] = news
 		if personality == "aggressor" and status == "peace":
 			var earliest_year := int({"DEU":1939,"ITA":1940,"SOV":1939,"JPN":1937}.get(nation_id, 1936))
-			var aggression := (power_ratio * 38.0 + float(100 - trust) * 0.42) * (1.25 if str(state.get("difficulty", "normal")) == "hard" else (0.8 if str(state.get("difficulty", "normal")) == "easy" else 1.0))
+			var aggression := (power_ratio * 38.0 + float(100 - trust) * 0.42 + float(relation.get("tension", 0)) * 0.28) * (1.25 if str(state.get("difficulty", "normal")) == "hard" else (0.8 if str(state.get("difficulty", "normal")) == "easy" else 1.0))
 			if year >= earliest_year and aggression >= 58.0 and _deterministic_roll(nation_id, turn, "war") < clampi(roundi(aggression - 48.0), 3, 18):
 				relation["status"] = "war"
+				relation["war_started_turn"] = turn
 				relation["trust"] = maxi(0, trust - 35)
 				status = "war"
 				action = "Объявлена война"
@@ -121,6 +157,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		relations[relation_index] = relation
 
 	state["relations"] = relations
+	state["provinces"] = provinces
 	state["armies"] = armies
 	state["army_count"] = armies.size()
 
