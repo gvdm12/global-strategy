@@ -572,7 +572,7 @@ static func _process_political_events(state: Dictionary) -> void:
 		{"id":"budget_audit","title":"Скандал с бюджетом","description":"Комиссия парламента обнаружила спорные расходы министерства. Депутаты требуют расследования.","options":[{"id":"audit","name":"Провести независимую проверку • 8 золота"},{"id":"dismiss","name":"Отправить чиновников в отставку • 4 золота"}]},
 		{"id":"education_bill","title":"Закон об образовании","description":"Парламент обсуждает расширение сети школ и университетов. Партии предлагают разные источники финансирования.","options":[{"id":"schools","name":"Принять компромиссный закон • 12 золота"},{"id":"delay","name":"Отложить законопроект"}]}
 	]
-	var event_index := int((turn / 18) % events.size())
+	var event_index := floori(float(turn) / 18.0) % events.size()
 	state["pending_political_event"] = events[event_index].duplicate(true)
 	_push_political_news(state, str(events[event_index]["title"]), str(events[event_index]["description"]))
 
