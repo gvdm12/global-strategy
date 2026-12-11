@@ -19,8 +19,11 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		var roll := posmod(absi(hash(str(relation.get("id", "")) + ":" + str(turn) + ":diplomacy")), 100)
 		if status == "peace":
 			if personality == "aggressor":
+				var nation_id := str(relation.get("id", ""))
+				var earliest_year := int({"DEU":1939,"ITA":1940,"SOV":1939,"JPN":1937}.get(nation_id, 1936))
+				var historically_available := int(state.get("year", 1936)) >= earliest_year
 				var aggression_score := (power_ratio * 35.0 + (100 - trust) * 0.45) * difficulty_factor
-				if aggression_score >= 55.0 and roll < clampi(roundi(aggression_score - 42.0), 4, 28):
+				if historically_available and aggression_score >= 55.0 and roll < clampi(roundi(aggression_score - 42.0), 4, 24):
 					relation["status"] = "war"
 					relation["last_action"] = "Объявлена война"
 					relation["trust"] = maxi(0, trust - 35)
