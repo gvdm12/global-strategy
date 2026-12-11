@@ -1375,7 +1375,7 @@ func send_reconstruction_aid(country_id: String, amount: float) -> void:
 		country_state.treasury -= aid_amount
 		relation["relation"] = mini(100, roundi(_number_or(relation.get("relation", 50), 50.0)) + 5)
 		relation["last_action"] = "Гражданская помощь и восстановление"
-		var foreign_state := world_states.get(country_id, {})
+		var foreign_state: Variant = world_states.get(country_id, {})
 		if typeof(foreign_state) == TYPE_DICTIONARY:
 			foreign_state["stability"] = mini(100, roundi(_number_or(foreign_state.get("stability", 50), 50.0)) + 2)
 			foreign_state["happiness"] = mini(100, roundi(_number_or(foreign_state.get("happiness", 55), 55.0)) + 3)
