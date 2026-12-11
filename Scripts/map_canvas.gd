@@ -530,6 +530,11 @@ func _apply_admin_regions(country_name: String, json_text: String) -> void:
 				min_y = minf(min_y, point.y)
 				max_y = maxf(max_y, point.y)
 			polygon_bounds.append(Rect2(Vector2(min_x, min_y), Vector2(max_x - min_x, max_y - min_y)))
+		var label_position := Vector2.ZERO
+		if not geo_polygons.is_empty() and geo_polygons[0].size() >= 3:
+			for label_point in geo_polygons[0]:
+				label_position += label_point
+			label_position /= float(geo_polygons[0].size())
 		region_features.append({
 			"id": region_id if not region_id.is_empty() else region_name,
 			"map_country": country_name,
@@ -537,6 +542,7 @@ func _apply_admin_regions(country_name: String, json_text: String) -> void:
 			"type": str(properties.get("shapeType", "Административный регион")),
 			"polygons": geo_polygons,
 			"polygon_bounds": polygon_bounds,
+			"label_position": label_position,
 			"area_km2": region_area
 		})
 	if map_viewport != null and map_viewport.get_child_count() > 0:
@@ -797,7 +803,6 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 			var label_rect := Rect2(point + Vector2(5, -12), Vector2(label_size.x + 8, 15))
 			if _label_is_free(label_rect, occupied_labels):
 				draw_string(font, point + Vector2(5, -2), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#e7eadf"))
-				occupied_labels.append(label_rect)
 
 func _draw_region_names(map_size: Vector2, transform_origin: Vector2, font: Font, occupied_labels: Dictionary) -> void:
 	if zoom_level < 2.8 or region_features.is_empty():
@@ -812,10 +817,9 @@ func _draw_region_names(map_size: Vector2, transform_origin: Vector2, font: Font
 		var polygon: PackedVector2Array = polygons_value[0]
 		if polygon.size() < 3:
 			continue
-		var center := Vector2.ZERO
-		for point in polygon:
-			center += point
-		center /= float(polygon.size())
+		var center: Vector2 = feature.get("label_position", Vector2.ZERO)
+		if center == Vector2.ZERO:
+			continue
 		var screen_point := _geographic_to_screen(center.x, center.y, map_size, transform_origin)
 		if not _point_is_visible(screen_point):
 			continue
@@ -828,7 +832,7 @@ func _draw_region_names(map_size: Vector2, transform_origin: Vector2, font: Font
 			continue
 		draw_string(font, screen_point + Vector2(-label_size.x * 0.5, 0.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#f8e9c7", 0.92))
 
-func _draw_cached_country_names(map_size: Vector2, transform_origin: Vector2, font: Font, occupied_labels: Array[Rect2]) -> void:
+func _draw_cached_country_names(map_size: Vector2, transform_origin: Vector2, font: Font, occupied_labels: Dictionary) -> void:
 	if zoom_level < 1.05:
 		return
 	var base_scale := _get_base_map_scale()
@@ -853,7 +857,6 @@ func _draw_cached_country_names(map_size: Vector2, transform_origin: Vector2, fo
 			continue
 		draw_string(font, position + Vector2(-label_size.x * 0.5 + 1.0, 1.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#fff1d2", 0.85))
 		draw_string(font, position + Vector2(-label_size.x * 0.5, 0.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#293238"))
-		occupied_labels.append(label_rect)
 
 func _geographic_to_screen(longitude: float, latitude: float, map_size: Vector2, transform_origin: Vector2) -> Vector2:
 	var local_point := Vector2(
