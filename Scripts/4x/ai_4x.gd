@@ -59,7 +59,8 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		var threat := player_power / power
 		var strategy := "balanced"
 		var action := "Экономика и управление обновлены"
-		var peace_offer: Dictionary = relation.get("peace_offer", {})
+		var peace_offer_value: Variant = relation.get("peace_offer", {})
+		var peace_offer: Dictionary = peace_offer_value if typeof(peace_offer_value) == TYPE_DICTIONARY else {}
 		if not peace_offer.is_empty() and str(peace_offer.get("from", "")) == player_id and status == "war":
 			var occupied_count_for_peace := player_occupied_count
 			var war_age := turn - int(relation.get("war_started_turn", turn))
