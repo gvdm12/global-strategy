@@ -12,6 +12,15 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	var food_modifier := 0.0
 	var defense_modifier := 0.0
 	var social_modifier := 0.0
+	var tax_efficiency_modifier := 0.0
+	var production_modifier := 0.0
+	var population_growth_modifier := 0.0
+	var happiness_modifier := 0.0
+	var unrest_reduction := 0.0
+	var trade_modifier := 0.0
+	var recurring_cost := 0.0
+	var military_quality_modifier := 0.0
+	var control_modifier := 0.0
 	var state_control := clampf(float(state.get("state_control", 45.0)), 0.0, 100.0)
 	var cooldown := maxi(0, int(state.get("government_change_cooldown", 0)))
 	if cooldown > 0:
@@ -25,10 +34,22 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	# Laws have persistent monthly effects and political trade-offs.
 	for law_id in laws:
 		match str(law_id):
+			"land_reform":
+				population_growth_modifier += 0.00015
+				happiness_modifier += 0.15
+			"tax_reform":
+				tax_efficiency_modifier += 0.08
+				trust = mini(100, trust + 1)
+			"public_health":
+				population_growth_modifier += 0.0002
+				happiness_modifier += 0.25
+				recurring_cost += 0.35
 			"public_works", "infrastructure_act":
 				stability = mini(3, stability + 1)
+				production_modifier += 0.025
 				gold_modifier -= 0.8
 			"censorship":
+				control_modifier += 0.2
 				support["people"] = maxf(0.0, float(support.get("people", 0.0)) - 1.5)
 				support["nobility"] = minf(100.0, float(support.get("nobility", 0.0)) + 1.0)
 				trust = maxi(0, trust - 1)
@@ -37,38 +58,53 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 				happiness = mini(100, happiness + 1)
 			"public_education", "research_grants":
 				science_modifier += 0.75
+				happiness_modifier += 0.15
 				gold_modifier -= 0.5
-			"industrial_subsidies", "military_industry":
+			"industrial_subsidies":
 				gold_modifier -= 0.6
-				if str(law_id) == "military_industry":
-					defense_modifier += 1.0
+				production_modifier += 0.02
+			"military_industry":
+				gold_modifier -= 0.6
+				defense_modifier += 1.0
+				military_quality_modifier += 0.025
 			"food_rationing":
 				food_modifier += 0.2
 				happiness = maxi(0, happiness - 1)
 			"welfare", "housing_program", "labor_protection":
 				social_modifier += 1.0
-				happiness = mini(100, happiness + 1)
+				happiness_modifier += 0.35
+				unrest_reduction += 0.45
+				recurring_cost += 0.25
 			"conscription":
 				defense_modifier += 1.5
+				military_quality_modifier += 0.015
 				happiness = maxi(0, happiness - 1)
 			"professional_army":
 				defense_modifier -= 1.0
+				military_quality_modifier += 0.04
 				gold_modifier -= 0.8
 			"free_trade":
 				gold_modifier += 0.6
+				trade_modifier += 0.18
 			"tariffs", "corporate_tax":
 				gold_modifier += 0.8
+				tax_efficiency_modifier += 0.04
 				support["merchants"] = maxf(0.0, float(support.get("merchants", 0.0)) - 0.8)
 			"neutrality_act":
 				defense_modifier -= 0.5
+				military_quality_modifier -= 0.01
 				trust = mini(100, trust + 1)
 			"central_planning":
 				gold_modifier -= 0.3
 				science_modifier += 0.3
 			"local_autonomy":
+				control_modifier -= 0.2
 				stability = mini(3, stability + 1)
+				unrest_reduction += 0.3
+				happiness_modifier += 0.2
 				gold_modifier -= 0.2
 			"civil_service":
+				control_modifier += 0.15
 				trust = mini(100, trust + 1)
 				gold_modifier -= 0.2
 			"currency_control":
@@ -76,18 +112,22 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 				happiness = maxi(0, happiness - 1)
 			"environmental_standards":
 				gold_modifier -= 0.3
-				happiness = mini(100, happiness + 1)
+				happiness_modifier += 0.25
+				recurring_cost += 0.15
 
 	var government := str(state.get("government_form", "parliamentary"))
 	match government:
 		"parliamentary":
+			control_modifier -= 0.1
 			happiness = mini(100, happiness + 1)
 			support["people"] = minf(100.0, float(support.get("people", 0.0)) + 0.3)
 		"authoritarian":
+			control_modifier += 0.35
 			stability = mini(3, stability + 1)
 			happiness = maxi(0, happiness - 1)
 			support["nobility"] = minf(100.0, float(support.get("nobility", 0.0)) + 0.3)
 		"technocratic":
+			control_modifier += 0.1
 			science_modifier += 1.0
 			gold_modifier -= 0.4
 			support["merchants"] = minf(100.0, float(support.get("merchants", 0.0)) + 0.3)
@@ -103,10 +143,15 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	state["stability"] = clampi(stability, -3, 3)
 	state["happiness"] = clampi(happiness, 0, 100)
 	state["government_trust"] = clampi(trust, 0, 100)
+	state_control = clampf(state_control + control_modifier, 0.0, 100.0)
 	state["state_control"] = state_control
 	state["law_modifiers"] = {
 		"gold":gold_modifier,"science":science_modifier,"food":food_modifier,
-		"defense":defense_modifier,"social":social_modifier
+		"defense":defense_modifier,"social":social_modifier,
+		"tax_efficiency":tax_efficiency_modifier,"production":production_modifier,
+		"population_growth":population_growth_modifier,"happiness":happiness_modifier,
+		"unrest_reduction":unrest_reduction,"trade":trade_modifier,"recurring_cost":recurring_cost,
+		"military_quality":military_quality_modifier
 	}
 
 static func toggle_law(state: Dictionary, law_id: String, data: Dictionary) -> bool:

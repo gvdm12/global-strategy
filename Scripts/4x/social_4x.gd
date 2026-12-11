@@ -13,6 +13,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	var social_budget := float(state.get("social_budget", 4.0))
 	var national_happiness := float(state.get("happiness", 55.0))
 	var active_laws: Array = state.get("active_laws", [])
+	var law_modifiers: Dictionary = state.get("law_modifiers", {})
 	var total_population := 0.0
 	var weighted_happiness := 0.0
 	var weighted_unrest := 0.0
@@ -37,8 +38,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		growth_rate += clampf((education - 8.0) / 18000.0, -0.001, 0.001)
 		if food_stock < maxf(1.0, float(state.get("population", 1.0)) * 0.35):
 			growth_rate -= 0.004
-		if active_laws.has("public_health"):
-			growth_rate += 0.0002
+		growth_rate += float(law_modifiers.get("population_growth", 0.0))
 		growth_rate = clampf(growth_rate, -0.006, 0.0035)
 		population = maxf(0.05, population * (1.0 + growth_rate))
 
@@ -56,12 +56,13 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 			happiness_delta -= 0.5
 		if active_laws.has("censorship"):
 			happiness_delta -= 0.25
-		if active_laws.has("welfare_program"):
+		if active_laws.has("welfare_program") or active_laws.has("welfare"):
 			happiness_delta += 0.45
 		if active_laws.has("local_autonomy"):
 			happiness_delta += 0.25
+		happiness_delta += float(law_modifiers.get("happiness", 0.0))
 		happiness = clampf(happiness + happiness_delta, 0.0, 100.0)
-		unrest = clampf(unrest + (50.0 - happiness) * 0.055 + (tax_rate - 20.0) * 0.025, 0.0, 100.0)
+		unrest = clampf(unrest + (50.0 - happiness) * 0.055 + (tax_rate - 20.0) * 0.025 - float(law_modifiers.get("unrest_reduction", 0.0)), 0.0, 100.0)
 		unrest = clampf(unrest - maxf(0.0, social_budget - 4.0) * 0.06, 0.0, 100.0)
 
 		var protest_state := str(province.get("civil_unrest_state", "calm"))

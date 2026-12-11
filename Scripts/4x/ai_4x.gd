@@ -48,12 +48,24 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		var treasury := float(relation.get("ai_treasury", 45.0 + power * 0.65))
 		var industry := float(relation.get("ai_industry", power))
 		var science := float(relation.get("ai_science", 3.0))
-		var income := gold_output + population * 0.22 + industry * 0.018
+		var ai_tax_rate := clampf(float(relation.get("ai_tax_rate", 15.0)), 5.0, 32.0)
+		var ai_laws: Array = relation.get("ai_active_laws", [])
+		var ai_unrest := clampf(float(relation.get("ai_unrest", 35.0)), 0.0, 100.0)
+		var ai_happiness := clampf(float(relation.get("ai_happiness", 65.0)), 0.0, 100.0)
+		var ai_tax_efficiency := 1.0 + (0.08 if ai_laws.has("tax_reform") else 0.0)
+		var income := gold_output + population * (0.12 + ai_tax_rate * 0.006) * ai_tax_efficiency + industry * 0.018
 		if bool(relation.get("trade", false)):
 			income += float(relation.get("trade_income", 1.0))
 		var upkeep := float(nation_armies) * 0.9 + float(owned_count) * 0.18
+		if ai_laws.has("public_education") or ai_laws.has("research_grants"):
+			upkeep += 0.6
+		if ai_laws.has("welfare") or ai_laws.has("public_health"):
+			upkeep += 0.5
+		if ai_laws.has("industrial_subsidies"):
+			upkeep += 0.4
 		treasury = clampf(treasury + income - upkeep, 0.0, 500.0)
-		var food_stock := float(relation.get("ai_food", 35.0)) + food_output - population * 0.28
+		var ai_food_consumption := 0.28 - (0.04 if ai_laws.has("food_rationing") else 0.0)
+		var food_stock := float(relation.get("ai_food", 35.0)) + food_output - population * ai_food_consumption
 		food_stock = clampf(food_stock, 0.0, 300.0)
 		var power_ratio := power / player_power
 		var threat := player_power / power
@@ -135,6 +147,56 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 				treasury -= 22.0
 				nation_armies += 1
 				action = "Проведена мобилизация"
+		# AI governments adjust taxes and adopt policies in response to their economy and public mood.
+		if food_stock < 12.0 and treasury > 12.0 and not ai_laws.has("food_rationing"):
+			ai_laws.append("food_rationing")
+			treasury -= 3.0
+			action = "Введено нормирование продовольствия"
+		elif food_stock > 50.0 and ai_laws.has("food_rationing"):
+			ai_laws.erase("food_rationing")
+			action = "Отменено нормирование после стабилизации поставок"
+		elif ai_unrest > 62.0 and treasury > 20.0 and not ai_laws.has("welfare"):
+			ai_laws.append("welfare")
+			treasury -= 8.0
+			action = "Принята программа социальной поддержки"
+		elif treasury > 65.0 and science < 5.0 and not ai_laws.has("public_education"):
+			ai_laws.append("public_education")
+			treasury -= 7.0
+			action = "Увеличено финансирование образования и науки"
+		if treasury < 14.0:
+			ai_tax_rate = maxf(7.0, ai_tax_rate - 1.5)
+		elif treasury > 90.0 and ai_unrest < 55.0:
+			ai_tax_rate = minf(27.0, ai_tax_rate + 1.0)
+		var ai_government := str(relation.get("ai_government_form", "parliamentary"))
+		var ai_government_cooldown := maxi(0, int(relation.get("ai_government_cooldown", 0)) - 1)
+		if ai_government_cooldown == 0:
+			var desired_government := ai_government
+			if status == "war" and treasury > 20.0:
+				desired_government = "authoritarian"
+			elif personality == "trader" and treasury > 40.0:
+				desired_government = "technocratic"
+			elif ai_unrest > 65.0:
+				desired_government = "parliamentary"
+			if desired_government != ai_government:
+				ai_government = desired_government
+				ai_government_cooldown = 12
+				action += " • изменён политический курс"
+		var unrest_delta := (ai_tax_rate - 18.0) * 0.035
+		if food_stock < 8.0:
+			unrest_delta += 1.8
+		if ai_laws.has("welfare"):
+			unrest_delta -= 1.0
+		if ai_laws.has("local_autonomy"):
+			unrest_delta -= 0.45
+		if ai_government == "authoritarian":
+			unrest_delta += 0.2
+		elif ai_government == "technocratic":
+			science = minf(30.0, science + 0.25)
+			treasury = maxf(0.0, treasury - 0.2)
+		elif ai_government == "parliamentary":
+			unrest_delta -= 0.25
+		ai_unrest = clampf(ai_unrest + unrest_delta, 0.0, 100.0)
+		ai_happiness = clampf(100.0 - ai_unrest, 0.0, 100.0)
 		var research_progress := float(relation.get("ai_research_progress", 0.0)) + science
 		var completed_techs: Array = relation.get("ai_completed_technologies", [])
 		if research_progress >= 80.0:
@@ -144,6 +206,12 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 			power += 1.5
 			action += " • завершено исследование"
 		relation["ai_treasury"] = treasury
+		relation["ai_tax_rate"] = ai_tax_rate
+		relation["ai_active_laws"] = ai_laws
+		relation["ai_unrest"] = ai_unrest
+		relation["ai_happiness"] = ai_happiness
+		relation["ai_government_form"] = ai_government
+		relation["ai_government_cooldown"] = ai_government_cooldown
 		relation["ai_food"] = food_stock
 		relation["ai_industry"] = industry
 		relation["ai_science"] = science
