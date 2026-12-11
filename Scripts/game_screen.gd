@@ -635,6 +635,32 @@ func _build_historical_4x() -> void:
 			else:
 				province_inspector.add_child(_label("Чужая территория. Перемещение возможно только при объявленной войне и из соседней провинции.", 10, "#d9c58f"))
 			break
+	if not selected_historical_province_id.is_empty():
+		var selected_build_province: Dictionary = {}
+		for province_value in campaign.get("provinces", []):
+			if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("id", "")) == selected_historical_province_id:
+				selected_build_province = province_value
+				break
+		if not selected_build_province.is_empty() and str(selected_build_province.get("owner", "")) == str(campaign.get("player_id", "")):
+			var construction_card := _card("СТРОИТЕЛЬСТВО • " + str(selected_build_province.get("name", "")))
+			construction_card.add_child(_label("Стоимость оплачивается сразу. Завершение занимает несколько месяцев; каждый объект имеет содержание и меняет показатели провинции.", 10, "#aebfbd"))
+			for building in [
+				{"id":"farm","name":"Агрокомплекс","cost":"22 золота / 8 материалов"},
+				{"id":"factory","name":"Промышленный завод","cost":"35 золота / 18 материалов"},
+				{"id":"road","name":"Дорожная сеть","cost":"18 золота / 10 материалов"},
+				{"id":"railway","name":"Железнодорожный узел","cost":"32 золота / 20 материалов"},
+				{"id":"port","name":"Морской порт","cost":"38 золота / 24 материала"},
+				{"id":"university","name":"Университет","cost":"30 золота / 15 материалов"},
+				{"id":"fortification","name":"Укрепления","cost":"26 золота / 18 материалов"},
+				{"id":"barracks","name":"Казармы","cost":"24 золота / 16 материалов"}
+			]:
+				var build_button := _button("ПОСТРОИТЬ • %s • %s" % [str(building["name"]), str(building["cost"])])
+				build_button.pressed.connect(_queue_4x_construction.bind(selected_historical_province_id, str(building["id"])))
+				construction_card.add_child(build_button)
+			var queue: Array = campaign.get("construction_queue", [])
+			for project_value in queue:
+				if typeof(project_value) == TYPE_DICTIONARY and str(project_value.get("province_id", "")) == selected_historical_province_id:
+					construction_card.add_child(_label("В очереди: %s • осталось %d мес." % [str(project_value.get("name", "Объект")), int(project_value.get("months_remaining", 0))], 10, "#d9c58f"))
 	var government := _card("ГОСУДАРСТВЕННОЕ УСТРОЙСТВО")
 	government.add_child(_label("Текущая форма: " + str(campaign.get("government_form", "parliamentary")), 10, "#c7d0c8"))
 	for form in [{"id":"parliamentary","name":"Парламентская"},{"id":"authoritarian","name":"Авторитарная"},{"id":"technocratic","name":"Технократическая"}]:
@@ -659,6 +685,9 @@ func _refresh_4x_page() -> void:
 
 func _set_4x_budget(category: String, value: float) -> void:
 	Historical4X.set_budget(category, value)
+
+func _queue_4x_construction(province_id: String, building_id: String) -> void:
+	Historical4X.queue_construction(province_id, building_id)
 
 func _start_4x_research(technology_id: String) -> void:
 	Historical4X.start_research(technology_id)
