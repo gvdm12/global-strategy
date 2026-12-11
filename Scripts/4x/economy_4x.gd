@@ -13,10 +13,6 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	var tax_efficiency := 1.0 + float(law_modifiers.get("tax_efficiency", 0.0))
 	var technology_modifiers: Dictionary = state.get("technology_modifiers", {})
 	tax_efficiency += float(technology_modifiers.get("tax_efficiency", 0.0))
-	if state.get("active_laws", []).has("tax_reform"):
-		tax_efficiency += 0.08
-	if state.get("active_laws", []).has("corporate_tax"):
-		tax_efficiency += 0.06
 	if state.get("active_laws", []).has("local_autonomy"):
 		tax_efficiency -= 0.04
 
@@ -78,8 +74,6 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		trade_cost += volume * 0.45
 
 	var consumption_rate := 0.34
-	if state.get("active_laws", []).has("food_rationing"):
-		consumption_rate -= 0.06
 	var food_consumption := population * consumption_rate
 	var army_count := 0
 	for army_value in state.get("armies", []):
