@@ -611,11 +611,17 @@ func _build_diplomacy() -> void:
 	card.add_child(relation_meter)
 	card.add_child(_label("ДИПЛОМАТИЧЕСКИЕ ДЕЙСТВИЯ", 11, "#c8ad76"))
 	var trade_button := _button("ТОРГОВЛЯ")
-	var nap_button := _button("ПАКТ О НЕНАПАДЕНИИ")
+	var nap_button := _button("ПАКТ")
 	var alliance_button := _button("СОЮЗ")
 	var aid_button := _button("ПОМОЩЬ")
-	var conflict_button := _button("КОНФЛИКТ")
-	var peace_button := _button("ПРЕДЛОЖИТЬ МИР")
+	var conflict_button := _button("ВОЙНА")
+	var peace_button := _button("МИР")
+	trade_button.tooltip_text = "Предложить торговое соглашение или принять входящее."
+	nap_button.tooltip_text = "Заключить пакт о ненападении."
+	alliance_button.tooltip_text = "Заключить союз при наличии торговли и пакта."
+	aid_button.tooltip_text = "Отправить гуманитарную помощь за счёт казны."
+	conflict_button.tooltip_text = "Начать конфликт при наличии армии."
+	peace_button.tooltip_text = "Предложить завершение конфликта."
 	var actions := GridContainer.new()
 	actions.columns = 2
 	actions.add_theme_constant_override("h_separation", 6)
@@ -639,7 +645,7 @@ func _build_diplomacy() -> void:
 		var relation: Dictionary = GameState.relations[index]
 		selected_diplomacy_id = str(relation.get("id", ""))
 		var trade_status := "есть" if bool(relation.get("trade", false)) else ("входящее предложение" if bool(relation.get("trade_offer", false)) else "нет")
-		trade_button.text = "ПРИНЯТЬ ТОРГОВЛЮ" if bool(relation.get("trade_offer", false)) else "ТОРГОВЛЯ"
+		trade_button.text = "ПРИНЯТЬ" if bool(relation.get("trade_offer", false)) else "ТОРГОВЛЯ"
 		var nap_status := "есть" if bool(relation.get("non_aggression", false)) else "нет"
 		var alliance_status := "есть" if bool(relation.get("alliance", false)) else "нет"
 		var conflict_state := GameState.get_conflict_for_country(selected_diplomacy_id)
