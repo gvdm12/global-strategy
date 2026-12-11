@@ -957,12 +957,20 @@ func apply_policy(policy: String) -> void:
 func get_city_building_slots(city_name: String) -> int:
 	return 3
 
+func get_city_pending_construction_count(city_name: String) -> int:
+	var count := 0
+	for project in construction_queue:
+		if str(project.get("target_type", "city")) == "city" and str(project.get("city", "")) == city_name:
+			count += 1
+	return count
+
 func build_in_city(city_name: String, building: Dictionary) -> bool:
 	if country_state == null:
 		return false
 	var existing: Array = city_buildings.get(city_name, [])
-	if existing.size() >= get_city_building_slots(city_name):
-		_add_log("В городе %s закончились строительные слоты (%d/%d)." % [city_name, existing.size(), get_city_building_slots(city_name)])
+	var occupied_slots := existing.size() + get_city_pending_construction_count(city_name)
+	if occupied_slots >= get_city_building_slots(city_name):
+		_add_log("В городе %s закончились строительные слоты (%d/%d)." % [city_name, occupied_slots, get_city_building_slots(city_name)])
 		state_changed.emit()
 		return false
 	var cost: float = _number_or(building.get("cost", 0.0), 0.0)
@@ -1218,8 +1226,12 @@ func establish_trade(country_id: String) -> void:
 			relation["trade"] = true
 			relation["relation"] = mini(100, roundi(_number_or(relation.get("relation", 50), 50.0)) + 8)
 			relation["last_action"] = "Принято входящее торговое предложение"
-			trade_bonus += 8.0
-			_add_log("Принято торговое предложение государства %s." % str(relation.get("name", "страны")))
+			var foreign_state := get_world_state_for_map_name(str(relation.get("map_name", "")))
+			var foreign_economy := _number_or(foreign_state.get("economy_index", 40.0), 40.0)
+			var local_economy := float(country_state.industry) * 0.45 + float(country_state.development) * 0.55
+			relation["trade_volume"] = clampf(2.0 + minf(foreign_economy, local_economy) * 0.10, 2.0, 14.0)
+			relation["tariff_percent"] = 5
+			_add_log("Принято торговое предложение государства %s. Расчётный объём торговли: %.1f млн/мес." % [str(relation.get("name", "страны")), float(relation["trade_volume"])])
 		else:
 			var score := roundi(_number_or(relation.get("relation", 50), 50.0))
 			var acceptance := clampi(score + (12 if bool(relation.get("is_neighbor", false)) else 0) + int(country_state.development / 10) - 35, 5, 90)
@@ -1228,8 +1240,13 @@ func establish_trade(country_id: String) -> void:
 				relation["trade"] = true
 				relation["relation"] = mini(100, score + 8)
 				relation["last_action"] = "Торговое соглашение"
-				trade_bonus += 8.0
-				_add_log("%s приняла торговое соглашение. Доходы от торговли увеличены." % str(relation.get("name", "Страна")))
+				var foreign_state := get_world_state_for_map_name(str(relation.get("map_name", "")))
+				var foreign_economy := _number_or(foreign_state.get("economy_index", 40.0), 40.0)
+				var local_economy := float(country_state.industry) * 0.45 + float(country_state.development) * 0.55
+				var proximity_bonus := 2.0 if bool(relation.get("is_neighbor", false)) else 0.0
+				relation["trade_volume"] = clampf(2.0 + minf(foreign_economy, local_economy) * 0.10 + proximity_bonus, 2.0, 16.0)
+				relation["tariff_percent"] = 5
+				_add_log("%s приняла торговое соглашение. Расчётный объём: %.1f млн/мес." % [str(relation.get("name", "Страна")), float(relation["trade_volume"])])
 			else:
 				relation["relation"] = maxi(0, score - 2)
 				relation["last_action"] = "Отклонено торговое предложение"
@@ -1304,6 +1321,42 @@ func _process_foreign_turn() -> void:
 				relation["last_action"] = "Входящее торговое предложение"
 				_add_log("%s направила торговое предложение. Решение за вами." % str(relation.get("name", "Страна")))
 	_calculate_budget()
+
+func set_trade_tariff(country_id: String, value: int) -> void:
+	for index in range(relations.size()):
+		var relation: Dictionary = relations[index]
+		if str(relation.get("id", "")) != country_id or not bool(relation.get("trade", false)):
+			continue
+		relation["tariff_percent"] = clampi(value, 0, 30)
+		relations[index] = relation
+		_calculate_budget()
+		_add_log("Торговая пошлина с %s установлена на уровне %d%%." % [str(relation.get("name", "партнёром")), int(relation["tariff_percent"])])
+		state_changed.emit()
+		return
+
+func send_reconstruction_aid(country_id: String, amount: float) -> void:
+	var aid_amount := clampf(amount, 10.0, 200.0)
+	if country_state == null or country_state.treasury < aid_amount:
+		_add_log("Недостаточно средств для программы восстановления.")
+		state_changed.emit()
+		return
+	for index in range(relations.size()):
+		var relation: Dictionary = relations[index]
+		if str(relation.get("id", "")) != country_id:
+			continue
+		country_state.treasury -= aid_amount
+		relation["relation"] = mini(100, roundi(_number_or(relation.get("relation", 50), 50.0)) + 5)
+		relation["last_action"] = "Гражданская помощь и восстановление"
+		var foreign_state := world_states.get(country_id, {})
+		if typeof(foreign_state) == TYPE_DICTIONARY:
+			foreign_state["stability"] = mini(100, roundi(_number_or(foreign_state.get("stability", 50), 50.0)) + 2)
+			foreign_state["happiness"] = mini(100, roundi(_number_or(foreign_state.get("happiness", 55), 55.0)) + 3)
+			foreign_state["treasury"] = _number_or(foreign_state.get("treasury", 0.0), 0.0) + aid_amount * 0.7
+			world_states[country_id] = foreign_state
+		relations[index] = relation
+		_add_log("Направлена гражданская помощь на восстановление %s: %.0f млн." % [str(relation.get("name", "государства")), aid_amount])
+		state_changed.emit()
+		return
 
 func send_humanitarian_aid(neighbor_id: String) -> void:
 	if country_state == null or country_state.treasury < 50.0:
