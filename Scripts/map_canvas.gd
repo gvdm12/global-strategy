@@ -384,10 +384,12 @@ func _load_admin_regions(country_name: String) -> void:
 		return
 	region_borders.clear()
 	region_features.clear()
+	province_fill_shapes.clear()
 	if map_viewport != null and map_viewport.get_child_count() > 0:
 		var renderer = map_viewport.get_child(0)
 		renderer.set("region_borders", region_borders)
 		renderer.set("region_shapes", [])
+		renderer.set("selected_region_id", "")
 		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		renderer.queue_redraw()
 	if region_request_in_flight:
@@ -643,9 +645,11 @@ func _apply_fallback_admin_region(country_name: String) -> void:
 			"polygon_bounds": [],
 			"area_km2": _number_or(country_area_by_map_name.get(country_name, 0.0), 0.0)
 		})
+	_build_province_fill_shapes()
 	if map_viewport != null and map_viewport.get_child_count() > 0:
 		var renderer = map_viewport.get_child(0)
 		renderer.set("region_borders", region_borders)
+		renderer.set("region_shapes", province_fill_shapes)
 		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		renderer.queue_redraw()
 	loaded_region_country_name = country_name
