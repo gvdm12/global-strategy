@@ -528,7 +528,7 @@ func _build_historical_4x() -> void:
 		for target_value in targets:
 			var target: Dictionary = target_value
 			target_select.add_item("%s • %s" % [str(target.get("name", "Провинция")), str(target.get("owner", ""))])
-			target_select.set_item_metadata(target_select.item_count - 1, str(target.get("id", "")))
+			target_select.set_item_metadata(target_select.get_item_count() - 1, str(target.get("id", "")))
 		army_row.add_child(target_select)
 		var move_button := _button("ПРИКАЗАТЬ ПЕРЕМЕЩЕНИЕ")
 		move_button.disabled = targets.is_empty() or not str(army_data.get("destination", "")).is_empty()
