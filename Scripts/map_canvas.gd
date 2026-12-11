@@ -509,6 +509,31 @@ func _draw_army_markers(map_size: Vector2, transform_origin: Vector2) -> void:
 		return
 	var own_map_name := str(game_state.country_profile.get("map_name", game_state.country_state.country_name))
 	var font: Font = ThemeDB.fallback_font
+	for world_state_value in game_state.world_states.values():
+		if typeof(world_state_value) != TYPE_DICTIONARY:
+			continue
+		var foreign_state: Dictionary = world_state_value
+		var foreign_map_name := str(foreign_state.get("map_name", ""))
+		if foreign_map_name.is_empty() or foreign_map_name == own_map_name:
+			continue
+		var strength := roundi(_number_or(foreign_state.get("army_size", 1000), 1000.0))
+		var capital_position := Vector2.INF
+		for capital in capital_points:
+			if str(capital.get("country", "")) == foreign_map_name:
+				capital_position = Vector2(
+					_number_or(capital.get("longitude", null), 0.0),
+					_number_or(capital.get("latitude", null), 0.0)
+				)
+				break
+		if capital_position == Vector2.INF:
+			continue
+		var screen_position := _geographic_to_screen(capital_position.x, capital_position.y, map_size, transform_origin)
+		if not _point_is_visible(screen_position):
+			continue
+		draw_circle(screen_position, 5.5, Color("#162a36"), true)
+		draw_circle(screen_position, 3.5, Color("#76a8c4"), true)
+		var strength_label := "%dk" % maxi(1, roundi(float(strength) / 1000.0))
+		draw_string(font, screen_position + Vector2(7, -5), strength_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#dcecf4"))
 	for army in game_state.armies:
 		var location := str(army.get("location", ""))
 		var destination := str(army.get("destination", ""))
