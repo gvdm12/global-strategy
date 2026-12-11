@@ -78,6 +78,22 @@ static func act(state: Dictionary, target_id: String, action: String) -> bool:
 				relation["trade_income"] = 0.0
 				relation["trust"] = maxi(0, trust - 35)
 				state["stability"] = maxi(-3, int(state.get("stability", 0)) - 1)
+				var coalitions: Array = state.get("war_coalitions", [])
+				var attackers: Array[String] = [str(state.get("player_id", ""))]
+				var defenders: Array[String] = [target_id]
+				for ally_value in relations:
+					if typeof(ally_value) != TYPE_DICTIONARY:
+						continue
+					var ally: Dictionary = ally_value
+					var ally_id := str(ally.get("id", ""))
+					if str(ally.get("status", "peace")) == "alliance" and not ally_id.is_empty() and ally_id != target_id:
+						ally["joined_war_target"] = target_id
+						ally["joined_war_side"] = "attacker"
+						attackers.append(ally_id)
+				relations[index] = relation
+				state["relations"] = relations
+				coalitions.append({"target":target_id,"attackers":attackers,"defenders":defenders,"started_turn":int(state.get("turn", 1))})
+				state["war_coalitions"] = coalitions
 				state["last_war_report"] = "Объявлена война государству %s. Началась мобилизация." % str(relation.get("name", target_id))
 			"peace":
 				if status != "war":
@@ -95,6 +111,11 @@ static func act(state: Dictionary, target_id: String, action: String) -> bool:
 						provinces[province_index] = province
 						occupied_count += 1
 				state["provinces"] = provinces
+				for ally_index in range(relations.size()):
+					if typeof(relations[ally_index]) == TYPE_DICTIONARY and str(relations[ally_index].get("joined_war_target", "")) == target_id:
+						relations[ally_index].erase("joined_war_target")
+						relations[ally_index].erase("joined_war_side")
+				state["relations"] = relations
 				relation["status"] = "peace"
 				relation["peace_offer"] = false
 				relation["peace_terms"] = {"territories_transferred": occupied_count, "accepted_turn": int(state.get("turn", 1))}
