@@ -61,6 +61,8 @@ func _ready() -> void:
 		return
 	if not GameState.state_changed.is_connected(_refresh_current_page):
 		GameState.state_changed.connect(_refresh_current_page)
+	if not Historical4X.campaign_changed.is_connected(_refresh_current_page):
+		Historical4X.campaign_changed.connect(_refresh_current_page)
 	_load_cities()
 	_build_interface()
 	_refresh_header()
@@ -135,10 +137,10 @@ func _build_interface() -> void:
 	top_stats.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	stats_panel.add_child(top_stats)
 
-	var advance_button := _button("СЛЕДУЮЩИЙ ДЕНЬ  ▶")
+	var advance_button := _button("СЛЕДУЮЩИЙ МЕСЯЦ  ▶")
 	advance_button.custom_minimum_size = Vector2(150, 40)
-	advance_button.tooltip_text = "Продвинуть время на один игровой день"
-	advance_button.pressed.connect(func(): GameState.advance_day())
+	advance_button.tooltip_text = "Завершить текущий месяц и перейти к следующему"
+	advance_button.pressed.connect(func(): GameState.advance_month())
 	header_row.add_child(advance_button)
 	auto_turn_button = _button("АВТО: ВЫКЛ")
 	auto_turn_button.custom_minimum_size = Vector2(94, 40)
@@ -153,7 +155,7 @@ func _build_interface() -> void:
 
 	turn_timer = Timer.new()
 	turn_timer.wait_time = 1.0
-	turn_timer.timeout.connect(func(): GameState.advance_day())
+	turn_timer.timeout.connect(func(): GameState.advance_month())
 	add_child(turn_timer)
 
 	var navigation_panel := PanelContainer.new()
@@ -179,7 +181,7 @@ func _build_interface() -> void:
 	navigation.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	navigation.add_theme_constant_override("separation", 5)
 	navigation_scroll.add_child(navigation)
-	for page in ["Обзор", "Рейтинг", "Политика", "Экономика", "Города", "Регионы", "Строительство", "Армия", "Дипломатия", "Исследования", "Сценарии", "Руководство"]:
+	for page in ["Обзор", "Рейтинг", "Политика", "Экономика", "Города", "Регионы", "Строительство", "Армия", "Дипломатия", "Исследования", "Историческая 4X", "Сценарии", "Руководство"]:
 		var nav_button := _button(page)
 		nav_button.toggle_mode = true
 		nav_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -347,6 +349,8 @@ func _show_page(page: String) -> void:
 			_build_diplomacy()
 		"Исследования":
 			_build_research()
+		"Историческая 4X":
+			_build_historical_4x()
 		"Сценарии":
 			_build_scenarios()
 		"Руководство":
@@ -406,6 +410,120 @@ func _style_page_controls(root: Node) -> void:
 			child.add_theme_stylebox_override("background", progress_bg)
 			child.add_theme_stylebox_override("fill", progress_fill)
 		_style_page_controls(child)
+
+func _build_historical_4x() -> void:
+	if not Historical4X.initialized:
+		page_body.add_child(_label("Сценарий 1936 не инициализирован. Начни новую кампанию через выбор государства.", 12, "#d0bd8e"))
+		return
+	var campaign: Dictionary = Historical4X.state
+	var resources: Dictionary = campaign.get("resources", {})
+	var era_name := str(campaign.get("era", "industrial")).to_upper()
+	var overview := _card("МИРОВОЙ ПОРЯДОК • %04d / %02d" % [int(campaign.get("year", 1936)), int(campaign.get("month", 1))])
+	overview.add_child(_label("%s  •  ЭПОХА: %s" % [str(campaign.get("player_name", "")), era_name], 12, "#e8d5a5"))
+	overview.add_child(_label("Провинции: %d / 40   •   Стабильность: %+d   •   Престиж: %d" % [int(campaign.get("owned_provinces", 0)), int(campaign.get("stability", 0)), int(campaign.get("prestige", 0))], 11, "#d5d9cd"))
+	overview.add_child(_label("Золото: %.1f   •   Продовольствие: %.1f   •   Материалы: %.1f   •   Наука: %.1f" % [float(resources.get("gold", 0.0)), float(resources.get("food", 0.0)), float(resources.get("materials", 0.0)), float(campaign.get("science", 0.0))], 10, "#c7d0c8"))
+	var economy: Dictionary = campaign.get("last_economy", {})
+	overview.add_child(_label("Последний баланс: %+.1f  •  Доход: %.1f  •  Содержание: %.1f" % [float(economy.get("balance", 0.0)), float(economy.get("income", 0.0)), float(economy.get("upkeep", 0.0))], 10, "#c7d0c8"))
+	var event_data: Dictionary = campaign.get("pending_event", {})
+	if not event_data.is_empty():
+		var event_card := _card("СОБЫТИЕ • " + str(event_data.get("name", ""))
+		)
+		event_card.add_child(_label(str(event_data.get("description", "")), 11, "#d0d9d2"))
+		var options: Array = event_data.get("options", [])
+		for i in range(options.size()):
+			var option: Dictionary = options[i]
+			var option_button := _button(str(option.get("text", "Решение")))
+			option_button.pressed.connect(_resolve_4x_event.bind(i))
+			event_card.add_child(option_button)
+	var spirit := _card("НАЦИОНАЛЬНЫЙ ДУХ")
+	spirit.add_child(_label("Выбери одно направление национального развития. Выбор задаёт долгосрочный курс государства.", 10, "#aebfbd"))
+	var spirit_choices: Array = campaign.get("national_spirit_choices", [])
+	for choice in [{"id":"unity","name":"Национальное единство"},{"id":"industrial_drive","name":"Индустриальный рывок"},{"id":"diplomatic_balance","name":"Дипломатический баланс"}]:
+		var choice_id := str(choice["id"])
+		var spirit_button := _button(str(choice["name"]) + ("  ✓" if spirit_choices.has(choice_id) else ""))
+		spirit_button.disabled = not spirit_choices.is_empty()
+		spirit_button.pressed.connect(_choose_4x_spirit.bind(choice_id))
+		spirit.add_child(spirit_button)
+	var research := _card("ТЕХНОЛОГИИ")
+	var active_tech := str(campaign.get("active_technology", ""))
+	research.add_child(_label("Текущее исследование: %s  •  %.1f очков" % [active_tech if not active_tech.is_empty() else "не выбрано", float(campaign.get("research_progress", 0.0))], 10, "#c7d0c8"))
+	var completed: Array = campaign.get("completed_technologies", [])
+	var tech_count := 0
+	for tech in Historical4X.data.get("technologies", []):
+		if str(tech.get("era", "")) != str(campaign.get("era", "industrial")) or completed.has(str(tech.get("id", ""))):
+			continue
+		var tech_button := _button("%s  •  %d науки" % [str(tech.get("name", "")), int(tech.get("cost", 0))])
+		tech_button.disabled = not active_tech.is_empty()
+		tech_button.pressed.connect(_start_4x_research.bind(str(tech.get("id", ""))))
+		research.add_child(tech_button)
+		tech_count += 1
+		if tech_count >= 4:
+			break
+	var politics := _card("ЗАКОНЫ И ФРАКЦИИ")
+	var factions: Dictionary = campaign.get("factions", {})
+	politics.add_child(_label("Знать: %.0f%%  •  Купцы: %.0f%%  •  Народ: %.0f%%" % [float(factions.get("nobility", 0.0)), float(factions.get("merchants", 0.0)), float(factions.get("people", 0.0))], 10, "#c7d0c8"))
+	var active_laws: Array = campaign.get("active_laws", [])
+	var law_count := 0
+	for law in Historical4X.data.get("laws", []):
+		var law_id := str(law.get("id", ""))
+		var law_button := _button(("%s  •  %s" % [str(law.get("name", "")), "ВКЛ" if active_laws.has(law_id) else "ВЫКЛ"]))
+		law_button.pressed.connect(_toggle_4x_law.bind(law_id))
+		politics.add_child(law_button)
+		law_count += 1
+		if law_count >= 5:
+			break
+	var diplomacy := _card("ДИПЛОМАТИЯ")
+	for relation in campaign.get("relations", []):
+		if typeof(relation) != TYPE_DICTIONARY:
+			continue
+		var relation_name := str(relation.get("name", ""))
+		diplomacy.add_child(_label("%s  •  %s  •  доверие %d" % [relation_name, str(relation.get("status", "peace")), int(relation.get("trust", 50))], 10, "#c7d0c8"))
+		var trade_button := _button("Торговое соглашение: " + relation_name)
+		trade_button.pressed.connect(_diplomacy_4x_action.bind(str(relation.get("id", "")), "trade"))
+		diplomacy.add_child(trade_button)
+	var army := _card("ВОЕННЫЕ СИЛЫ")
+	var unit_count := 0
+	for unit in Historical4X.data.get("units", []):
+		if str(unit.get("era", "")) != str(campaign.get("era", "industrial")):
+			continue
+		var unit_button := _button("Нанять: %s  •  золото %d" % [str(unit.get("name", "")), int(unit.get("cost", 0))])
+		unit_button.pressed.connect(_recruit_4x_unit.bind(str(unit.get("id", ""))))
+		army.add_child(unit_button)
+		unit_count += 1
+		if unit_count >= 4:
+			break
+	var outcome := str(campaign.get("outcome", ""))
+	if not outcome.is_empty():
+		var outcome_card := _card("РЕЗУЛЬТАТ КАМПАНИИ")
+		outcome_card.add_child(_label("Победа!" if outcome == "victory" else "Поражение. Кампания завершена.", 13, "#e8d5a5"))
+
+func _refresh_4x_page() -> void:
+	if current_page == "Историческая 4X":
+		_show_page(current_page)
+
+func _start_4x_research(technology_id: String) -> void:
+	Historical4X.start_research(technology_id)
+	_refresh_4x_page()
+
+func _toggle_4x_law(law_id: String) -> void:
+	Historical4X.toggle_law(law_id)
+	_refresh_4x_page()
+
+func _diplomacy_4x_action(target_id: String, action: String) -> void:
+	Historical4X.diplomatic_action(target_id, action)
+	_refresh_4x_page()
+
+func _recruit_4x_unit(unit_id: String) -> void:
+	Historical4X.recruit(unit_id)
+	_refresh_4x_page()
+
+func _resolve_4x_event(option_index: int) -> void:
+	Historical4X.resolve_event(option_index)
+	_refresh_4x_page()
+
+func _choose_4x_spirit(choice_id: String) -> void:
+	Historical4X.choose_national_spirit(choice_id)
+	_refresh_4x_page()
 
 func _build_guide() -> void:
 	var intro := _card("КАК УПРАВЛЯТЬ ГОСУДАРСТВОМ")
