@@ -567,8 +567,8 @@ func initialize_regions(country_map_name: String, regions: Array, cities: Array)
 			"buildings": []
 		}
 		added_count += 1
+	_apply_pending_conquests(owner_id)
 	if added_count > 0:
-		_apply_pending_conquests(owner_id)
 		_redistribute_region_population(owner_id)
 		region_country_id = owner_id
 		_add_log("Загружены провинции государства %s: %d." % [owner_name, added_count])
@@ -1575,6 +1575,8 @@ func load_game() -> bool:
 			relations.append(item.duplicate(true))
 	var saved_world_states = parsed.get("world_states", {})
 	world_states = saved_world_states.duplicate(true) if typeof(saved_world_states) == TYPE_DICTIONARY else {}
+	if world_diplomacy.is_empty():
+		_build_world_diplomacy()
 	var saved_regions = parsed.get("region_states", {})
 	region_states = saved_regions.duplicate(true) if typeof(saved_regions) == TYPE_DICTIONARY else {}
 	region_country_id = str(parsed.get("region_country_id", country_state.country_id))
