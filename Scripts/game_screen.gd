@@ -549,6 +549,14 @@ func _build_historical_4x() -> void:
 		diplomacy.add_child(_label("Законы ИИ: " + ai_law_summary, 9, "#aebfbd"))
 		var ai_factions: Dictionary = relation.get("ai_factions", {})
 		diplomacy.add_child(_label("Фракции ИИ: народ %.0f%% • купцы %.0f%% • знать %.0f%% • правящая: %s • выборы через %d мес." % [float(ai_factions.get("people", 0.0)), float(ai_factions.get("merchants", 0.0)), float(ai_factions.get("nobility", 0.0)), str(relation.get("ai_political_leader", "Народная коалиция")), int(relation.get("ai_months_to_election", 48))], 9, "#aebfbd"))
+		var ai_parliament: Dictionary = relation.get("ai_parliament", {})
+		var ai_party_support: Dictionary = relation.get("ai_party_support", {})
+		var ai_ruling_party := str(relation.get("ai_ruling_party", "social_democrats"))
+		diplomacy.add_child(_label("Парламент ИИ: %s • мест в коалиции %d/100 • оппозиция %d" % [Politics4X._party_name(ai_ruling_party), int(ai_parliament.get("majority_seats", 0)), int(ai_parliament.get("opposition_seats", 0))], 9, "#d9c58f"))
+		diplomacy.add_child(_label("Партии ИИ: социал-дем. %.0f%% • либералы %.0f%% • консерваторы %.0f%% • национальный блок %.0f%% • аграрии %.0f%%" % [float(ai_party_support.get("social_democrats", 0.0)), float(ai_party_support.get("liberals", 0.0)), float(ai_party_support.get("conservatives", 0.0)), float(ai_party_support.get("nationalists", 0.0)), float(ai_party_support.get("agrarians", 0.0))], 9, "#aebfbd"))
+		var ai_cabinet: Dictionary = relation.get("ai_cabinet", {})
+		diplomacy.add_child(_label("Кабинет ИИ: экономика %d/3 • внутренние дела %d/3 • дипломатия %d/3 • оборона %d/3" % [int(ai_cabinet.get("economy", {}).get("skill", 0)), int(ai_cabinet.get("interior", {}).get("skill", 0)), int(ai_cabinet.get("foreign", {}).get("skill", 0)), int(ai_cabinet.get("defense", {}).get("skill", 0))], 9, "#aebfbd"))
+
 		if bool(relation.get("ai_political_crisis", false)):
 			diplomacy.add_child(_label("У ИИ политический кризис — кабинет пытается его урегулировать.", 9, "#e5a078"))
 		var target_id := str(relation.get("id", ""))
