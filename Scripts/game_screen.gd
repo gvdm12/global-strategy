@@ -539,7 +539,14 @@ func _build_historical_4x() -> void:
 					ai_law_names.append(str(known_law.get("name", ai_law_id)))
 					break
 		diplomacy.add_child(_label("Правительство ИИ: %s • налоги %.0f%% • счастье %.0f/100 • недовольство %.0f/100" % [str(relation.get("ai_government_form", "parliamentary")), float(relation.get("ai_tax_rate", 15.0)), float(relation.get("ai_happiness", 65.0)), float(relation.get("ai_unrest", 35.0))], 9, "#b8c8c6"))
-		diplomacy.add_child(_label("Законы ИИ: " + (", ".join(ai_law_names) if not ai_law_names.is_empty() else "пока не приняты"), 9, "#aebfbd"))
+		var ai_law_summary := ""
+		for ai_law_name in ai_law_names:
+			if not ai_law_summary.is_empty():
+				ai_law_summary += ", "
+			ai_law_summary += str(ai_law_name)
+		if ai_law_summary.is_empty():
+			ai_law_summary = "пока не приняты"
+		diplomacy.add_child(_label("Законы ИИ: " + ai_law_summary, 9, "#aebfbd"))
 		var target_id := str(relation.get("id", ""))
 		diplomacy.add_child(_label("Напряжённость: %d/100  •  Давление у границ: %d  •  Риск войны: %s" % [int(relation.get("tension", 0)), int(relation.get("border_pressure", 0)), "ВЫСОКИЙ" if bool(relation.get("war_risk", false)) else "низкий"], 9, "#e4c98c"))
 		diplomacy.add_child(_label("Соперничество: %s  •  Территориальные претензии: %d" % ["да" if bool(relation.get("rivalry", false)) else "нет", relation.get("claims", []).size()], 9, "#aebfbd"))
