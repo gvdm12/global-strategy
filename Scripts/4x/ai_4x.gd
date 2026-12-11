@@ -202,7 +202,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		ai_unrest = clampf(ai_unrest + unrest_delta, 0.0, 100.0)
 		ai_happiness = clampf(100.0 - ai_unrest, 0.0, 100.0)
 		# Ideological movements respond to unrest, war, trade and the AI's own laws.
-		var ideology_deltas := {"communism":(ai_unrest - 45.0) * 0.01 + (1.0 if ai_laws.has("central_planning") else 0.0),"socialism":(55.0 - ai_happiness) * 0.008 + (1.2 if ai_laws.has("welfare") else 0.0),"social_democracy":(ai_happiness - 45.0) * 0.006,"liberalism":(treasury > 40.0 and ai_tax_rate < 20.0) as float,"conservatism":(2.0 if ai_government == "authoritarian" else 0.0),"nationalism":(2.0 if status == "war" else 0.0),"fascism":(ai_unrest - 65.0) * 0.012 + (2.0 if status == "war" and ai_happiness < 40.0 else 0.0),"agrarianism":(2.0 if food_stock < 25.0 else 0.0),"monarchism":0.0}
+		var ideology_deltas := {"communism":(ai_unrest - 45.0) * 0.01 + (1.0 if ai_laws.has("central_planning") else 0.0),"socialism":(55.0 - ai_happiness) * 0.008 + (1.2 if ai_laws.has("welfare") else 0.0),"social_democracy":(ai_happiness - 45.0) * 0.006,"liberalism":(1.0 if treasury > 40.0 and ai_tax_rate < 20.0 else 0.0),"conservatism":(2.0 if ai_government == "authoritarian" else 0.0),"nationalism":(2.0 if status == "war" else 0.0),"fascism":(ai_unrest - 65.0) * 0.012 + (2.0 if status == "war" and ai_happiness < 40.0 else 0.0),"agrarianism":(2.0 if food_stock < 25.0 else 0.0),"monarchism":0.0}
 		for ideology_id in ideology_deltas.keys():
 			ai_ideology_support[ideology_id] = clampf(float(ai_ideology_support.get(ideology_id, 4.0)) + float(ideology_deltas[ideology_id]) * 0.06, 0.5, 65.0)
 		var ideology_total := 0.0
