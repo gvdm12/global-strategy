@@ -64,6 +64,16 @@ static func _conditions_match(state: Dictionary, conditions_value: Variant) -> b
 	var resources: Dictionary = state.get("resources", {})
 	if conditions.has("min_gold") and float(resources.get("gold", 0.0)) < float(conditions["min_gold"]):
 		return false
+	if conditions.has("min_food") and float(resources.get("food", 0.0)) < float(conditions["min_food"]):
+		return false
+	if conditions.has("max_food") and float(resources.get("food", 0.0)) > float(conditions["max_food"]):
+		return false
+	if conditions.has("min_materials") and float(resources.get("materials", 0.0)) < float(conditions["min_materials"]):
+		return false
+	if conditions.has("max_materials") and float(resources.get("materials", 0.0)) > float(conditions["max_materials"]):
+		return false
+	if conditions.has("min_science") and float(state.get("science", 0.0)) < float(conditions["min_science"]):
+		return false
 	if conditions.has("max_gold") and float(resources.get("gold", 0.0)) > float(conditions["max_gold"]):
 		return false
 	if conditions.has("min_stability") and int(state.get("stability", 0)) < int(conditions["min_stability"]):
