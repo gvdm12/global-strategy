@@ -22,6 +22,9 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	var military_quality_modifier := 0.0
 	var control_modifier := 0.0
 	var state_control := clampf(float(state.get("state_control", 45.0)), 0.0, 100.0)
+	var ideology_cooldown := maxi(0, int(state.get("ideology_change_cooldown", 0)))
+	if ideology_cooldown > 0:
+		state["ideology_change_cooldown"] = ideology_cooldown - 1
 	var cooldown := maxi(0, int(state.get("government_change_cooldown", 0)))
 	if cooldown > 0:
 		state["government_change_cooldown"] = cooldown - 1
@@ -146,9 +149,34 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	state_control = clampf(state_control + control_modifier, 0.0, 100.0)
 	state["state_control"] = state_control
 	_process_faction_politics(state, support)
+	_process_ideological_movements(state)
 	_process_parliament(state)
 	_process_political_events(state)
 	_apply_cabinet_effects(state)
+	var cabinet_effects: Dictionary = state.get("cabinet_effects", {})
+	var government_ideology := str(state.get("government_ideology", "social_democracy"))
+	match government_ideology:
+		"communism":
+			gold_modifier -= 0.25
+			production_modifier += 0.025
+			social_modifier += 0.5
+		"socialism":
+			social_modifier += 0.45
+			unrest_reduction += 0.15
+		"liberalism":
+			trade_modifier += 0.08
+			tax_efficiency_modifier += 0.02
+		"conservatism", "monarchism":
+			control_modifier += 0.08
+			stability = mini(3, stability + 1)
+		"nationalism":
+			defense_modifier += 0.4
+		"fascism":
+			defense_modifier += 0.8
+			control_modifier += 0.25
+			trust = maxi(0, trust - 1)
+		"agrarianism":
+			food_modifier += 0.08
 	var cabinet_effects: Dictionary = state.get("cabinet_effects", {})
 	state["law_modifiers"] = {
 		"gold":gold_modifier + float(cabinet_effects.get("gold", 0.0)),"science":science_modifier + float(cabinet_effects.get("science", 0.0)),"food":food_modifier,
@@ -369,6 +397,97 @@ static func _push_political_news(state: Dictionary, headline: String, body: Stri
 	news.push_front({"turn":int(state.get("turn", 1)),"year":int(state.get("year", 1936)),"month":int(state.get("month", 1)),"category":"politics","headline":headline,"body":body})
 	state["world_news"] = news.slice(0, 60)
 
+
+static func ideology_definitions() -> Array:
+	return [
+		{"id":"communism","name":"Коммунизм","description":"Общественная собственность и централизованное планирование.","color":"#b65b55"},
+		{"id":"socialism","name":"Социализм","description":"Сильная социальная политика и перераспределение.","color":"#c47b68"},
+		{"id":"social_democracy","name":"Социал-демократия","description":"Рыночная экономика с развитой системой социальной защиты.","color":"#d29a70"},
+		{"id":"liberalism","name":"Либерализм","description":"Гражданские свободы, конкуренция и свободная торговля.","color":"#78a9b5"},
+		{"id":"conservatism","name":"Консерватизм","description":"Традиционные институты и постепенные изменения.","color":"#9d9b78"},
+		{"id":"nationalism","name":"Национализм","description":"Приоритет национального суверенитета и единства.","color":"#b88d55"},
+		{"id":"fascism","name":"Фашизм","description":"Авторитарный ультранационализм; в игре связан с ограничением свобод и ростом напряжённости.","color":"#a65b55"},
+		{"id":"agrarianism","name":"Аграризм","description":"Приоритет сельских регионов и интересов землевладельцев.","color":"#8ca477"},
+		{"id":"monarchism","name":"Монархизм","description":"Сохранение или восстановление наследственной монархии.","color":"#a28ab5"}
+	]
+
+static func _process_ideological_movements(state: Dictionary) -> void:
+	var support: Dictionary = state.get("ideology_support", {})
+	if support.is_empty():
+		support = {"communism":7.0,"socialism":12.0,"social_democracy":20.0,"liberalism":18.0,"conservatism":17.0,"nationalism":10.0,"fascism":4.0,"agrarianism":8.0,"monarchism":4.0}
+	var happiness := float(state.get("happiness", 55))
+	var unrest := float(state.get("national_unrest", 0.0))
+	var trust := float(state.get("government_trust", 50))
+	var laws: Array = state.get("active_laws", [])
+	var war := false
+	for relation_value in state.get("relations", []):
+		if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("status", "peace")) == "war":
+			war = true
+			break
+	var changes := {
+		"communism":(unrest - 45.0) * 0.012 + (4.0 if laws.has("central_planning") else 0.0),
+		"socialism":(55.0 - happiness) * 0.009 + (2.0 if laws.has("welfare") or laws.has("labor_protection") else 0.0),
+		"social_democracy":(happiness - 45.0) * 0.006 + (2.0 if laws.has("public_health") or laws.has("public_education") else 0.0),
+		"liberalism":(trust - 45.0) * 0.008 + (2.0 if laws.has("press_freedom") or laws.has("free_trade") else 0.0),
+		"conservatism":(float(state.get("state_control", 45.0)) - 45.0) * 0.006 + (1.5 if laws.has("civil_service") else 0.0),
+		"nationalism":(3.0 if war else 0.0) + (2.0 if float(state.get("tension_average", 0.0)) > 55.0 else 0.0),
+		"fascism":(unrest - 65.0) * 0.014 + (3.0 if war and trust < 35.0 else 0.0),
+		"agrarianism":(2.0 if float(state.get("food_security", 50.0)) < 35.0 else 0.0),
+		"monarchism":(2.0 if str(state.get("government_form", "parliamentary")) == "authoritarian" else -0.2)
+	}
+	for ideology_id in changes.keys():
+		support[ideology_id] = clampf(float(support.get(ideology_id, 5.0)) + float(changes[ideology_id]) * 0.08, 0.5, 65.0)
+	var total := 0.0
+	for ideology_id in support.keys():
+		total += float(support[ideology_id])
+	if total > 0.0:
+		for ideology_id in support.keys():
+			support[ideology_id] = roundf(float(support[ideology_id]) * 100.0 / total * 10.0) / 10.0
+	var dominant := "social_democracy"
+	var highest := -1.0
+	for ideology_id in support.keys():
+		if float(support[ideology_id]) > highest:
+			highest = float(support[ideology_id])
+			dominant = str(ideology_id)
+	state["ideology_support"] = support
+	state["dominant_ideology"] = dominant
+	state["active_political_movement"] = dominant if highest >= 22.0 else ""
+	state["movement_pressure"] = clampf(float(state.get("movement_pressure", 0.0)) + (maxf(0.0, highest - 30.0) * 0.025 if highest >= 30.0 else -0.4), 0.0, 100.0)
+	if float(state.get("movement_pressure", 0.0)) >= 75.0 and str(state.get("political_crisis", {}).get("reason", "")) == "":
+		state["political_crisis"] = {"reason":"рост влияния крупного политического движения","months_left":3,"triggered_turn":int(state.get("turn", 1))}
+		_push_political_news(state, "Политический кризис из-за массового движения", "Сильное общественное движение требует изменения курса. Правительству предстоит провести переговоры или реформы.")
+
+static func endorse_ideology(state: Dictionary, ideology_id: String) -> bool:
+	var valid := false
+	for ideology in ideology_definitions():
+		if str(ideology["id"]) == ideology_id:
+			valid = true
+			break
+	if not valid or int(state.get("ideology_change_cooldown", 0)) > 0:
+		return false
+	var resources: Dictionary = state.get("resources", {})
+	if float(resources.get("gold", 0.0)) < 10.0:
+		return false
+	resources["gold"] = float(resources.get("gold", 0.0)) - 10.0
+	state["resources"] = resources
+	var support: Dictionary = state.get("ideology_support", {})
+	if support.is_empty():
+		_process_ideological_movements(state)
+		support = state.get("ideology_support", {})
+	for key in support.keys():
+		support[key] = maxf(0.5, float(support[key]) - (5.0 if str(key) != ideology_id else 0.0))
+	support[ideology_id] = float(support.get(ideology_id, 5.0)) + 8.0
+	var total := 0.0
+	for key in support.keys():
+		total += float(support[key])
+	for key in support.keys():
+		support[key] = roundf(float(support[key]) * 1000.0 / maxf(1.0, total)) / 10.0
+	state["ideology_support"] = support
+	state["government_ideology"] = ideology_id
+	state["ideology_change_cooldown"] = 12
+	state["movement_pressure"] = maxf(0.0, float(state.get("movement_pressure", 0.0)) - 8.0)
+	_push_political_news(state, "Правительство объявило идеологический курс", "Правительство официально обозначило курс: %s. Решение повлияет на общественную поддержку и внутреннюю политику." % ideology_id)
+	return true
 
 static func _party_definitions() -> Array:
 	return [
