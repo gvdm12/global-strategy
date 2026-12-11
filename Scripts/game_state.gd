@@ -592,6 +592,17 @@ func build_in_city(city_name: String, building: Dictionary) -> bool:
 	return true
 
 
+func get_city_garrison(city_name: String) -> int:
+	var total := 0
+	for army in armies:
+		if str(army.get("location", "")) == city_name and str(army.get("destination", "")).is_empty():
+			total += roundi(_number_or(army.get("soldiers", 0), 0.0))
+	return total
+
+func get_city_defense(city_name: String) -> int:
+	var garrison := get_city_garrison(city_name)
+	return clampi(roundi(float(garrison) / 1000.0 * 2.0), 0, 100)
+
 func recruit_army(city_name: String, soldiers: int) -> bool:
 	if country_state == null:
 		return false
