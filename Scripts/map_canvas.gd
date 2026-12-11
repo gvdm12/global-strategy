@@ -11,10 +11,11 @@ const CAPITALS_PATH := "res://Data/current_capitals.json"
 const PROFILES_PATH := "res://Data/world_country_profiles.json"
 const MAP_RENDERER_SCRIPT = preload("res://Scripts/map_renderer.gd")
 const LAND_PALETTE: Array[Color] = [
-	Color("#c7b58d"), Color("#b8c29a"), Color("#d0b998"), Color("#aebdba"),
-	Color("#c8c39c"), Color("#b5aa9a"), Color("#c9b29f"), Color("#a9bca1"),
-	Color("#d0c29f"), Color("#b5bdc8"), Color("#c6bda8"), Color("#aeb8a1"),
-	Color("#cbb49b"), Color("#b8c3b0"), Color("#d0c1a8"), Color("#b8aaa0")
+	Color("#d9bd8f"), Color("#b7c99d"), Color("#d8a98f"), Color("#a9c1d0"),
+	Color("#d6c69a"), Color("#c2b0a2"), Color("#c5c58f"), Color("#a9c5ad"),
+	Color("#d7b58d"), Color("#aebbd0"), Color("#c9b89a"), Color("#b4c4a4"),
+	Color("#d0a99b"), Color("#b4c6bd"), Color("#d6c1a7"), Color("#b9a9bd"),
+	Color("#c8b18b"), Color("#a9c0a0"), Color("#d4b28f"), Color("#a9b9c5")
 ]
 
 var zoom_level: float = 1.0
