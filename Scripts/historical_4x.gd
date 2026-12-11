@@ -120,6 +120,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		"building_upkeep": 0.0,
 		"provinces": scenario.get("provinces", []).duplicate(true),
 		"relations": relations,
+		"world_news": [],
 		"armies": [],
 		"next_army_id": 1,
 		"active_technology": "",
@@ -356,6 +357,46 @@ func choose_national_spirit(choice_id: String) -> bool:
 				relation["trust"] = mini(100, int(relation.get("trust", 50)) + 8)
 	campaign_changed.emit()
 	return true
+
+func improve_relations(target_id: String) -> bool:
+	var result := DIPLOMACY_SCRIPT.improve_relations(state, target_id)
+	if result:
+		campaign_changed.emit()
+	return result
+
+func insult_country(target_id: String) -> bool:
+	var result := DIPLOMACY_SCRIPT.insult(state, target_id)
+	if result:
+		campaign_changed.emit()
+	return result
+
+func declare_rivalry(target_id: String) -> bool:
+	var result := DIPLOMACY_SCRIPT.declare_rivalry(state, target_id)
+	if result:
+		campaign_changed.emit()
+	return result
+
+func file_territorial_claim(target_id: String, province_id: String) -> bool:
+	var result := DIPLOMACY_SCRIPT.file_territorial_claim(state, target_id, province_id)
+	if result:
+		campaign_changed.emit()
+	return result
+
+func offer_peace(target_id: String, province_ids: Array = [], reparations: float = 0.0) -> bool:
+	var result := DIPLOMACY_SCRIPT.offer_peace(state, target_id, province_ids, reparations)
+	if result:
+		campaign_changed.emit()
+	return result
+
+func respond_to_peace(target_id: String, accept: bool) -> bool:
+	var result := DIPLOMACY_SCRIPT.respond_to_peace(state, target_id, accept)
+	if result:
+		_sync_player_provinces()
+		campaign_changed.emit()
+	return result
+
+func world_news() -> Array:
+	return state.get("world_news", []).duplicate(true)
 
 func to_dictionary() -> Dictionary:
 	return {"initialized": initialized, "state": state.duplicate(true)}
