@@ -868,15 +868,26 @@ func _build_historical_4x() -> void:
 			factions_card.add_child(event_button)
 
 	factions_card.add_child(_label("До очередных выборов: %d мес. • политическое доверие: %d/100" % [int(campaign.get("months_to_election", 48)), int(campaign.get("government_trust", 50))], 10, "#d9c58f"))
+	factions_card.add_child(_label("Легитимность правительства: %.1f/100 • влияние армии: %.1f/100 • смен режима за кампанию: %d" % [float(campaign.get("political_legitimacy", 52.3)), float(campaign.get("military_influence", 30.0)), int(campaign.get("regime_change_count", 0))], 10, "#c7d0c8"))
+	if str(campaign.get("government_form", "parliamentary")) == "parliamentary":
+		var confidence_button := _button("ВОТУМ НЕДОВЕРИЯ ПРАВИТЕЛЬСТВУ")
+		confidence_button.disabled = int(parliament.get("opposition_seats", 0)) < 51 or not campaign.get("political_crisis", {}).is_empty()
+		confidence_button.tooltip_text = "Оппозиция может инициировать смену кабинета, если располагает не менее чем 51 местом из 100."
+		confidence_button.pressed.connect(_call_4x_no_confidence_vote)
+		factions_card.add_child(confidence_button)
 	var political_crisis: Dictionary = campaign.get("political_crisis", {})
 	if not political_crisis.is_empty():
 		factions_card.add_child(_label("ПОЛИТИЧЕСКИЙ КРИЗИС: %s • осталось %d мес." % [str(political_crisis.get("reason", "кризис правительства")), int(political_crisis.get("months_left", 0))], 11, "#e5a078"))
 		factions_card.add_child(_label("Выбери способ урегулирования кризиса. Если не принять решение вовремя, правительство потеряет власть.", 9, "#aebfbd"))
-		for crisis_action in [{"id":"coalition","name":"Сформировать коалицию • 12 золота"},{"id":"reforms","name":"Провести политические реформы • 18 золота"},{"id":"early_election","name":"Назначить досрочные выборы • 5 золота"}]:
+		for crisis_action in [{"id":"coalition","name":"Сформировать коалицию • 12 золота"},{"id":"reforms","name":"Конституционные реформы • 18 золота"},{"id":"early_election","name":"Досрочные выборы • 5 золота"},{"id":"emergency_transition","name":"Внеочередная смена режима • 20 золота"}]:
 			var crisis_button := _button(str(crisis_action["name"]))
-			var crisis_cost := 12.0 if str(crisis_action["id"]) == "coalition" else (18.0 if str(crisis_action["id"]) == "reforms" else 5.0)
-			crisis_button.disabled = float(resources.get("gold", 0.0)) < crisis_cost
-			crisis_button.pressed.connect(_resolve_4x_political_crisis.bind(str(crisis_action["id"])))
+			var crisis_id := str(crisis_action["id"])
+			var crisis_cost := 12.0 if crisis_id == "coalition" else (18.0 if crisis_id == "reforms" else (5.0 if crisis_id == "early_election" else 20.0))
+			var transition_locked := crisis_id == "emergency_transition" and (float(campaign.get("political_legitimacy", 52.3)) > 40.0 or float(campaign.get("military_influence", 30.0)) < 45.0)
+			crisis_button.disabled = float(resources.get("gold", 0.0)) < crisis_cost or transition_locked
+			if crisis_id == "emergency_transition":
+				crisis_button.tooltip_text = "Доступно только при легитимности не выше 40 и влиянии армии не ниже 45. Это абстрактное игровое событие, меняющее режим и внутренние показатели."
+			crisis_button.pressed.connect(_resolve_4x_political_crisis.bind(crisis_id))
 			factions_card.add_child(crisis_button)
 	else:
 		factions_card.add_child(_label("Правительство сохраняет поддержку. При резком падении доверия или поддержки фракций может начаться кризис.", 9, "#aebfbd"))
@@ -971,6 +982,10 @@ func _appoint_4x_minister(portfolio: String, candidate_id: String) -> void:
 
 func _resolve_4x_political_event(choice: String) -> void:
 	Historical4X.resolve_political_event(choice)
+	_refresh_4x_page()
+
+func _call_4x_no_confidence_vote() -> void:
+	Historical4X.call_vote_of_no_confidence()
 	_refresh_4x_page()
 
 func _resolve_4x_political_crisis(action: String) -> void:
