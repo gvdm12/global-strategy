@@ -809,8 +809,8 @@ func _build_historical_4x() -> void:
 	var dominant_ideology := str(campaign.get("dominant_ideology", "social_democracy"))
 	var government_ideology := str(campaign.get("government_ideology", "social_democracy"))
 	var movement := str(campaign.get("active_political_movement", ""))
-	ideology_card.add_child(_label("Курс правительства: %s • наиболее влиятельное течение: %s" % [government_ideology, dominant_ideology], 10, "#e4e9e1"))
-	ideology_card.add_child(_label("Давление политических движений: %.0f/100%s" % [float(campaign.get("movement_pressure", 0.0)), " • движение активно" if not movement.is_empty() else ""], 10, "#d9c58f"))
+	ideology_card.add_child(_label("Курс правительства: %s • наиболее влиятельное течение: %s" % [Politics4X.ideology_name(government_ideology), Politics4X.ideology_name(dominant_ideology)], 10, "#e4e9e1"))
+	ideology_card.add_child(_label("Давление политических движений: %.0f/100%s" % [float(campaign.get("movement_pressure", 0.0)), " • " + Politics4X.ideology_name(movement) if not movement.is_empty() else ""], 10, "#d9c58f"))
 	for ideology in Politics4X.ideology_definitions():
 		var ideology_id := str(ideology["id"])
 		ideology_card.add_child(_label("%s • %.1f%% — %s" % [str(ideology["name"]), float(ideology_support.get(ideology_id, 0.0)), str(ideology["description"])], 9, "#b8c8c6"))
