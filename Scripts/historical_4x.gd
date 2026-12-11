@@ -99,6 +99,8 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		"infrastructure_budget": 6.0,
 		"defense_budget": 8.0,
 		"social_budget": 4.0,
+		"construction_queue": [],
+		"next_project_id": 1,
 		"happiness": 55,
 		"government_trust": 50,
 		"population": 5.0,
@@ -198,6 +200,14 @@ func _check_outcome() -> void:
 			if str(province.get("id", "")) == player_capital_id and str(province.get("owner", "")) != str(state.get("player_id", "")):
 				state["outcome"] = "defeat"
 				return
+
+func queue_construction(province_id: String, building_id: String) -> bool:
+	if not initialized:
+		return false
+	var result := ECONOMY_SCRIPT.queue_construction(state, province_id, building_id)
+	if result:
+		campaign_changed.emit()
+	return result
 
 func set_tax_rate(value: float) -> bool:
 	if not initialized:
