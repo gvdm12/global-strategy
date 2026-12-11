@@ -383,6 +383,32 @@ func _build_world_ranking() -> void:
 		open_button.pressed.connect(_open_ranked_country.bind(str(state.get("map_name", ""))))
 		row.add_child(open_button)
 		economy_card.add_child(row)
+	var world_events := _card("МИРОВЫЕ СОБЫТИЯ • СОЮЗЫ И КОНФЛИКТЫ")
+	var active_world_conflicts := 0
+	for conflict in GameState.world_conflicts:
+		if str(conflict.get("status", "")) != "active":
+			continue
+		active_world_conflicts += 1
+		var first_state: Dictionary = GameState.world_states.get(str(conflict.get("a", "")), {})
+		var second_state: Dictionary = GameState.world_states.get(str(conflict.get("b", "")), {})
+		world_events.add_child(_label("%s — %s  •  счёт %+.0f" % [
+			str(first_state.get("name", "Государство")),
+			str(second_state.get("name", "Государство")),
+			_number_or(conflict.get("score", 0.0), 0.0)
+		], 11, "#e4c98c"))
+	var alliance_count := 0
+	var trade_count := 0
+	for pair_value in GameState.world_diplomacy.values():
+		if typeof(pair_value) != TYPE_DICTIONARY:
+			continue
+		var pair: Dictionary = pair_value
+		if bool(pair.get("alliance", false)):
+			alliance_count += 1
+		if bool(pair.get("trade", false)):
+			trade_count += 1
+	world_events.add_child(_label("Активных конфликтов: %d  •  Союзов между ИИ: %d  •  Торговых связей: %d" % [active_world_conflicts, alliance_count, trade_count], 11, "#b8c8c6"))
+	if active_world_conflicts == 0:
+		world_events.add_child(_label("Сейчас в мире нет активных конфликтов между другими государствами.", 10, "#9fb3b3"))
 	var note := _card("О ДАННЫХ")
 	note.add_child(_label("Экономический индекс — внутриигровая модель для сравнения государств, а не реальный ВВП. Население основано на справочных оценках и постепенно меняется в кампании.", 12, "#aebfbd"))
 
