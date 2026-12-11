@@ -185,6 +185,9 @@ static func _process_construction(state: Dictionary) -> void:
 					province["fort_level"] = mini(5, int(province.get("fort_level", 0)) + 1)
 				"barracks":
 					province["garrison"] = minf(150.0, float(province.get("garrison", 70.0)) + 15.0)
+				"military_base":
+					province["military_base"] = true
+					province["garrison"] = minf(180.0, float(province.get("garrison", 70.0)) + 30.0)
 			provinces[index] = province
 			state["last_construction_report"] = "Завершено строительство: %s — %s." % [str(province.get("name", province_id)), str(project.get("name", "объект"))]
 			break
@@ -200,7 +203,8 @@ static func queue_construction(state: Dictionary, province_id: String, building_
 		"port":{"name":"Морской порт","gold":38.0,"materials":24.0,"months":4,"upkeep":0.9},
 		"university":{"name":"Университет","gold":30.0,"materials":15.0,"months":3,"upkeep":0.7},
 		"fortification":{"name":"Укрепления","gold":26.0,"materials":18.0,"months":3,"upkeep":0.5},
-		"barracks":{"name":"Казармы","gold":24.0,"materials":16.0,"months":2,"upkeep":0.6}
+		"barracks":{"name":"Казармы","gold":24.0,"materials":16.0,"months":2,"upkeep":0.6},
+		"military_base":{"name":"Военная база","gold":48.0,"materials":32.0,"months":4,"upkeep":1.4}
 	}
 	if not catalog.has(building_id):
 		return false
