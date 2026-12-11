@@ -81,7 +81,12 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 				"ai_unrest": 35.0,
 				"ai_happiness": 65.0,
 				"ai_government_form": "parliamentary",
-				"ai_government_cooldown": 0
+				"ai_government_cooldown": 0,
+				"ai_factions": {"people":35.0,"merchants":30.0,"nobility":35.0},
+				"ai_ruling_faction": "people",
+				"ai_political_leader": "Народная коалиция",
+				"ai_months_to_election": 48,
+				"ai_political_crisis": false
 			})
 	var replaced_id := ""
 	if player.is_empty():
@@ -139,6 +144,10 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		"national_spirit": "national_unity",
 		"government_form": "parliamentary",
 		"government_change_cooldown": 0,
+		"ruling_faction": "people",
+		"political_leader": "Народная коалиция",
+		"months_to_election": 48,
+		"political_crisis": {},
 		"state_control": 45.0,
 		"national_spirit_choices": [],
 		"fired_events": [],
@@ -286,6 +295,9 @@ func set_government_form(value: String) -> bool:
 	var previous := str(state.get("government_form", "parliamentary"))
 	state["government_form"] = value
 	state["government_change_cooldown"] = 6
+	var new_ruling_faction := "people" if value == "parliamentary" else ("merchants" if value == "technocratic" else "nobility")
+	state["ruling_faction"] = new_ruling_faction
+	state["political_leader"] = POLITICS_SCRIPT._faction_leader_title(new_ruling_faction)
 	var factions: Dictionary = state.get("factions", {}).duplicate(true)
 	match value:
 		"parliamentary":
@@ -304,6 +316,14 @@ func set_government_form(value: String) -> bool:
 	state["world_news"] = news.slice(0, 60)
 	campaign_changed.emit()
 	return true
+
+func resolve_political_crisis(action: String) -> bool:
+	if not initialized:
+		return false
+	var result := POLITICS_SCRIPT.resolve_political_crisis(state, action)
+	if result:
+		campaign_changed.emit()
+	return result
 
 func resolve_social_tension(action: String) -> bool:
 	if not initialized:

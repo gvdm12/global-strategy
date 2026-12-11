@@ -547,6 +547,10 @@ func _build_historical_4x() -> void:
 		if ai_law_summary.is_empty():
 			ai_law_summary = "пока не приняты"
 		diplomacy.add_child(_label("Законы ИИ: " + ai_law_summary, 9, "#aebfbd"))
+		var ai_factions: Dictionary = relation.get("ai_factions", {})
+		diplomacy.add_child(_label("Фракции ИИ: народ %.0f%% • купцы %.0f%% • знать %.0f%% • правящая: %s • выборы через %d мес." % [float(ai_factions.get("people", 0.0)), float(ai_factions.get("merchants", 0.0)), float(ai_factions.get("nobility", 0.0)), str(relation.get("ai_political_leader", "Народная коалиция")), int(relation.get("ai_months_to_election", 48))], 9, "#aebfbd"))
+		if bool(relation.get("ai_political_crisis", false)):
+			diplomacy.add_child(_label("У ИИ политический кризис — кабинет пытается его урегулировать.", 9, "#e5a078"))
 		var target_id := str(relation.get("id", ""))
 		diplomacy.add_child(_label("Напряжённость: %d/100  •  Давление у границ: %d  •  Риск войны: %s" % [int(relation.get("tension", 0)), int(relation.get("border_pressure", 0)), "ВЫСОКИЙ" if bool(relation.get("war_risk", false)) else "низкий"], 9, "#e4c98c"))
 		diplomacy.add_child(_label("Соперничество: %s  •  Территориальные претензии: %d" % ["да" if bool(relation.get("rivalry", false)) else "нет", relation.get("claims", []).size()], 9, "#aebfbd"))
@@ -779,6 +783,25 @@ func _build_historical_4x() -> void:
 		form_button.disabled = government_locked or current_government == str(form["id"])
 		form_button.pressed.connect(_set_4x_government.bind(str(form["id"])))
 		government.add_child(form_button)
+	var factions_card := _card("ПАРТИИ, ФРАКЦИИ И ВЫБОРЫ")
+	var factions: Dictionary = campaign.get("factions", {})
+	var ruling_faction := str(campaign.get("ruling_faction", "people"))
+	var faction_names := {"people":"Народ","merchants":"Купцы","nobility":"Знать"}
+	factions_card.add_child(_label("Правящая коалиция: %s • Руководство: %s" % [str(faction_names.get(ruling_faction, ruling_faction)), str(campaign.get("political_leader", "Народная коалиция"))], 11, "#e4e9e1"))
+	factions_card.add_child(_label("Поддержка: народ %.0f%% • купцы %.0f%% • знать %.0f%%" % [float(factions.get("people", 0.0)), float(factions.get("merchants", 0.0)), float(factions.get("nobility", 0.0))], 10, "#c7d0c8"))
+	factions_card.add_child(_label("До очередных выборов: %d мес. • политическое доверие: %d/100" % [int(campaign.get("months_to_election", 48)), int(campaign.get("government_trust", 50))], 10, "#d9c58f"))
+	var political_crisis: Dictionary = campaign.get("political_crisis", {})
+	if not political_crisis.is_empty():
+		factions_card.add_child(_label("ПОЛИТИЧЕСКИЙ КРИЗИС: %s • осталось %d мес." % [str(political_crisis.get("reason", "кризис правительства")), int(political_crisis.get("months_left", 0))], 11, "#e5a078"))
+		factions_card.add_child(_label("Выбери способ урегулирования кризиса. Если не принять решение вовремя, правительство потеряет власть.", 9, "#aebfbd"))
+		for crisis_action in [{"id":"coalition","name":"Сформировать коалицию • 12 золота"},{"id":"reforms","name":"Провести политические реформы • 18 золота"},{"id":"early_election","name":"Назначить досрочные выборы • 5 золота"}]:
+			var crisis_button := _button(str(crisis_action["name"]))
+			var crisis_cost := 12.0 if str(crisis_action["id"]) == "coalition" else (18.0 if str(crisis_action["id"]) == "reforms" else 5.0)
+			crisis_button.disabled = float(resources.get("gold", 0.0)) < crisis_cost
+			crisis_button.pressed.connect(_resolve_4x_political_crisis.bind(str(crisis_action["id"])))
+			factions_card.add_child(crisis_button)
+	else:
+		factions_card.add_child(_label("Правительство сохраняет поддержку. При резком падении доверия или поддержки фракций может начаться кризис.", 9, "#aebfbd"))
 	var response := _card("УРЕГУЛИРОВАНИЕ ОБЩЕСТВЕННОЙ НАПРЯЖЁННОСТИ")
 	response.add_child(_label("Меры стоят золота и уменьшают недовольство в принадлежащих стране провинциях. Эффект отражается на счастье, доверии и новостях.", 9, "#aebfbd"))
 	for action in [{"id":"dialogue","name":"Общественный диалог • 8 золота","tip":"Снизить недовольство, немного повысить доверие и счастье."},{"id":"social_package","name":"Социальный пакет • 18 золота","tip":"Сильнее снизить недовольство и повысить счастье; укрепить стабильность."},{"id":"administrative_reform","name":"Административная реформа • 12 золота","tip":"Умеренно снизить недовольство и повысить доверие к учреждениям."}]:
@@ -858,6 +881,10 @@ func _resolve_4x_event(option_index: int) -> void:
 
 func _set_4x_government(form_id: String) -> void:
 	Historical4X.set_government_form(form_id)
+	_refresh_4x_page()
+
+func _resolve_4x_political_crisis(action: String) -> void:
+	Historical4X.resolve_political_crisis(action)
 	_refresh_4x_page()
 
 func _resolve_4x_social_tension(action: String) -> void:

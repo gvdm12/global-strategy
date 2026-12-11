@@ -52,6 +52,9 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		var ai_laws: Array = relation.get("ai_active_laws", [])
 		var ai_unrest := clampf(float(relation.get("ai_unrest", 35.0)), 0.0, 100.0)
 		var ai_happiness := clampf(float(relation.get("ai_happiness", 65.0)), 0.0, 100.0)
+		var ai_factions: Dictionary = relation.get("ai_factions", {"people":35.0,"merchants":30.0,"nobility":35.0})
+		var ai_ruling_faction := str(relation.get("ai_ruling_faction", "people"))
+		var ai_election_countdown := maxi(0, int(relation.get("ai_months_to_election", 48)) - 1)
 		var ai_tax_efficiency := 1.0 + (0.08 if ai_laws.has("tax_reform") else 0.0)
 		var income := gold_output + population * (0.12 + ai_tax_rate * 0.006) * ai_tax_efficiency + industry * 0.018
 		if bool(relation.get("trade", false)):
@@ -197,6 +200,53 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 			unrest_delta -= 0.25
 		ai_unrest = clampf(ai_unrest + unrest_delta, 0.0, 100.0)
 		ai_happiness = clampf(100.0 - ai_unrest, 0.0, 100.0)
+		var ai_faction_total := 0.0
+		for faction_id in ["people", "merchants", "nobility"]:
+			var faction_support := float(ai_factions.get(faction_id, 33.3))
+			if faction_id == "people":
+				faction_support += (ai_happiness - 50.0) * 0.012 - ai_unrest * 0.008 - maxf(0.0, ai_tax_rate - 20.0) * 0.02
+			elif faction_id == "merchants":
+				faction_support += (20.0 - ai_tax_rate) * 0.018 + (0.2 if ai_laws.has("free_trade") else 0.0)
+			else:
+				faction_support += (0.2 if ai_government == "authoritarian" else -0.05)
+			ai_factions[faction_id] = maxf(0.0, faction_support)
+			ai_faction_total += float(ai_factions[faction_id])
+		if ai_faction_total > 0.0:
+			for faction_id in ["people", "merchants", "nobility"]:
+				ai_factions[faction_id] = roundf(float(ai_factions[faction_id]) * 100.0 / ai_faction_total)
+		if ai_election_countdown == 0:
+			var election_winner := "people"
+			for faction_id in ["merchants", "nobility"]:
+				if float(ai_factions.get(faction_id, 0.0)) > float(ai_factions.get(election_winner, 0.0)):
+					election_winner = faction_id
+			ai_ruling_faction = election_winner
+			ai_election_countdown = 48
+			action += " • проведены выборы"
+		if (float(ai_factions.get(ai_ruling_faction, 0.0)) < 18.0 or ai_unrest > 82.0) and not bool(relation.get("ai_political_crisis", false)):
+			if treasury > 18.0:
+				var ai_new_ruling := "people"
+				for faction_id in ["merchants", "nobility"]:
+					if float(ai_factions.get(faction_id, 0.0)) > float(ai_factions.get(ai_new_ruling, 0.0)):
+						ai_new_ruling = faction_id
+				ai_ruling_faction = ai_new_ruling
+				ai_government = "parliamentary" if ai_new_ruling == "people" else ("technocratic" if ai_new_ruling == "merchants" else "authoritarian")
+				treasury -= 8.0
+				ai_unrest = maxf(0.0, ai_unrest - 8.0)
+				action += " • сформировано новое правительство после кризиса"
+			else:
+				relation["ai_political_crisis"] = true
+				action += " • начался политический кризис"
+		elif bool(relation.get("ai_political_crisis", false)) and treasury > 10.0:
+			var crisis_winner := "people"
+			for faction_id in ["merchants", "nobility"]:
+				if float(ai_factions.get(faction_id, 0.0)) > float(ai_factions.get(crisis_winner, 0.0)):
+					crisis_winner = faction_id
+			ai_ruling_faction = crisis_winner
+			ai_government = "parliamentary" if crisis_winner == "people" else ("technocratic" if crisis_winner == "merchants" else "authoritarian")
+			treasury -= 6.0
+			ai_unrest = maxf(0.0, ai_unrest - 12.0)
+			relation["ai_political_crisis"] = false
+			action += " • политический кризис урегулирован сменой кабинета"
 		var research_progress := float(relation.get("ai_research_progress", 0.0)) + science
 		var completed_techs: Array = relation.get("ai_completed_technologies", [])
 		if research_progress >= 80.0:
@@ -212,6 +262,10 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		relation["ai_happiness"] = ai_happiness
 		relation["ai_government_form"] = ai_government
 		relation["ai_government_cooldown"] = ai_government_cooldown
+		relation["ai_factions"] = ai_factions
+		relation["ai_ruling_faction"] = ai_ruling_faction
+		relation["ai_months_to_election"] = ai_election_countdown
+		relation["ai_political_leader"] = "Народная коалиция" if ai_ruling_faction == "people" else ("Технократическая коалиция" if ai_ruling_faction == "merchants" else "Кабинет знати")
 		relation["ai_food"] = food_stock
 		relation["ai_industry"] = industry
 		relation["ai_science"] = science
