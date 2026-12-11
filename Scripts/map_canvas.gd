@@ -764,10 +764,10 @@ func _refresh_historical_province_shapes() -> void:
 		if typeof(province_value) != TYPE_DICTIONARY:
 			continue
 		var province: Dictionary = province_value
-		var owner := str(province.get("owner", ""))
-		if not by_owner.has(owner):
-			by_owner[owner] = []
-		by_owner[owner].append(province)
+		var original_owner := str(province.get("province_of", province.get("owner", "")))
+		if not by_owner.has(original_owner):
+			by_owner[original_owner] = []
+		by_owner[original_owner].append(province)
 	for owner_id in by_owner.keys():
 		var iso3 := str(HISTORICAL_ISO3.get(str(owner_id), ""))
 		if iso3.is_empty():
