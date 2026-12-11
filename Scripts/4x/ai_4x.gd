@@ -339,6 +339,8 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 			ai_ruling_faction = election_winner
 			ai_election_countdown = 48
 			action += " • проведены выборы"
+		var ai_military_influence := float(relation.get("ai_military_influence", 28.0))
+		ai_military_influence = clampf(ai_military_influence + (0.35 if status == "war" else -0.12) + (0.1 if ai_laws.has("conscription") else 0.0), 0.0, 100.0)
 		if (float(ai_factions.get(ai_ruling_faction, 0.0)) < 18.0 or ai_unrest > 82.0) and not bool(relation.get("ai_political_crisis", false)):
 			if treasury > 18.0:
 				var ai_new_ruling := "people"
@@ -354,16 +356,22 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 				relation["ai_political_crisis"] = true
 				action += " • начался политический кризис"
 		elif bool(relation.get("ai_political_crisis", false)) and treasury > 10.0:
-			var crisis_winner := "people"
-			for faction_id in ["merchants", "nobility"]:
-				if float(ai_factions.get(faction_id, 0.0)) > float(ai_factions.get(crisis_winner, 0.0)):
-					crisis_winner = faction_id
-			ai_ruling_faction = crisis_winner
-			ai_government = "parliamentary" if crisis_winner == "people" else ("technocratic" if crisis_winner == "merchants" else "authoritarian")
-			treasury -= 6.0
-			ai_unrest = maxf(0.0, ai_unrest - 12.0)
+			if ai_military_influence >= 70.0 and ai_unrest >= 75.0 and trust < 30:
+				ai_government = "authoritarian"
+				ai_ruling_faction = "nobility"
+				ai_unrest = minf(100.0, ai_unrest + 2.0)
+				action += " • произошла внеочередная смена режима"
+			else:
+				var crisis_winner := "people"
+				for faction_id in ["merchants", "nobility"]:
+					if float(ai_factions.get(faction_id, 0.0)) > float(ai_factions.get(crisis_winner, 0.0)):
+						crisis_winner = faction_id
+				ai_ruling_faction = crisis_winner
+				ai_government = "parliamentary" if crisis_winner == "people" else ("technocratic" if crisis_winner == "merchants" else "authoritarian")
+				treasury -= 6.0
+				ai_unrest = maxf(0.0, ai_unrest - 12.0)
+				action += " • политический кризис урегулирован сменой кабинета"
 			relation["ai_political_crisis"] = false
-			action += " • политический кризис урегулирован сменой кабинета"
 		var research_progress := float(relation.get("ai_research_progress", 0.0)) + science
 		var completed_techs: Array = relation.get("ai_completed_technologies", [])
 		if research_progress >= 80.0:
@@ -378,6 +386,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		relation["ai_unrest"] = ai_unrest
 		relation["ai_happiness"] = ai_happiness
 		relation["ai_government_form"] = ai_government
+		relation["ai_military_influence"] = ai_military_influence
 		relation["ai_government_cooldown"] = ai_government_cooldown
 		relation["ai_factions"] = ai_factions
 		relation["ai_ideology_support"] = ai_ideology_support
