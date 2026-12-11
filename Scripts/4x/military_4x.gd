@@ -99,13 +99,18 @@ static func process_month(state: Dictionary, data: Dictionary) -> void:
 static func _resolve_province_battle(state: Dictionary, army: Dictionary, target: Dictionary, destination: String, data: Dictionary) -> void:
 	var unit := _find_unit(data, str(army.get("unit_id", "infantry")))
 	var technology_modifiers: Dictionary = state.get("technology_modifiers", {})
+	var law_modifiers: Dictionary = state.get("law_modifiers", {})
+	var player_id := str(state.get("player_id", ""))
+	var player_military_quality := float(law_modifiers.get("military_quality", 0.0))
+	var attacker_quality := player_military_quality if str(army.get("owner", "")) == player_id else 0.0
+	var defender_quality := player_military_quality if str(target.get("owner", "")) == player_id else 0.0
 	var attacker := {
-		"attack":float(unit.get("attack", 12.0)) * (1.0 + float(technology_modifiers.get("military_attack", 0.0))),
+		"attack":float(unit.get("attack", 12.0)) * (1.0 + float(technology_modifiers.get("military_attack", 0.0)) + attacker_quality),
 		"strength":float(army.get("strength", 100.0)),
 		"morale":float(army.get("morale", 60))
 	}
 	var defender := {
-		"defense":(10.0 + float(target.get("fort_level", 0)) * 4.0) * (1.0 + float(technology_modifiers.get("military_defense", 0.0))),
+		"defense":(10.0 + float(target.get("fort_level", 0)) * 4.0) * (1.0 + float(technology_modifiers.get("military_defense", 0.0)) + defender_quality),
 		"strength":float(target.get("garrison", 70.0)),
 		"morale":65
 	}
