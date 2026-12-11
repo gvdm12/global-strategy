@@ -4,15 +4,15 @@ const MAIN_MENU_SCENE := "res://MainMenu.tscn"
 const CITIES_PATH := "res://Data/world_cities.json"
 const MAP_CANVAS_SCRIPT = preload("res://Scripts/map_canvas.gd")
 const BUILDING_OPTIONS: Array[Dictionary] = [
-	{"id":"road", "name":"Дороги и транспорт", "category":"Инфраструктура", "cost":120.0, "description":"Повышает инфраструктуру и доступность городов."},
-	{"id":"housing", "name":"Жилой квартал", "category":"Для населения", "cost":150.0, "description":"Улучшает жилищные условия и настроение жителей."},
-	{"id":"hospital", "name":"Больница", "category":"Для населения", "cost":190.0, "description":"Повышает качество медицинской помощи."},
-	{"id":"school", "name":"Школа", "category":"Образование", "cost":130.0, "description":"Развивает базовое образование."},
-	{"id":"university", "name":"Университет", "category":"Образование и наука", "cost":260.0, "description":"Ускоряет развитие человеческого капитала."},
-	{"id":"factory", "name":"Промышленное предприятие", "category":"Экономика", "cost":280.0, "description":"Увеличивает промышленный потенциал."},
-	{"id":"power", "name":"Энергетический объект", "category":"Инфраструктура", "cost":240.0, "description":"Укрепляет энергетическую инфраструктуру."},
-	{"id":"research", "name":"Научный центр", "category":"Наука", "cost":230.0, "description":"Поддерживает научные исследования."},
-	{"id":"civil_protection", "name":"Центр гражданской защиты", "category":"Безопасность населения", "cost":210.0, "description":"Поддерживает готовность служб помощи и защиту жителей."}
+	{"id":"road", "name":"Дороги и транспорт", "category":"Инфраструктура", "cost":120.0, "income":1.0, "upkeep":0.4, "description":"Повышает инфраструктуру и доступность городов."},
+	{"id":"housing", "name":"Жилой квартал", "category":"Для населения", "cost":150.0, "income":1.8, "upkeep":0.5, "description":"Улучшает жилищные условия и настроение жителей."},
+	{"id":"hospital", "name":"Больница", "category":"Для населения", "cost":190.0, "income":0.0, "upkeep":1.0, "description":"Повышает качество медицинской помощи."},
+	{"id":"school", "name":"Школа", "category":"Образование", "cost":130.0, "income":0.0, "upkeep":0.6, "description":"Развивает базовое образование."},
+	{"id":"university", "name":"Университет", "category":"Образование и наука", "cost":260.0, "income":0.7, "upkeep":1.2, "description":"Ускоряет развитие человеческого капитала."},
+	{"id":"factory", "name":"Промышленное предприятие", "category":"Экономика", "cost":280.0, "income":5.0, "upkeep":1.5, "description":"Увеличивает промышленный потенциал."},
+	{"id":"power", "name":"Энергетический объект", "category":"Инфраструктура", "cost":240.0, "income":2.8, "upkeep":0.8, "description":"Укрепляет энергетическую инфраструктуру."},
+	{"id":"research", "name":"Научный центр", "category":"Наука", "cost":230.0, "income":0.3, "upkeep":0.9, "description":"Поддерживает научные исследования."},
+	{"id":"civil_protection", "name":"Центр гражданской защиты", "category":"Безопасность населения", "cost":210.0, "income":0.0, "upkeep":0.5, "description":"Поддерживает готовность служб помощи и защиту жителей."}
 ]
 
 var page_title: Label
@@ -30,6 +30,10 @@ var available_cities: Array[String] = []
 var city_populations: Dictionary = {}
 var navigation_buttons: Array[Button] = []
 var map_mode_buttons: Array[Button] = []
+var turn_timer: Timer
+var turn_speed := 1
+var auto_turn_button: Button
+var speed_button: Button
 
 func _number_or(value: Variant, fallback: float) -> float:
 	var value_type := typeof(value)
@@ -118,10 +122,22 @@ func _build_interface() -> void:
 	top_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	top_stats.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header_row.add_child(top_stats)
-	var advance_button := _button("▶  Следующий месяц")
-	advance_button.custom_minimum_size = Vector2(158, 38)
-	advance_button.pressed.connect(func(): GameState.advance_month())
+	var advance_button := _button("▶  Следующий день")
+	advance_button.custom_minimum_size = Vector2(142, 38)
+	advance_button.pressed.connect(func(): GameState.advance_day())
 	header_row.add_child(advance_button)
+	auto_turn_button = _button("АВТО: ВЫКЛ")
+	auto_turn_button.custom_minimum_size = Vector2(104, 38)
+	auto_turn_button.pressed.connect(_toggle_auto_turns)
+	header_row.add_child(auto_turn_button)
+	speed_button = _button("x1")
+	speed_button.custom_minimum_size = Vector2(48, 38)
+	speed_button.pressed.connect(_cycle_turn_speed)
+	header_row.add_child(speed_button)
+	turn_timer = Timer.new()
+	turn_timer.wait_time = 1.0
+	turn_timer.timeout.connect(func(): GameState.advance_day())
+	add_child(turn_timer)
 
 	# Left-side navigation, like a grand-strategy map toolbar.
 	var navigation_panel := PanelContainer.new()
@@ -138,7 +154,7 @@ func _build_interface() -> void:
 	navigation.add_theme_constant_override("separation", 5)
 	navigation_panel.add_child(navigation)
 	navigation.add_child(_label("ГОСУДАРСТВО", 11, "#91b8bd"))
-	for page in ["Обзор", "Рейтинг", "Политика", "Экономика", "Города", "Регионы", "Строительство", "Дипломатия", "Исследования"]:
+	for page in ["Обзор", "Рейтинг", "Политика", "Экономика", "Города", "Регионы", "Строительство", "Армия", "Дипломатия", "Исследования"]:
 		var nav_button := _button(page)
 		nav_button.toggle_mode = true
 		nav_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -287,6 +303,8 @@ func _show_page(page: String) -> void:
 			_build_regions()
 		"Строительство":
 			_build_construction()
+		"Армия":
+			_build_army()
 		"Дипломатия":
 			_build_diplomacy()
 		"Исследования":
@@ -441,7 +459,7 @@ func _build_cities() -> void:
 		var city_building_list: Array = GameState.city_buildings.get(city, [])
 		var city_level := 1 + int(city_building_list.size() / 3)
 		city_card.add_child(_label("Население: %s человек" % _format_number(population), 13, "#e4e9e1"))
-		city_card.add_child(_label("Уровень развития: %d   •   Построек: %d" % [city_level, city_building_list.size()], 12, "#b8c8c6"))
+		city_card.add_child(_label("Уровень развития: %d   •   Слоты: %d/%d" % [city_level, city_building_list.size(), GameState.get_city_building_slots(city)], 12, "#b8c8c6"))
 		if city_building_list.size() > 0:
 			var building_names: Array[String] = []
 			for item in city_building_list:
@@ -456,7 +474,9 @@ func _build_cities() -> void:
 
 func _build_construction() -> void:
 	var card := _card("СТРОИТЕЛЬСТВО И УЛУЧШЕНИЯ")
-	card.add_child(_label("Выбранный город: " + selected_city, 15, "#e4e9e1"))
+	var existing_buildings: Array = GameState.city_buildings.get(selected_city, [])
+	var slots := GameState.get_city_building_slots(selected_city)
+	card.add_child(_label("Выбранный город: %s  •  Слоты: %d/%d" % [selected_city, existing_buildings.size(), slots], 15, "#e4e9e1"))
 	var city_select := OptionButton.new()
 	for city in available_cities:
 		city_select.add_item(city)
@@ -470,10 +490,11 @@ func _build_construction() -> void:
 		row.add_theme_constant_override("separation", 10)
 		var details := VBoxContainer.new()
 		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		details.add_child(_label(str(building["name"]) + "  •  %.0f млн" % _number_or(building.get("cost", 0), 0.0), 14, "#e4e9e1"))
+		details.add_child(_label(str(building["name"]) + "  •  Цена %.0f млн  •  Доход +%.1f/мес.  •  Содержание %.1f/мес." % [_number_or(building.get("cost", 0), 0.0), _number_or(building.get("income", 0), 0.0), _number_or(building.get("upkeep", 0), 0.0)], 11, "#e4e9e1"))
 		details.add_child(_label(str(building["description"]), 11, "#9fb3b3"))
 		row.add_child(details)
 		var build_button := _button("ПОСТРОИТЬ")
+		build_button.disabled = existing_buildings.size() >= slots
 		build_button.pressed.connect(_on_build_requested.bind(building.duplicate(true)))
 		row.add_child(build_button)
 		card.add_child(row)
@@ -482,7 +503,7 @@ func _build_construction() -> void:
 		built.add_child(_label("Пока нет построенных объектов.", 13, "#aebfbd"))
 	else:
 		for item in GameState.buildings:
-			built.add_child(_label("%s — %s" % [str(item.get("city", "")), str(item.get("name", ""))], 13, "#e4e9e1"))
+			built.add_child(_label("%s — %s  •  +%.1f млн/мес." % [str(item.get("city", "")), str(item.get("name", "")), _number_or(item.get("income", 0), 0.0)], 12, "#e4e9e1"))
 
 func _build_diplomacy() -> void:
 	var card := _card("МЕЖДУНАРОДНЫЕ ОТНОШЕНИЯ")
@@ -678,6 +699,77 @@ func _build_regions() -> void:
 		region_card.add_child(transfer_row)
 		region_card.add_child(_label("Инвестиций: %d" % roundi(_number_or(region.get("investments", 0), 0.0)), 9, "#9fb3b3"))
 
+
+func _build_army() -> void:
+	var summary := _card("ВОЕННОЕ УПРАВЛЕНИЕ")
+	var total_soldiers := 0
+	for army in GameState.armies:
+		total_soldiers += roundi(_number_or(army.get("soldiers", 0), 0.0))
+	summary.add_child(_label("Армий: %d  •  Личный состав: %s  •  Содержание: %.1f млн/месяц" % [GameState.armies.size(), _format_number(total_soldiers), float(total_soldiers) / 1000.0 * 1.2], 12, "#e4e9e1"))
+	summary.add_child(_label("Абстрактная игровая модель: гарнизоны защищают города, передислокация между ними занимает 3 игровых дня.", 11, "#aebfbd"))
+	var recruit := _card("ФОРМИРОВАНИЕ АРМИИ")
+	var city_select := OptionButton.new()
+	for city in available_cities:
+		city_select.add_item(city)
+	city_select.select(maxi(0, available_cities.find(selected_city)))
+	recruit.add_child(city_select)
+	var size_select := OptionButton.new()
+	var sizes := [1000, 3000, 5000, 10000, 20000]
+	for amount in sizes:
+		size_select.add_item("%s военнослужащих" % _format_number(amount))
+	recruit.add_child(size_select)
+	var recruit_button := _button("СФОРМИРОВАТЬ АРМИЮ")
+	recruit_button.pressed.connect(func():
+		if city_select.selected >= 0 and size_select.selected >= 0:
+			GameState.recruit_army(available_cities[city_select.selected], sizes[size_select.selected])
+	)
+	recruit.add_child(recruit_button)
+	var forces := _card("АРМИИ И ПЕРЕДИСЛОКАЦИЯ")
+	if GameState.armies.is_empty():
+		forces.add_child(_label("Армий пока нет. Сформируй первую армию в одном из городов.", 12, "#aebfbd"))
+	else:
+		for army in GameState.armies:
+			var row := VBoxContainer.new()
+			row.add_child(_label("%s  •  %s военнослужащих  •  Мораль %d/100" % [str(army.get("name", "Армия")), _format_number(roundi(_number_or(army.get("soldiers", 0), 0.0))), roundi(_number_or(army.get("morale", 70), 70.0))], 12, "#e4e9e1"))
+			var controls := HBoxContainer.new()
+			var destination := OptionButton.new()
+			destination.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			for city in available_cities:
+				destination.add_item(city)
+			var current_location := str(army.get("location", ""))
+			destination.select(maxi(0, available_cities.find(current_location)))
+			controls.add_child(destination)
+			var move := _button("ПЕРЕБРОСИТЬ")
+			move.pressed.connect(func():
+				if destination.selected >= 0:
+					GameState.move_army(int(army.get("id", -1)), available_cities[destination.selected])
+			)
+			controls.add_child(move)
+			var disband := _button("РАСФОРМИРОВАТЬ")
+			disband.pressed.connect(GameState.disband_army.bind(int(army.get("id", -1))))
+			controls.add_child(disband)
+			row.add_child(controls)
+			var destination_name := str(army.get("destination", ""))
+			var status := "Местоположение: " + current_location if destination_name.is_empty() else "В пути к %s • осталось %d дней" % [destination_name, roundi(_number_or(army.get("movement_days", 0), 0.0))]
+			row.add_child(_label(status, 10, "#9fb3b3"))
+			forces.add_child(row)
+
+func _toggle_auto_turns() -> void:
+	if turn_timer == null:
+		return
+	if turn_timer.is_stopped():
+		turn_timer.start()
+		auto_turn_button.text = "Ⅱ АВТО"
+	else:
+		turn_timer.stop()
+		auto_turn_button.text = "АВТО: ВЫКЛ"
+
+func _cycle_turn_speed() -> void:
+	turn_speed = 1 if turn_speed == 5 else (2 if turn_speed == 1 else 5)
+	speed_button.text = "x%d" % turn_speed
+	if turn_timer != null:
+		turn_timer.wait_time = 1.0 / float(turn_speed)
+
 func _build_research() -> void:
 	var card := _card("ТЕХНОЛОГИИ И ИССЛЕДОВАНИЯ")
 	card.add_child(_label("Начни исследование. Прогресс увеличивается каждый игровой месяц.", 13, "#aebfbd"))
@@ -725,7 +817,7 @@ func _select_map_mode(mode: String) -> void:
 func _refresh_header() -> void:
 	if top_stats == null:
 		return
-	date_label.text = "ГОД %d • %02d МЕСЯЦ • ХОД %d" % [GameState.current_year, GameState.current_month, GameState.current_turn]
+	date_label.text = "%02d.%02d.%d  •  ХОД %d" % [GameState.current_day, GameState.current_month, GameState.current_year, GameState.current_turn]
 	top_stats.text = "КАЗНА %.0f млн   •   БЮДЖЕТ %+.1f   •   НАСЕЛЕНИЕ %s" % [GameState.country_state.treasury, GameState.monthly_income - GameState.monthly_expenses, _format_number(GameState.country_state.population)]
 
 func _refresh_log() -> void:
