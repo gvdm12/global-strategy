@@ -874,8 +874,9 @@ func _build_historical_4x() -> void:
 	factions_card.add_child(_label("До очередных выборов: %d мес. • политическое доверие: %d/100" % [int(campaign.get("months_to_election", 48)), int(campaign.get("government_trust", 50))], 10, "#d9c58f"))
 	factions_card.add_child(_label("Легитимность правительства: %.1f/100 • влияние армии: %.1f/100 • смен режима за кампанию: %d" % [float(campaign.get("political_legitimacy", 52.3)), float(campaign.get("military_influence", 30.0)), int(campaign.get("regime_change_count", 0))], 10, "#c7d0c8"))
 	if str(campaign.get("government_form", "parliamentary")) == "parliamentary":
+		var active_crisis_for_vote: Dictionary = campaign.get("political_crisis", {})
 		var confidence_button := _button("ВОТУМ НЕДОВЕРИЯ ПРАВИТЕЛЬСТВУ")
-		confidence_button.disabled = int(parliament.get("opposition_seats", 0)) < 51 or not campaign.get("political_crisis", {}).is_empty()
+		confidence_button.disabled = int(parliament.get("opposition_seats", 0)) < 51 or not active_crisis_for_vote.is_empty()
 		confidence_button.tooltip_text = "Оппозиция может инициировать смену кабинета, если располагает не менее чем 51 местом из 100."
 		confidence_button.pressed.connect(_call_4x_no_confidence_vote)
 		factions_card.add_child(confidence_button)
