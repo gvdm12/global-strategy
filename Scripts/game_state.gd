@@ -525,7 +525,7 @@ func build_in_region(region_id: String, building: Dictionary) -> bool:
 	region_states[region_id] = region
 	buildings.append(entry)
 	match str(building.get("id", "")):
-		"road", "power", "port":
+		"road", "power":
 			region["infrastructure"] = mini(100, roundi(_number_or(region.get("infrastructure", 40), 40.0)) + 3)
 		"port":
 			region["industry"] = mini(100, roundi(_number_or(region.get("industry", 40), 40.0)) + 2)
