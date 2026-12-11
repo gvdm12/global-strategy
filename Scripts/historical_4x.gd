@@ -120,6 +120,11 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		for province in state["provinces"]:
 			if str(province.get("owner", "")) == replaced_id:
 				province["owner"] = player_id
+	for province_value in state.get("provinces", []):
+		if typeof(province_value) == TYPE_DICTIONARY:
+			var province: Dictionary = province_value
+			province["province_of"] = str(province.get("owner", ""))
+			province["original_owner"] = str(province.get("owner", ""))
 	initialized = true
 	MILITARY_SCRIPT.initialize_armies(state)
 	_sync_player_provinces()
