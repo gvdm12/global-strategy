@@ -425,6 +425,12 @@ func _build_historical_4x() -> void:
 	overview.add_child(_label("Золото: %.1f   •   Продовольствие: %.1f   •   Материалы: %.1f   •   Наука: %.1f" % [float(resources.get("gold", 0.0)), float(resources.get("food", 0.0)), float(resources.get("materials", 0.0)), float(campaign.get("science", 0.0))], 10, "#c7d0c8"))
 	var economy: Dictionary = campaign.get("last_economy", {})
 	overview.add_child(_label("Последний баланс: %+.1f  •  Доход: %.1f  •  Содержание: %.1f" % [float(economy.get("balance", 0.0)), float(economy.get("income", 0.0)), float(economy.get("upkeep", 0.0))], 10, "#c7d0c8"))
+	var military_report := str(campaign.get("last_military_report", ""))
+	if not military_report.is_empty():
+		overview.add_child(_label("ВОЕННЫЙ ОТЧЁТ: " + military_report, 10, "#e5c98d"))
+	var event_report := str(campaign.get("last_event_report", ""))
+	if not event_report.is_empty():
+		overview.add_child(_label("ПОСЛЕДНЕЕ РЕШЕНИЕ: " + event_report, 10, "#c7d0c8"))
 	var event_data: Dictionary = campaign.get("pending_event", {})
 	if not event_data.is_empty():
 		var event_card := _card("СОБЫТИЕ • " + str(event_data.get("name", ""))
