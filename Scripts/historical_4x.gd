@@ -75,7 +75,13 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 				"ai_completed_technologies": [],
 				"ai_strategy": "balanced",
 				"ai_last_action": "Ожидание первого месячного решения",
-				"ai_mobilization": 0
+				"ai_mobilization": 0,
+				"ai_tax_rate": 15.0,
+				"ai_active_laws": [],
+				"ai_unrest": 35.0,
+				"ai_happiness": 65.0,
+				"ai_government_form": "parliamentary",
+				"ai_government_cooldown": 0
 			})
 	var replaced_id := ""
 	if player.is_empty():
