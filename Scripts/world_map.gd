@@ -144,12 +144,17 @@ func _create_map_controls() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
 	controls.add_child(column)
-	for entry in [{"text":"+","action":_zoom_in},{"text":"−","action":_zoom_out},{"text":"◎","action":_reset_map}]:
+	for button_text in ["+", "−", "◎"]:
 		var button := Button.new()
-		button.text = str(entry["text"])
+		button.text = str(button_text)
 		button.custom_minimum_size = Vector2(34, 34)
 		UI.apply_button(button, "quiet", 15)
-		button.pressed.connect(entry["action"])
+		if button_text == "+":
+			button.pressed.connect(_zoom_in)
+		elif button_text == "−":
+			button.pressed.connect(_zoom_out)
+		else:
+			button.pressed.connect(_reset_map)
 		column.add_child(button)
 
 func _on_country_selected(country_name: String) -> void:
