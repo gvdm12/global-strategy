@@ -533,13 +533,37 @@ func _process_construction_queue() -> void:
 			construction_queue[index] = project
 	for project in completed:
 		var building: Dictionary = project.get("building", {})
-		var city := str(project.get("city", ""))
-		if not city_buildings.has(city):
-			city_buildings[city] = []
-		city_buildings[city].append(building)
-		buildings.append(building)
-		_apply_building_effect(str(building.get("id", "")))
-		_add_log("Завершено строительство: %s — %s." % [city, str(building.get("name", "объект"))])
+		if str(project.get("target_type", "city")) == "region":
+			var region_id := str(project.get("region_id", ""))
+			if region_states.has(region_id):
+				var region: Dictionary = region_states[region_id]
+				var region_buildings: Array = region.get("buildings", [])
+				region_buildings.append(building)
+				region["buildings"] = region_buildings
+				match str(building.get("id", "")):
+					"road", "power":
+						region["infrastructure"] = mini(100, roundi(_number_or(region.get("infrastructure", 40), 40.0)) + 3)
+					"port":
+						region["industry"] = mini(100, roundi(_number_or(region.get("industry", 40), 40.0)) + 2)
+					"farm":
+						region["agriculture"] = mini(100, roundi(_number_or(region.get("agriculture", 40), 40.0)) + 4)
+					"factory":
+						region["industry"] = mini(100, roundi(_number_or(region.get("industry", 40), 40.0)) + 3)
+					"school", "university", "research":
+						region["development"] = mini(100, roundi(_number_or(region.get("development", 40), 40.0)) + 3)
+					"hospital", "housing":
+						region["happiness"] = mini(100, roundi(_number_or(region.get("happiness", 55), 55.0)) + 2)
+				region_states[region_id] = region
+				buildings.append(building)
+				_add_log("Завершено строительство в провинции %s: %s." % [str(region.get("name", "")), str(building.get("name", "объект"))])
+		else:
+			var city := str(project.get("city", ""))
+			if not city_buildings.has(city):
+				city_buildings[city] = []
+			city_buildings[city].append(building)
+			buildings.append(building)
+			_apply_building_effect(str(building.get("id", "")))
+			_add_log("Завершено строительство: %s — %s." % [city, str(building.get("name", "объект"))])
 	_calculate_budget()
 	if not completed.is_empty():
 		state_changed.emit()
@@ -810,14 +834,27 @@ func transfer_region_ownership(region_id: String, target_country_id: String, not
 func get_region_building_slots(region_id: String) -> int:
 	return 3
 
+func get_region_pending_construction_count(region_id: String) -> int:
+	var count := 0
+	for project in construction_queue:
+		if str(project.get("target_type", "")) == "region" and str(project.get("region_id", "")) == region_id:
+			count += 1
+	return count
+
 func build_in_region(region_id: String, building: Dictionary) -> bool:
 	if country_state == null or not region_states.has(region_id):
 		return false
 	var region: Dictionary = region_states[region_id]
 	if str(region.get("owner_id", "")) != country_state.country_id:
 		return false
+	var building_id := str(building.get("id", ""))
+	if building_id == "fortification" or building_id == "barracks":
+		_add_log("Этот тип объекта недоступен в гражданской программе строительства.")
+		state_changed.emit()
+		return false
 	var region_buildings: Array = region.get("buildings", [])
-	if region_buildings.size() >= get_region_building_slots(region_id):
+	var occupied_slots := region_buildings.size() + get_region_pending_construction_count(region_id)
+	if occupied_slots >= get_region_building_slots(region_id):
 		_add_log("В регионе %s закончились строительные слоты." % str(region.get("name", "Регион")))
 		state_changed.emit()
 		return false
@@ -830,37 +867,24 @@ func build_in_region(region_id: String, building: Dictionary) -> bool:
 		"region_id": region_id,
 		"region": str(region.get("name", "Регион")),
 		"name": str(building.get("name", "Объект")),
-		"id": str(building.get("id", "")),
+		"id": building_id,
 		"category": str(building.get("category", "Развитие")),
 		"cost": cost,
 		"income": _number_or(building.get("income", 0.0), 0.0),
 		"upkeep": _number_or(building.get("upkeep", 0.0), 0.0)
 	}
+	var duration := clampi(roundi(cost / 8.0), 10, 90)
 	country_state.treasury -= cost
-	region_buildings.append(entry)
-	region["buildings"] = region_buildings
-	region_states[region_id] = region
-	buildings.append(entry)
-	match str(building.get("id", "")):
-		"road", "power":
-			region["infrastructure"] = mini(100, roundi(_number_or(region.get("infrastructure", 40), 40.0)) + 3)
-		"port":
-			region["industry"] = mini(100, roundi(_number_or(region.get("industry", 40), 40.0)) + 2)
-		"farm":
-			region["agriculture"] = mini(100, roundi(_number_or(region.get("agriculture", 40), 40.0)) + 4)
-		"fortification":
-			region["fortification"] = mini(100, roundi(_number_or(region.get("fortification", 0), 0.0)) + 20)
-		"barracks":
-			region["recruitment_bonus"] = minf(0.5, _number_or(region.get("recruitment_bonus", 0.0), 0.0) + 0.1)
-		"factory":
-			region["industry"] = mini(100, roundi(_number_or(region.get("industry", 40), 40.0)) + 3)
-		"school", "university", "research":
-			region["development"] = mini(100, roundi(_number_or(region.get("development", 40), 40.0)) + 3)
-		"hospital", "housing":
-			region["happiness"] = mini(100, roundi(_number_or(region.get("happiness", 55), 55.0)) + 2)
-	region_states[region_id] = region
+	construction_queue.append({
+		"target_type":"region",
+		"region_id":region_id,
+		"building":entry,
+		"name":str(building.get("name", "Объект")),
+		"cost":cost,
+		"days_remaining":duration
+	})
 	_calculate_budget()
-	_add_log("В регионе %s построено: %s." % [str(region.get("name", "Регион")), str(building.get("name", "объект"))])
+	_add_log("Начато строительство в провинции %s: %s. Срок — %d дней." % [str(region.get("name", "Регион")), str(building.get("name", "объект")), duration])
 	state_changed.emit()
 	return true
 
