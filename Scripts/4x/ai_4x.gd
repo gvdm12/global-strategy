@@ -4,52 +4,125 @@ class_name AI4X
 static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	var relations: Array = state.get("relations", [])
 	var turn := int(state.get("turn", 1))
-	var player_power := float(state.get("military_power", 50.0))
-	for index in range(relations.size()):
-		if typeof(relations[index]) != TYPE_DICTIONARY:
-			continue
-		var relation: Dictionary = relations[index]
-		var status := str(relation.get("status", "peace"))
-		var personality := str(relation.get("personality", "cautious"))
-		var trust := int(relation.get("trust", 50))
-		var target_power := float(relation.get("power", 50.0))
-		var difficulty := str(state.get("difficulty", "normal"))
-		var difficulty_factor := 0.75 if difficulty == "easy" else (1.3 if difficulty == "hard" else 1.0)
-		var power_ratio := target_power / maxf(1.0, player_power)
-		var roll := posmod(absi(hash(str(relation.get("id", "")) + ":" + str(turn) + ":diplomacy")), 100)
-		if status == "peace":
-			if personality == "aggressor":
-				var nation_id := str(relation.get("id", ""))
-				var earliest_year := int({"DEU":1939,"ITA":1940,"SOV":1939,"JPN":1937}.get(nation_id, 1936))
-				var historically_available := int(state.get("year", 1936)) >= earliest_year
-				var aggression_score := (power_ratio * 35.0 + (100 - trust) * 0.45) * difficulty_factor
-				if historically_available and aggression_score >= 55.0 and roll < clampi(roundi(aggression_score - 42.0), 4, 24):
-					relation["status"] = "war"
-					relation["last_action"] = "Объявлена война"
-					relation["trust"] = maxi(0, trust - 35)
-				elif trust < 35 and roll < 5:
-					relation["status"] = "war"
-					relation["last_action"] = "Военная эскалация"
-			elif personality == "trader":
-				if trust >= 48 and roll < 9:
-					relation["trade"] = true
-					relation["last_action"] = "Торговое соглашение предложено ИИ"
-					relation["trust"] = mini(100, trust + 2)
-			else:
-				if power_ratio > 1.35 and roll < 3:
-					relation["last_action"] = "Усилена оборонительная готовность"
-				elif trust >= 70 and roll < 5:
-					relation["trade"] = true
-					relation["last_action"] = "Осторожное торговое предложение"
-		else:
-			if personality == "cautious" and trust >= 45 and roll < 4:
-				relation["last_action"] = "Запрошено дипломатическое посредничество"
-		relations[index] = relation
-	state["relations"] = relations
-
-	# AI armies receive a one-province order when their country is at war with the player.
+	var year := int(state.get("year", 1936))
+	var player_power := maxf(1.0, float(state.get("military_power", 50.0)))
+	var provinces: Array = state.get("provinces", [])
 	var armies: Array = state.get("armies", [])
 	var player_id := str(state.get("player_id", ""))
+	for relation_index in range(relations.size()):
+		if typeof(relations[relation_index]) != TYPE_DICTIONARY:
+			continue
+		var relation: Dictionary = relations[relation_index]
+		var nation_id := str(relation.get("id", ""))
+		var personality := str(relation.get("personality", "cautious"))
+		var trust := int(relation.get("trust", 50))
+		var status := str(relation.get("status", "peace"))
+		var power := maxf(1.0, float(relation.get("power", 40.0)))
+		var owned_count := 0
+		var capital_id := ""
+		var gold_output := 0.0
+		var food_output := 0.0
+		var population := 0.0
+		for province_value in provinces:
+			if typeof(province_value) != TYPE_DICTIONARY:
+				continue
+			var province: Dictionary = province_value
+			if str(province.get("owner", "")) != nation_id:
+				continue
+			owned_count += 1
+			population += float(province.get("population", 1.0))
+			gold_output += float(province.get("gold", 1.0))
+			food_output += float(province.get("food", 1.0))
+			if bool(province.get("capital", false)):
+				capital_id = str(province.get("id", ""))
+
+		var nation_armies := 0
+		for army_value in armies:
+			if typeof(army_value) == TYPE_DICTIONARY and str(army_value.get("owner", "")) == nation_id:
+				nation_armies += 1
+		var treasury := float(relation.get("ai_treasury", 45.0 + power * 0.65))
+		var industry := float(relation.get("ai_industry", power))
+		var science := float(relation.get("ai_science", 3.0))
+		var income := gold_output + population * 0.22 + industry * 0.018
+		if bool(relation.get("trade", false)):
+			income += float(relation.get("trade_income", 1.0))
+		var upkeep := float(nation_armies) * 0.9 + float(owned_count) * 0.18
+		treasury = clampf(treasury + income - upkeep, 0.0, 500.0)
+		var food_stock := float(relation.get("ai_food", 35.0)) + food_output - population * 0.28
+		food_stock = clampf(food_stock, 0.0, 300.0)
+		var power_ratio := power / player_power
+		var threat := player_power / power
+		var strategy := "balanced"
+		var action := "Экономика и управление обновлены"
+		if personality == "aggressor" and status == "peace":
+			var earliest_year := int({"DEU":1939,"ITA":1940,"SOV":1939,"JPN":1937}.get(nation_id, 1936))
+			var aggression := (power_ratio * 38.0 + float(100 - trust) * 0.42) * (1.25 if str(state.get("difficulty", "normal")) == "hard" else (0.8 if str(state.get("difficulty", "normal")) == "easy" else 1.0))
+			if year >= earliest_year and aggression >= 58.0 and _deterministic_roll(nation_id, turn, "war") < clampi(roundi(aggression - 48.0), 3, 18):
+				relation["status"] = "war"
+				relation["trust"] = maxi(0, trust - 35)
+				status = "war"
+				action = "Объявлена война"
+			else:
+				strategy = "military_buildup" if threat > 0.9 else "regional_pressure"
+		elif personality == "trader":
+			strategy = "economic_growth"
+			industry = minf(100.0, industry + (0.6 if treasury > 15.0 else 0.1))
+			science = minf(30.0, science + 0.08)
+			if not bool(relation.get("trade", false)) and trust >= 42 and status == "peace" and _deterministic_roll(nation_id, turn, "trade") < 12:
+				relation["trade"] = true
+				relation["trade_income"] = 1.5 + float(owned_count) * 0.2
+				relation["trust"] = mini(100, trust + 4)
+				action = "Открыто торговое соглашение"
+		else:
+			strategy = "defense" if threat > 1.15 else "balanced_development"
+			if treasury > 35.0:
+				industry = minf(100.0, industry + 0.25)
+				science = minf(30.0, science + 0.12)
+
+		if food_stock < 5.0:
+			strategy = "food_security"
+			action = "Приоритет продовольственной безопасности"
+			food_stock += 2.0
+			treasury = maxf(0.0, treasury - 2.0)
+		if status == "war":
+			strategy = "wartime_mobilization"
+			if treasury > 28.0 and not capital_id.is_empty() and nation_armies < maxi(2, owned_count):
+				var new_army_id := int(state.get("next_army_id", 1))
+				armies.append({
+					"id":new_army_id,"unit_id":"infantry","name":"Мобилизованная армия",
+					"owner":nation_id,"strength":clampf(65.0 + industry * 0.25, 65.0, 100.0),
+					"morale":62,"supplied":true,"location":capital_id,"destination":"","movement_progress":0
+				})
+				state["next_army_id"] = new_army_id + 1
+				treasury -= 22.0
+				nation_armies += 1
+				action = "Проведена мобилизация"
+		var research_progress := float(relation.get("ai_research_progress", 0.0)) + science
+		var completed_techs: Array = relation.get("ai_completed_technologies", [])
+		if research_progress >= 80.0:
+			research_progress -= 80.0
+			completed_techs.append("ai_technology_" + str(completed_techs.size() + 1))
+			industry = minf(100.0, industry + 1.0)
+			power += 1.5
+			action += " • завершено исследование"
+		relation["ai_treasury"] = treasury
+		relation["ai_food"] = food_stock
+		relation["ai_industry"] = industry
+		relation["ai_science"] = science
+		relation["ai_research_progress"] = research_progress
+		relation["ai_completed_technologies"] = completed_techs
+		relation["ai_strategy"] = strategy
+		relation["ai_last_action"] = action
+		relation["ai_owned_provinces"] = owned_count
+		relation["ai_armies"] = nation_armies
+		relation["power"] = power
+		relations[relation_index] = relation
+
+	state["relations"] = relations
+	state["armies"] = armies
+	state["army_count"] = armies.size()
+
+	# Armies at war advance toward adjacent player provinces; peaceful AI never trespasses.
 	for army_index in range(armies.size()):
 		if typeof(armies[army_index]) != TYPE_DICTIONARY:
 			continue
@@ -58,23 +131,28 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		if owner.is_empty() or owner == player_id or not str(army.get("destination", "")).is_empty():
 			continue
 		var at_war := false
-		for relation in relations:
-			if str(relation.get("id", "")) == owner and str(relation.get("status", "peace")) == "war":
+		for relation_value in relations:
+			if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("id", "")) == owner and str(relation_value.get("status", "peace")) == "war":
 				at_war = true
 				break
 		if not at_war:
 			continue
 		var current := str(army.get("location", ""))
+		var candidates: Array = []
 		for next_id in Military4X.ADJACENCY.get(current, []):
-			for province_value in state.get("provinces", []):
+			for province_value in provinces:
 				if typeof(province_value) != TYPE_DICTIONARY:
 					continue
 				var province: Dictionary = province_value
 				if str(province.get("id", "")) == str(next_id) and str(province.get("owner", "")) == player_id:
-					army["destination"] = str(next_id)
-					army["movement_progress"] = 0
+					candidates.append(str(next_id))
 					break
-			if not str(army.get("destination", "")).is_empty():
-				break
-		armies[army_index] = army
+		if not candidates.is_empty():
+			candidates.sort()
+			army["destination"] = str(candidates[0])
+			army["movement_progress"] = 0
+			armies[army_index] = army
 	state["armies"] = armies
+
+static func _deterministic_roll(nation_id: String, turn: int, purpose: String) -> int:
+	return posmod(absi(hash(nation_id + ":" + str(turn) + ":" + purpose)), 100)

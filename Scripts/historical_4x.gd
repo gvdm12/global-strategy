@@ -66,7 +66,16 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 				"personality": str(nation.get("personality", "cautious")),
 				"power": float(nation.get("power", 50)),
 				"benefit": 20.0,
-				"trade": false
+				"trade": false,
+				"ai_treasury": 45.0 + float(nation.get("power", 40)) * 0.65,
+				"ai_food": 35.0,
+				"ai_industry": float(nation.get("power", 40)),
+				"ai_science": 3.0,
+				"ai_research_progress": 0.0,
+				"ai_completed_technologies": [],
+				"ai_strategy": "balanced",
+				"ai_last_action": "Ожидание первого месячного решения",
+				"ai_mobilization": 0
 			})
 	var replaced_id := ""
 	if player.is_empty():
