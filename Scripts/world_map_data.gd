@@ -27,6 +27,16 @@ var country_area_by_map_name: Dictionary = {}
 var render_shapes_cache: Array[Dictionary] = []
 var render_cache_size := Vector2.ZERO
 
+func _number_or(value: Variant, fallback: float = 0.0) -> float:
+	var value_type := typeof(value)
+	if value_type == TYPE_INT or value_type == TYPE_FLOAT:
+		return value
+	if value_type == TYPE_STRING:
+		var text_value: String = value
+		if text_value.is_valid_float():
+			return text_value.to_float()
+	return fallback
+
 func _simplify_map_polyline(points: PackedVector2Array, tolerance: float) -> PackedVector2Array:
 	var result := PackedVector2Array()
 	if points.is_empty():
@@ -87,7 +97,7 @@ func _load_country_shapes() -> void:
 			var points := PackedVector2Array()
 			for coordinate in ring:
 				if typeof(coordinate) == TYPE_ARRAY and coordinate.size() >= 2:
-					points.append(Vector2(float(coordinate[0]), float(coordinate[1])))
+					points.append(Vector2(_number_or(coordinate[0]), _number_or(coordinate[1])))
 			if points.size() > 3 and points[0].is_equal_approx(points[points.size() - 1]):
 				points.remove_at(points.size() - 1)
 			if points.size() < 3:
@@ -135,7 +145,7 @@ func _build_country_labels() -> void:
 		var name := str(shape.get("name", ""))
 		var bounds: Rect2 = shape.get("bounds", Rect2())
 		var area := bounds.size.x * bounds.size.y
-		if not largest.has(name) or area > float(largest[name].get("area", 0.0)):
+		if not largest.has(name) or area > _number_or(largest[name].get("area", 0.0)):
 			largest[name] = {"area": area, "bounds": bounds}
 	for name in largest.keys():
 		var bounds: Rect2 = largest[name]["bounds"]
@@ -163,10 +173,10 @@ func _load_cities() -> void:
 		city_points.append({
 			"name": str(place.get("n", "")),
 			"country": str(place.get("c", "")),
-			"longitude": float(place.get("x", 0.0)),
-			"latitude": float(place.get("y", 0.0)),
+			"longitude": _number_or(place.get("x", 0.0)),
+			"latitude": _number_or(place.get("y", 0.0)),
 			"capital": false,
-			"population": roundi(float(place.get("p", 0)))
+			"population": roundi(_number_or(place.get("p", 0)))
 		})
 
 func _load_capitals() -> void:
@@ -186,8 +196,8 @@ func _load_capitals() -> void:
 			"country": str(place.get("country", "")),
 			"name": str(place.get("name", "")),
 			"role": str(place.get("role", "capital")),
-			"longitude": float(place.get("x", 0.0)),
-			"latitude": float(place.get("y", 0.0))
+			"longitude": _number_or(place.get("x", 0.0)),
+			"latitude": _number_or(place.get("y", 0.0))
 		}
 		capital_points.append(capital)
 		capital_lookup[str(capital["country"])] = capital
@@ -207,7 +217,7 @@ func _load_profile_index() -> void:
 		var profile: Dictionary = profile_value
 		var map_name := str(profile.get("map_name", profile.get("name", "")))
 		country_iso3_by_map_name[map_name] = str(profile.get("iso3", ""))
-		country_area_by_map_name[map_name] = float(profile.get("area_km2", 0.0))
+		country_area_by_map_name[map_name] = _number_or(profile.get("area_km2", 0.0))
 
 func get_render_shapes(map_size: Vector2) -> Array[Dictionary]:
 	if not render_shapes_cache.is_empty() and render_cache_size == map_size:
