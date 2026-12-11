@@ -71,15 +71,35 @@ static func act(state: Dictionary, target_id: String, action: String) -> bool:
 				if status == "war" or status == "alliance":
 					return false
 				relation["status"] = "war"
+				relation["war_started_turn"] = int(state.get("turn", 1))
+				relation["war_score"] = 0
+				relation["peace_offer"] = false
 				relation["trade"] = false
 				relation["trade_income"] = 0.0
 				relation["trust"] = maxi(0, trust - 35)
 				state["stability"] = maxi(-3, int(state.get("stability", 0)) - 1)
+				state["last_war_report"] = "Объявлена война государству %s. Началась мобилизация." % str(relation.get("name", target_id))
 			"peace":
 				if status != "war":
 					return false
+				var occupied_count := 0
+				var provinces: Array = state.get("provinces", [])
+				for province_index in range(provinces.size()):
+					if typeof(provinces[province_index]) != TYPE_DICTIONARY:
+						continue
+					var province: Dictionary = provinces[province_index]
+					if str(province.get("owner", "")) == target_id and str(province.get("occupied_by", "")) == str(state.get("player_id", "")):
+						province["owner"] = str(state.get("player_id", ""))
+						province["occupied_by"] = ""
+						province["garrison"] = maxf(20.0, float(province.get("garrison", 25.0)))
+						provinces[province_index] = province
+						occupied_count += 1
+				state["provinces"] = provinces
 				relation["status"] = "peace"
+				relation["peace_offer"] = false
+				relation["peace_terms"] = {"territories_transferred": occupied_count, "accepted_turn": int(state.get("turn", 1))}
 				relation["trust"] = maxi(0, trust - 5)
+				state["last_war_report"] = "Мирный договор заключён. Аннексировано оккупированных провинций: %d." % occupied_count
 			_:
 				return false
 		relations[index] = relation
