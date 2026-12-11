@@ -821,12 +821,11 @@ func _build_historical_4x() -> void:
 			candidate_select.add_item("%s • %s • %d/3" % [str(candidate["name"]), Politics4X._party_name(str(candidate["party"])), int(candidate["skill"])])
 			candidate_ids.append(str(candidate["id"]))
 		factions_card.add_child(candidate_select)
+		if candidate_select.item_count > 0:
+			candidate_select.select(0)
 		var appoint_button := _button("НАЗНАЧИТЬ • %s" % str(portfolio_spec["name"]).to_upper())
 		appoint_button.disabled = float(resources.get("gold", 0.0)) < 8.0
-		appoint_button.pressed.connect(func():
-			if candidate_select.selected >= 0 and candidate_select.selected < candidate_ids.size():
-				_appoint_4x_minister(portfolio_id, str(candidate_ids[candidate_select.selected]))
-		)
+		appoint_button.pressed.connect(_appoint_selected_4x_minister.bind(portfolio_id, candidate_select, candidate_ids))
 		factions_card.add_child(appoint_button)
 	var political_event: Dictionary = campaign.get("pending_political_event", {})
 	if not political_event.is_empty():
@@ -930,6 +929,10 @@ func _resolve_4x_event(option_index: int) -> void:
 func _set_4x_government(form_id: String) -> void:
 	Historical4X.set_government_form(form_id)
 	_refresh_4x_page()
+
+func _appoint_selected_4x_minister(portfolio: String, candidate_select: OptionButton, candidate_ids: Array) -> void:
+	if candidate_select.selected >= 0 and candidate_select.selected < candidate_ids.size():
+		_appoint_4x_minister(portfolio, str(candidate_ids[candidate_select.selected]))
 
 func _appoint_4x_minister(portfolio: String, candidate_id: String) -> void:
 	Historical4X.appoint_minister(portfolio, candidate_id)
