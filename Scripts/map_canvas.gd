@@ -26,6 +26,7 @@ var dragging := false
 var press_position := Vector2.ZERO
 var last_mouse_position := Vector2.ZERO
 var country_shapes: Array[Dictionary] = []
+var loaded_region_country_name := ""
 var city_points: Array[Dictionary] = []
 var capital_points: Array[Dictionary] = []
 var map_loaded := false
@@ -110,7 +111,21 @@ func _load_country_data() -> void:
 			if points.size() > 3 and points[0].is_equal_approx(points[points.size() - 1]):
 				points.remove_at(points.size() - 1)
 			if points.size() >= 3:
-				country_shapes.append({"name": country_name, "points": points, "color": country_color})
+				var min_x := points[0].x
+				var max_x := points[0].x
+				var min_y := points[0].y
+				var max_y := points[0].y
+				for point in points:
+					min_x = minf(min_x, point.x)
+					max_x = maxf(max_x, point.x)
+					min_y = minf(min_y, point.y)
+					max_y = maxf(max_y, point.y)
+				country_shapes.append({
+					"name": country_name,
+					"points": points,
+					"bounds": Rect2(Vector2(min_x, min_y), Vector2(max_x - min_x, max_y - min_y)),
+					"color": country_color
+				})
 	map_loaded = not country_shapes.is_empty()
 
 func _load_city_data() -> void:
@@ -301,6 +316,11 @@ func set_map_mode(mode: String) -> void:
 func _load_admin_regions(country_name: String) -> void:
 	if country_name.is_empty():
 		return
+	# Avoid reparsing large GeoJSON files on repeated clicks and viewport resizes.
+	if loaded_region_country_name == country_name and not region_features.is_empty():
+		return
+	if region_request_in_flight and requested_region_country_name == country_name:
+		return
 	var iso3 := str(country_iso3_by_map_name.get(country_name, ""))
 	if iso3.length() != 3:
 		_apply_fallback_admin_region(country_name)
@@ -442,12 +462,25 @@ func _apply_admin_regions(country_name: String, json_text: String) -> void:
 		var region_id := iso3 + "::" + source_region_id if not source_region_id.is_empty() else iso3 + "::" + str(properties.get("shapeName", "Регион"))
 		var region_name := str(properties.get("shapeName", "Регион"))
 		var region_area := _estimate_polygons_area_km2(geo_polygons)
+		var polygon_bounds: Array[Rect2] = []
+		for geo_polygon in geo_polygons:
+			var min_x := geo_polygon[0].x
+			var max_x := geo_polygon[0].x
+			var min_y := geo_polygon[0].y
+			var max_y := geo_polygon[0].y
+			for point in geo_polygon:
+				min_x = minf(min_x, point.x)
+				max_x = maxf(max_x, point.x)
+				min_y = minf(min_y, point.y)
+				max_y = maxf(max_y, point.y)
+			polygon_bounds.append(Rect2(Vector2(min_x, min_y), Vector2(max_x - min_x, max_y - min_y)))
 		region_features.append({
 			"id": region_id if not region_id.is_empty() else region_name,
 			"map_country": country_name,
 			"name": region_name,
 			"type": str(properties.get("shapeType", "Административный регион")),
 			"polygons": geo_polygons,
+			"polygon_bounds": polygon_bounds,
 			"area_km2": region_area
 		})
 	if map_viewport != null and map_viewport.get_child_count() > 0:
@@ -458,6 +491,7 @@ func _apply_admin_regions(country_name: String, json_text: String) -> void:
 	if region_features.is_empty():
 		_apply_fallback_admin_region(country_name)
 		return
+	loaded_region_country_name = country_name
 	regions_loaded.emit(country_name, region_features)
 	queue_redraw()
 
@@ -507,6 +541,7 @@ func _apply_fallback_admin_region(country_name: String) -> void:
 			"name": "Единая провинция",
 			"type": "Игровая территория",
 			"polygons": polygons,
+			"polygon_bounds": [],
 			"area_km2": _number_or(country_area_by_map_name.get(country_name, 0.0), 0.0)
 		})
 	if map_viewport != null and map_viewport.get_child_count() > 0:
@@ -514,6 +549,7 @@ func _apply_fallback_admin_region(country_name: String) -> void:
 		renderer.set("region_borders", region_borders)
 		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		renderer.queue_redraw()
+	loaded_region_country_name = country_name
 	regions_loaded.emit(country_name, region_features)
 	queue_redraw()
 
@@ -893,19 +929,35 @@ func _select_country_at(mouse_position: Vector2) -> void:
 			if str(region.get("map_country", "")) != selected_country:
 				continue
 			var polygons_value = region.get("polygons", [])
+			var bounds_value: Array = region.get("polygon_bounds", [])
 			if typeof(polygons_value) != TYPE_ARRAY:
 				continue
-			for polygon_value in polygons_value:
-				if polygon_value is PackedVector2Array and Geometry2D.is_point_in_polygon(geographic_point, polygon_value):
+			for polygon_index in range(polygons_value.size()):
+				var polygon_value = polygons_value[polygon_index]
+				if not polygon_value is PackedVector2Array:
+					continue
+				if polygon_index < bounds_value.size() and not bounds_value[polygon_index].has_point(geographic_point):
+					continue
+				if Geometry2D.is_point_in_polygon(geographic_point, polygon_value):
 					region_selected.emit(str(region.get("id", "")), str(region.get("name", "Регион")))
 					queue_redraw()
 					return
 	for country in country_shapes:
+		var bounds: Rect2 = country.get("bounds", Rect2())
+		if not bounds.has_point(geographic_point):
+			continue
 		var polygon: PackedVector2Array = country["points"]
 		if Geometry2D.is_point_in_polygon(geographic_point, polygon):
-			selected_country = str(country["name"])
-			country_selected.emit(selected_country)
-			_load_admin_regions(selected_country)
+			var clicked_country := str(country["name"])
+			if clicked_country != selected_country:
+				selected_country = clicked_country
+				country_selected.emit(selected_country)
+				# Provinces are loaded for the campaign's own country only.
+				# Pre-game country picking and foreign diplomacy clicks stay lightweight.
+				if game_state != null and game_state.country_state != null:
+					var own_name := str(game_state.country_profile.get("map_name", game_state.country_state.country_name))
+					if clicked_country == own_name:
+						_load_admin_regions(own_name)
 			queue_redraw()
 			return
 	empty_space_clicked.emit()
