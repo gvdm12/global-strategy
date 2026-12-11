@@ -39,6 +39,8 @@ var country_area_by_map_name: Dictionary = {}
 var region_request: HTTPRequest
 var region_request_in_flight := false
 var requested_region_country_name := ""
+var requested_region_manifest := false
+var requested_region_level := "ADM1"
 var queued_region_country_name := ""
 var region_features: Array = []
 var region_borders: Array = []
@@ -314,32 +316,62 @@ func _load_admin_regions(country_name: String) -> void:
 	if region_request_in_flight:
 		queued_region_country_name = country_name
 		return
-	var cache_path := "user://admin_regions/%s.geojson" % iso3
-	if FileAccess.file_exists(cache_path):
-		_apply_admin_regions(country_name, FileAccess.get_file_as_string(cache_path))
-		return
+	for level in ["ADM1", "ADM2"]:
+		var cache_path := "user://admin_regions/%s_%s.geojson" % [iso3, level]
+		if FileAccess.file_exists(cache_path):
+			_apply_admin_regions(country_name, FileAccess.get_file_as_string(cache_path))
+			return
 	requested_region_country_name = country_name
+	requested_region_manifest = true
 	region_request_in_flight = true
-	var url := "https://raw.githubusercontent.com/andresgmg/World-GeoJSON/main/data/earth/%s/preview/%s_ADM1.preview.geojson" % [iso3, iso3]
-	var request_error := region_request.request(url)
+	var manifest_url := "https://raw.githubusercontent.com/andresgmg/World-GeoJSON/main/data/earth/%s/manifest.json" % iso3
+	var request_error := region_request.request(manifest_url)
 	if request_error != OK:
 		region_request_in_flight = false
-		push_warning("Не удалось запросить границы регионов: " + country_name)
+		requested_region_manifest = false
+		push_warning("Не удалось запросить список административных уровней: " + country_name)
+		_apply_fallback_admin_region(country_name)
 
 func _on_region_request_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	region_request_in_flight = false
-	if result == HTTPRequest.RESULT_SUCCESS and response_code == 200:
+	var iso3 := str(country_iso3_by_map_name.get(requested_region_country_name, ""))
+	if result == HTTPRequest.RESULT_SUCCESS and response_code == 200 and iso3.length() == 3:
 		var content := body.get_string_from_utf8()
-		var iso3 := str(country_iso3_by_map_name.get(requested_region_country_name, ""))
-		if iso3.length() == 3:
+		if requested_region_manifest:
+			requested_region_manifest = false
+			var manifest = JSON.parse_string(content)
+			var datasets: Array = manifest.get("datasets", []) if typeof(manifest) == TYPE_DICTIONARY else []
+			var selected_dataset: Dictionary = {}
+			for preferred_level in ["ADM1", "ADM2"]:
+				for dataset_value in datasets:
+					if typeof(dataset_value) == TYPE_DICTIONARY and str(dataset_value.get("level", "")) == preferred_level:
+						selected_dataset = dataset_value
+						requested_region_level = preferred_level
+						break
+				if not selected_dataset.is_empty():
+					break
+			if not selected_dataset.is_empty():
+				var data_path := str(selected_dataset.get("preview", selected_dataset.get("path", "")))
+				if not data_path.is_empty():
+					var data_url := "https://raw.githubusercontent.com/andresgmg/World-GeoJSON/main/" + data_path
+					region_request_in_flight = true
+					var request_error := region_request.request(data_url)
+					if request_error == OK:
+						return
+					region_request_in_flight = false
+			push_warning("Для %s в источнике нет опубликованного ADM1/ADM2. Используется единая территория." % requested_region_country_name)
+			_apply_fallback_admin_region(requested_region_country_name)
+		else:
 			var directory := DirAccess.open("user://")
 			if directory != null:
 				directory.make_dir_recursive("admin_regions")
-			var file := FileAccess.open("user://admin_regions/%s.geojson" % iso3, FileAccess.WRITE)
+			var cache_path := "user://admin_regions/%s_%s.geojson" % [iso3, requested_region_level]
+			var file := FileAccess.open(cache_path, FileAccess.WRITE)
 			if file != null:
 				file.store_string(content)
 			_apply_admin_regions(requested_region_country_name, content)
 	else:
+		requested_region_manifest = false
 		push_warning("Не удалось загрузить административные регионы: %s (HTTP %d)" % [requested_region_country_name, response_code])
 		_apply_fallback_admin_region(requested_region_country_name)
 	var next_country := queued_region_country_name
