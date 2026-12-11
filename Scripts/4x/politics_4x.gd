@@ -685,11 +685,7 @@ static func _process_parliament(state: Dictionary) -> void:
 	var coalition_seats := 0
 	for party_id in coalition:
 		coalition_seats += int(seats.get(str(party_id), 0))
-	if coalition_seats < 51:
-		var next_party := _strongest_party_excluding(support, coalition)
-		if not next_party.is_empty():
-			coalition.append(next_party)
-			coalition_seats += int(seats.get(next_party, 0))
+	# A minority cabinet remains vulnerable until the player negotiates a coalition or faces a confidence vote.
 	parliament["coalition"] = coalition
 	parliament["majority_seats"] = coalition_seats
 	parliament["opposition_seats"] = maxi(0, 100 - coalition_seats)
