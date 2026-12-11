@@ -58,6 +58,11 @@ var historical_province_shapes: Array[Dictionary] = []
 var selected_historical_province_id := ""
 
 const HISTORICAL_ISO3 := {"DEU":"DEU","FRA":"FRA","GBR":"GBR","ITA":"ITA","POL":"POL","SOV":"RUS","USA":"USA","JPN":"JPN"}
+const HISTORICAL_OWNER_COLORS := {
+	"DEU": Color("#a9c5e8"), "FRA": Color("#e8c66f"), "GBR": Color("#d77f76"),
+	"ITA": Color("#83bd91"), "POL": Color("#d9a0c2"), "SOV": Color("#d98c62"),
+	"USA": Color("#8ab9c5"), "JPN": Color("#c7a2df")
+}
 const HISTORICAL_PROVINCE_CENTERS := {
 	"P01":Vector2(13.4,52.5), "P02":Vector2(11.5,48.8), "P03":Vector2(7.5,50.0), "P04":Vector2(13.3,51.0), "P05":Vector2(21.0,54.5),
 	"P06":Vector2(2.35,48.85), "P07":Vector2(0.0,49.0), "P08":Vector2(-3.0,48.0), "P09":Vector2(0.0,44.0), "P10":Vector2(6.0,43.5),
@@ -865,11 +870,11 @@ func _draw_historical_province_overlay(map_size: Vector2, map_scale: float) -> v
 	var player_id := str(Historical4X.state.get("player_id", ""))
 	for feature in historical_province_shapes:
 		var owner := str(feature.get("owner", ""))
-		var hue := posmod(hash(owner), 360) / 360.0
-		var fill := Color.from_hsv(hue, 0.42, 0.86, 0.19)
+		var fill: Color = HISTORICAL_OWNER_COLORS.get(owner, Color("#aeb9c4"))
 		if owner == player_id:
-			fill = Color("#d7b76b", 0.23)
-		var outline := Color("#e8e0cb", 0.88)
+			fill = fill.lightened(0.10)
+		fill.a = 0.88
+		var outline := Color("#26333b", 0.98)
 		if str(feature.get("id", "")) == selected_historical_province_id:
 			outline = Color("#fff0ad", 1.0)
 		for polygon_value in feature.get("polygons", []):
@@ -881,7 +886,8 @@ func _draw_historical_province_overlay(map_size: Vector2, map_scale: float) -> v
 			draw_colored_polygon(screen_points, fill)
 			var border := screen_points.duplicate()
 			border.append(border[0])
-			draw_polyline(border, outline, 1.25 / maxf(0.5, map_scale), true)
+			draw_polyline(border, outline, 2.2 / maxf(0.5, map_scale), true)
+			draw_polyline(border, Color("#f4ead2", 0.92), 0.85 / maxf(0.5, map_scale), true)
 		if zoom_level >= 1.65:
 			var province_id := str(feature.get("id", ""))
 			if HISTORICAL_PROVINCE_CENTERS.has(province_id):
@@ -993,21 +999,21 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 			draw_circle(point, 4.2, Color("#514b3c", 0.8), false, 1.0)
 			if zoom_level >= 1.8:
 				var label := str(capital["name"])
-				var label_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
-				var label_rect := Rect2(point + Vector2(6, -13), Vector2(label_size.x + 10, 16))
+				var label_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
+				var label_rect := Rect2(point + Vector2(6, -12), Vector2(label_size.x + 8, 14))
 				if _label_is_free(label_rect, occupied_labels):
-					draw_string(font, point + Vector2(6, -3), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#fff4d8"))
+					draw_string(font, point + Vector2(6, -3), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fff4d8"))
 
 	_draw_cached_country_names(map_size, transform_origin, font, occupied_labels)
 	_draw_region_names(map_size, transform_origin, font, occupied_labels)
 
-	var minimum_city_population := 10000000
+	var minimum_city_population := 15000000
 	if zoom_level >= 3.6:
-		minimum_city_population = 5000000
+		minimum_city_population = 8000000
 	if zoom_level >= 4.3:
-		minimum_city_population = 2000000
+		minimum_city_population = 3500000
 	if zoom_level >= 4.8:
-		minimum_city_population = 1000000
+		minimum_city_population = 1500000
 
 	if zoom_level >= 2.8:
 		for city in city_points:
@@ -1055,13 +1061,13 @@ func _draw_region_names(map_size: Vector2, transform_origin: Vector2, font: Font
 		if not _point_is_visible(screen_point):
 			continue
 		var label := str(feature.get("name", ""))
-		var label_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_CENTER, -1, 9)
-		if label_size.x > 150.0:
+		var label_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_CENTER, -1, 8)
+		if label_size.x > 105.0:
 			continue
-		var label_rect := Rect2(screen_point - Vector2(label_size.x * 0.5, 6.0), Vector2(label_size.x + 5.0, 13.0))
+		var label_rect := Rect2(screen_point - Vector2(label_size.x * 0.5, 6.0), Vector2(label_size.x + 10.0, 16.0))
 		if not _label_is_free(label_rect, occupied_labels):
 			continue
-		draw_string(font, screen_point + Vector2(-label_size.x * 0.5, 0.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#f8e9c7", 0.92))
+		draw_string(font, screen_point + Vector2(-label_size.x * 0.5, 0.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#fff4df", 0.96))
 
 func _draw_cached_country_names(map_size: Vector2, transform_origin: Vector2, font: Font, occupied_labels: Dictionary) -> void:
 	if zoom_level < 1.05:
