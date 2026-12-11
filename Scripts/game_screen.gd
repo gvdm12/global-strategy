@@ -139,10 +139,10 @@ func _build_interface() -> void:
 	top_stats.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	stats_panel.add_child(top_stats)
 
-	var advance_button := _button("СЛЕДУЮЩИЙ МЕСЯЦ  ▶")
+	var advance_button := _button("СЛЕДУЮЩИЙ ДЕНЬ  ▶")
 	advance_button.custom_minimum_size = Vector2(150, 40)
-	advance_button.tooltip_text = "Завершить текущий месяц и перейти к следующему"
-	advance_button.pressed.connect(func(): GameState.advance_month())
+	advance_button.tooltip_text = "Перейти на следующий игровой день"
+	advance_button.pressed.connect(func(): GameState.advance_day())
 	header_row.add_child(advance_button)
 	auto_turn_button = _button("АВТО: ВЫКЛ")
 	auto_turn_button.custom_minimum_size = Vector2(94, 40)
@@ -157,7 +157,7 @@ func _build_interface() -> void:
 
 	turn_timer = Timer.new()
 	turn_timer.wait_time = 1.0
-	turn_timer.timeout.connect(func(): GameState.advance_month())
+	turn_timer.timeout.connect(func(): GameState.advance_day())
 	add_child(turn_timer)
 
 	var navigation_panel := PanelContainer.new()
