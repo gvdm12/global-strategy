@@ -90,15 +90,15 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	var infrastructure_cost := float(state.get("infrastructure_budget", 6.0))
 	var defense := float(state.get("defense_budget", 8.0))
 	var social := float(state.get("social_budget", 4.0))
-	var total_income := tax_income + industrial_income + gross_output["gold"] + trade_income
-	var total_expenses := administration + education + healthcare + infrastructure_cost + defense + social + army_upkeep + building_upkeep + trade_cost
+	var total_income: float = tax_income + industrial_income + float(gross_output.get("gold", 0.0)) + trade_income
+	var total_expenses: float = administration + education + healthcare + infrastructure_cost + defense + social + army_upkeep + building_upkeep + trade_cost
 	var law_modifiers: Dictionary = state.get("law_modifiers", {})
 	total_income += float(law_modifiers.get("gold", 0.0))
 	food_consumption = maxf(0.0, food_consumption - float(law_modifiers.get("food", 0.0)))
 	defense += float(law_modifiers.get("defense", 0.0))
 	social += float(law_modifiers.get("social", 0.0))
 	total_expenses = administration + education + healthcare + infrastructure_cost + defense + social + army_upkeep + building_upkeep + trade_cost
-	var balance := total_income - total_expenses
+	var balance: float = total_income - total_expenses
 
 	resources["gold"] = maxf(0.0, float(resources.get("gold", 0.0)) + balance)
 	resources["food"] = maxf(0.0, float(resources.get("food", 0.0)) + gross_output["food"] + import_food - food_consumption)
