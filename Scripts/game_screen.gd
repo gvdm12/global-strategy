@@ -164,9 +164,9 @@ func _build_interface() -> void:
 	navigation_panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	navigation_panel.offset_left = 14
 	navigation_panel.offset_top = 92
-	navigation_panel.offset_right = 184
+	navigation_panel.offset_right = 158
 	navigation_panel.offset_bottom = -76
-	navigation_panel.custom_minimum_size.x = 170
+	navigation_panel.custom_minimum_size.x = 144
 	navigation_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(navigation_panel, "#17252b", "#9b8455")
 	add_child(navigation_panel)
@@ -204,10 +204,10 @@ func _build_interface() -> void:
 	# offset negative and collapsed the inspector, leaving only its heading visible.
 	page_panel = PanelContainer.new()
 	page_panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	var panel_width := clampf(get_viewport_rect().size.x * 0.235, 320.0, 370.0)
-	page_panel.offset_left = 194
+	var panel_width := clampf(get_viewport_rect().size.x * 0.205, 285.0, 325.0)
+	page_panel.offset_left = 168
 	page_panel.offset_top = 92
-	page_panel.offset_right = 194.0 + panel_width
+	page_panel.offset_right = 168.0 + panel_width
 	page_panel.offset_bottom = -76
 	page_panel.custom_minimum_size = Vector2(panel_width, 0)
 	page_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -248,7 +248,7 @@ func _build_interface() -> void:
 
 	var event_bar := PanelContainer.new()
 	event_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	event_bar.offset_left = 194
+	event_bar.offset_left = 168
 	event_bar.offset_top = -72
 	event_bar.offset_right = -14
 	event_bar.offset_bottom = -44
@@ -262,7 +262,7 @@ func _build_interface() -> void:
 
 	var modes_panel := PanelContainer.new()
 	modes_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	modes_panel.offset_left = 194
+	modes_panel.offset_left = 168
 	modes_panel.offset_top = -40
 	modes_panel.offset_right = -14
 	modes_panel.offset_bottom = -8
@@ -422,7 +422,7 @@ func _build_historical_4x() -> void:
 	var era_name := str(campaign.get("era", "industrial")).to_upper()
 	var overview := _card("МИРОВОЙ ПОРЯДОК • %04d / %02d" % [int(campaign.get("year", 1936)), int(campaign.get("month", 1))])
 	overview.add_child(_label("%s  •  ЭПОХА: %s" % [str(campaign.get("player_name", "")), era_name], 12, "#e8d5a5"))
-	overview.add_child(_label("Провинции: %d / 40   •   Стабильность: %+d   •   Престиж: %d" % [int(campaign.get("owned_provinces", 0)), int(campaign.get("stability", 0)), int(campaign.get("prestige", 0))], 11, "#d5d9cd"))
+	overview.add_child(_label("Провинции: %d / %d   •   Стабильность: %+d   •   Престиж: %d" % [int(campaign.get("owned_provinces", 0)), campaign.get("provinces", []).size(), int(campaign.get("stability", 0)), int(campaign.get("prestige", 0))], 11, "#d5d9cd"))
 	overview.add_child(_label("Золото: %.1f   •   Продовольствие: %.1f   •   Материалы: %.1f   •   Наука: %.1f" % [float(resources.get("gold", 0.0)), float(resources.get("food", 0.0)), float(resources.get("materials", 0.0)), float(campaign.get("science", 0.0))], 10, "#c7d0c8"))
 	var economy: Dictionary = campaign.get("last_economy", {})
 	overview.add_child(_label("Последний баланс: %+.1f  •  Доход: %.1f  •  Содержание: %.1f" % [float(economy.get("balance", 0.0)), float(economy.get("income", 0.0)), float(economy.get("upkeep", 0.0))], 10, "#c7d0c8"))
@@ -554,7 +554,7 @@ func _build_historical_4x() -> void:
 		war_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "war"))
 		diplomacy.add_child(war_button)
 		if str(relation.get("status", "peace")) == "war":
-			var peace_button := _button("Предложить мир: " + relation_name)
+			var peace_button := _button("Переговоры о мире и территориях: " + relation_name)
 			peace_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "peace"))
 			diplomacy.add_child(peace_button)
 	var army := _card("ВОЕННЫЕ СИЛЫ")
@@ -617,14 +617,16 @@ func _build_historical_4x() -> void:
 					siege_name = str(province_value.get("name", siege_name))
 					break
 			siege_card.add_child(_label("%s • месяц осады %d/%d" % [siege_name, int(siege.get("months", 0)), int(siege.get("duration", 0))], 10, "#d9c58f"))
-	var province_card := _card("40 ПРОВИНЦИЙ СЦЕНАРИЯ")
+	var province_card := _card("ПРОВИНЦИИ СЦЕНАРИЯ")
 	for province_value in campaign.get("provinces", []):
 		if typeof(province_value) != TYPE_DICTIONARY:
 			continue
 		var province: Dictionary = province_value
 		var marker := "★ " if bool(province.get("capital", false)) else ""
 		var owner_mark := "НАША" if str(province.get("owner", "")) == str(campaign.get("player_id", "")) else str(province.get("owner", ""))
-		province_card.add_child(_label("%s%s — %s • население %.1f млн • укрепления %d" % [marker, str(province.get("name", "")), owner_mark, float(province.get("population", 0.0)), int(province.get("fort_level", 0))], 9, "#c7d0c8"))
+		var occupation := str(province.get("occupied_by", ""))
+		var occupation_text := " • ОККУПИРОВАНО НАМИ" if occupation == str(campaign.get("player_id", "")) else (" • ОККУПИРОВАНО: " + occupation if not occupation.is_empty() else "")
+		province_card.add_child(_label("%s%s — %s%s • население %.1f млн • укрепления %d" % [marker, str(province.get("name", "")), owner_mark, occupation_text, float(province.get("population", 0.0)), int(province.get("fort_level", 0))], 9, "#c7d0c8"))
 	if not selected_historical_province_id.is_empty():
 		for province_value in campaign.get("provinces", []):
 			if typeof(province_value) != TYPE_DICTIONARY:
@@ -658,7 +660,8 @@ func _build_historical_4x() -> void:
 				{"id":"port","name":"Морской порт","cost":"38 золота / 24 материала"},
 				{"id":"university","name":"Университет","cost":"30 золота / 15 материалов"},
 				{"id":"fortification","name":"Укрепления","cost":"26 золота / 18 материалов"},
-				{"id":"barracks","name":"Казармы","cost":"24 золота / 16 материалов"}
+				{"id":"barracks","name":"Казармы","cost":"24 золота / 16 материалов"},
+				{"id":"military_base","name":"Военная база","cost":"48 золота / 32 материала"}
 			]:
 				var build_button := _button("ПОСТРОИТЬ • %s • %s" % [str(building["name"]), str(building["cost"])])
 				build_button.pressed.connect(_queue_4x_construction.bind(selected_historical_province_id, str(building["id"])))
