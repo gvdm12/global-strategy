@@ -489,6 +489,56 @@ func transfer_region_ownership(region_id: String, target_country_id: String) -> 
 	_add_log("Регион %s передан государству: %s." % [str(region.get("name", "Регион")), target_name])
 	state_changed.emit()
 
+
+func get_region_building_slots(region_id: String) -> int:
+	return 3
+
+func build_in_region(region_id: String, building: Dictionary) -> bool:
+	if country_state == null or not region_states.has(region_id):
+		return false
+	var region: Dictionary = region_states[region_id]
+	if str(region.get("owner_id", "")) != country_state.country_id:
+		return false
+	var region_buildings: Array = region.get("buildings", [])
+	if region_buildings.size() >= get_region_building_slots(region_id):
+		_add_log("В регионе %s закончились строительные слоты." % str(region.get("name", "Регион")))
+		state_changed.emit()
+		return false
+	var cost := _number_or(building.get("cost", 0.0), 0.0)
+	if cost <= 0.0 or country_state.treasury < cost:
+		_add_log("Недостаточно средств для строительства в регионе.")
+		state_changed.emit()
+		return false
+	var entry := {
+		"region_id": region_id,
+		"region": str(region.get("name", "Регион")),
+		"name": str(building.get("name", "Объект")),
+		"id": str(building.get("id", "")),
+		"category": str(building.get("category", "Развитие")),
+		"cost": cost,
+		"income": _number_or(building.get("income", 0.0), 0.0),
+		"upkeep": _number_or(building.get("upkeep", 0.0), 0.0)
+	}
+	country_state.treasury -= cost
+	region_buildings.append(entry)
+	region["buildings"] = region_buildings
+	region_states[region_id] = region
+	buildings.append(entry)
+	match str(building.get("id", "")):
+		"road", "power":
+			region["infrastructure"] = mini(100, roundi(_number_or(region.get("infrastructure", 40), 40.0)) + 3)
+		"factory":
+			region["industry"] = mini(100, roundi(_number_or(region.get("industry", 40), 40.0)) + 3)
+		"school", "university", "research":
+			region["development"] = mini(100, roundi(_number_or(region.get("development", 40), 40.0)) + 3)
+		"hospital", "housing":
+			region["happiness"] = mini(100, roundi(_number_or(region.get("happiness", 55), 55.0)) + 2)
+	region_states[region_id] = region
+	_calculate_budget()
+	_add_log("В регионе %s построено: %s." % [str(region.get("name", "Регион")), str(building.get("name", "объект"))])
+	state_changed.emit()
+	return true
+
 func invest_in_region(region_id: String, investment_type: String) -> void:
 	if country_state == null or not region_states.has(region_id):
 		return
