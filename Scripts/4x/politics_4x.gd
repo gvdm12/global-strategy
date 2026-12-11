@@ -324,7 +324,7 @@ static func _update_political_legitimacy(state: Dictionary) -> void:
 		if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("status", "peace")) == "war":
 			at_war = true
 			break
-	military_influence += 0.18 if at_war else -0.12
+	military_influence += 0.45 if at_war else -0.15
 	military_influence += clampf(float(state.get("defense_budget", 8.0)) - 8.0, -4.0, 8.0) * 0.025
 	if state.get("active_laws", []).has("conscription"):
 		military_influence += 0.12
@@ -489,7 +489,10 @@ static func resolve_political_crisis(state: Dictionary, action: String) -> bool:
 			parliament["majority_seats"] = coalition_seats
 			parliament["opposition_seats"] = maxi(0, 100 - coalition_seats)
 			state["parliament"] = parliament
+			state["government_form"] = "parliamentary"
+			state["government_change_cooldown"] = 12
 			state["political_leader"] = _party_name(strongest_party)
+			state["government_ideology"] = str({"social_democrats":"social_democracy","liberals":"liberalism","conservatives":"conservatism","nationalists":"nationalism","agrarians":"agrarianism"}.get(strongest_party, "social_democracy"))
 			state["government_trust"] = mini(100, int(state.get("government_trust", 50)) + 8)
 			state["stability"] = clampi(int(state.get("stability", 0)) + 1, -3, 3)
 			_push_political_news(state, "Сформировано коалиционное правительство", "Партии согласовали программу и восстановили парламентское большинство.")
