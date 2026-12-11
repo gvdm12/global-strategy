@@ -233,8 +233,16 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		var ai_parliament: Dictionary = relation.get("ai_parliament", {})
 		var ai_ruling_party := str(relation.get("ai_ruling_party", "social_democrats"))
 		var ai_seats: Dictionary = {}
+		var ai_seat_total := 0
 		for party_id in ai_party_support.keys():
 			ai_seats[party_id] = roundi(float(ai_party_support[party_id]))
+			ai_seat_total += int(ai_seats[party_id])
+		if ai_seat_total != 100:
+			var largest_ai_party := "social_democrats"
+			for party_id in ai_seats.keys():
+				if int(ai_seats[party_id]) > int(ai_seats.get(largest_ai_party, 0)):
+					largest_ai_party = str(party_id)
+			ai_seats[largest_ai_party] = maxi(0, int(ai_seats[largest_ai_party]) + 100 - ai_seat_total)
 		if ai_election_countdown == 0:
 			var election_party := "social_democrats"
 			for party_id in ai_party_support.keys():
@@ -255,7 +263,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 				if not partner.is_empty():
 					ai_coalition.append(partner)
 					coalition_seats += int(ai_seats.get(partner, 0))
-			ai_parliament = {"party_support":ai_party_support,"seats":ai_seats,"ruling_party":ai_ruling_party,"coalition":ai_coalition,"majority_seats":coalition_seats,"opposition_seats":100-coalition_seats,"last_election_turn":turn}
+			ai_parliament = {"party_support":ai_party_support,"seats":ai_seats,"ruling_party":ai_ruling_party,"coalition":ai_coalition,"majority_seats":coalition_seats,"opposition_seats":maxi(0,100-coalition_seats),"last_election_turn":turn}
 			action += " • парламентские выборы: " + election_party
 		else:
 			var ai_coalition_current: Array = ai_parliament.get("coalition", [ai_ruling_party])
