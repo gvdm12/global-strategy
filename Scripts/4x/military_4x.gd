@@ -36,67 +36,193 @@ static func initialize_armies(state: Dictionary) -> void:
 	state["armies"] = armies
 	state["army_count"] = armies.size()
 
-static func process_month(state: Dictionary, _data: Dictionary) -> void:
+static func process_month(state: Dictionary, data: Dictionary) -> void:
 	var armies: Array = state.get("armies", [])
-	for army_value in armies:
-		if typeof(army_value) != TYPE_DICTIONARY:
+	for army_index in range(armies.size()):
+		if typeof(armies[army_index]) != TYPE_DICTIONARY:
 			continue
-		var army: Dictionary = army_value
-		if not bool(army.get("supplied", true)):
-			army["strength"] = maxf(0.0, float(army.get("strength", 100.0)) * 0.9)
+		var army: Dictionary = armies[army_index]
+		var army_owner := str(army.get("owner", state.get("player_id", "")))
+		var supplied := _has_supply(state, army)
+		army["supplied"] = supplied
+		if not supplied:
+			army["strength"] = maxf(0.0, float(army.get("strength", 100.0)) - 7.0)
+			army["morale"] = maxi(0, int(army.get("morale", 60)) - 4)
+		else:
+			army["morale"] = mini(100, int(army.get("morale", 60)) + 1)
 		var destination := str(army.get("destination", ""))
 		if destination.is_empty() or float(army.get("strength", 0.0)) <= 0.0:
+			armies[army_index] = army
 			continue
-		var army_owner := str(army.get("owner", state.get("player_id", "")))
 		var current := str(army.get("location", ""))
 		if not _are_adjacent(current, destination):
 			army["destination"] = ""
+			armies[army_index] = army
 			continue
 		army["movement_progress"] = int(army.get("movement_progress", 0)) + 1
 		if int(army["movement_progress"]) < 1:
+			armies[army_index] = army
 			continue
 		var target := _find_province(state, destination)
 		if target.is_empty():
 			army["destination"] = ""
+			armies[army_index] = army
 			continue
-		var owner := str(target.get("owner", ""))
-		if owner != army_owner:
-			if not _countries_at_war(state, army_owner, owner):
+		var target_owner := str(target.get("owner", ""))
+		if target_owner != army_owner:
+			if not _countries_at_war(state, army_owner, target_owner):
 				army["destination"] = ""
 				army["movement_progress"] = 0
-				continue
-			var defense := {"defense":10.0 + float(target.get("fort_level", 0)) * 5.0,"strength":float(target.get("garrison", 70.0)),"morale":65}
-			var attack := {"attack":12.0,"strength":float(army.get("strength", 100.0)),"morale":float(army.get("morale", 60))}
-			var battle := resolve_battle(attack, defense)
-			army["strength"] = maxf(0.0, float(army["strength"]) * (1.0 - float(battle.get("attacker_losses", 0.1))))
-			if str(battle.get("winner", "defender")) == "attacker":
-				target["owner"] = army_owner
-				target["garrison"] = maxf(20.0, float(target.get("garrison", 70.0)) * (1.0 - float(battle.get("defender_losses", 0.2))))
-				army["location"] = destination
+			elif int(target.get("fort_level", 0)) > 0:
+				if not _has_active_siege(state, destination):
+					var sieges: Array = state.get("sieges", [])
+					sieges.append({
+						"province_id":destination,
+						"attacker_id":int(army.get("id", -1)),
+						"attacker_owner":army_owner,
+						"months":0,
+						"duration":2 + int(target.get("fort_level", 0)) * 2,
+						"status":"active",
+						"garrison":float(target.get("garrison", 70.0))
+					})
+					state["sieges"] = sieges
+					state["last_military_report"] = "Началась осада провинции %s." % str(target.get("name", destination))
 				army["destination"] = ""
-				if army_owner == str(state.get("player_id", "")):
-					state["prestige"] = int(state.get("prestige", 0)) + 3
-					state["last_military_report"] = "Захвачена провинция: %s." % str(target.get("name", destination))
-				else:
-					state["last_military_report"] = "Противник захватил провинцию: %s." % str(target.get("name", destination))
+				army["movement_progress"] = 0
 			else:
-				army["destination"] = ""
-				state["last_military_report"] = "Атака на провинцию %s отбита." % str(target.get("name", destination))
-			_write_province(state, target)
+				_resolve_province_battle(state, army, target, destination, data)
 		else:
 			army["location"] = destination
 			army["destination"] = ""
-		army["movement_progress"] = 0
+			army["movement_progress"] = 0
+		armies[army_index] = army
 	state["armies"] = armies
+	_process_sieges(state, data)
+
+static func _resolve_province_battle(state: Dictionary, army: Dictionary, target: Dictionary, destination: String, data: Dictionary) -> void:
+	var unit := _find_unit(data, str(army.get("unit_id", "infantry")))
+	var attacker := {
+		"attack":float(unit.get("attack", 12.0)),
+		"strength":float(army.get("strength", 100.0)),
+		"morale":float(army.get("morale", 60))
+	}
+	var defender := {
+		"defense":10.0 + float(target.get("fort_level", 0)) * 4.0,
+		"strength":float(target.get("garrison", 70.0)),
+		"morale":65
+	}
+	var battle := resolve_battle(attacker, defender)
+	army["strength"] = maxf(0.0, float(army.get("strength", 100.0)) * (1.0 - float(battle.get("attacker_losses", 0.1))))
+	if str(battle.get("winner", "defender")) == "attacker":
+		var army_owner := str(army.get("owner", state.get("player_id", "")))
+		target["owner"] = army_owner
+		target["garrison"] = maxf(18.0, float(target.get("garrison", 70.0)) * (1.0 - float(battle.get("defender_losses", 0.2))))
+		army["location"] = destination
+		army["destination"] = ""
+		if army_owner == str(state.get("player_id", "")):
+			state["prestige"] = int(state.get("prestige", 0)) + 3
+			state["last_military_report"] = "Захвачена провинция: %s." % str(target.get("name", destination))
+		else:
+			state["last_military_report"] = "Противник захватил провинцию: %s." % str(target.get("name", destination))
+	else:
+		army["destination"] = ""
+		state["last_military_report"] = "Атака на провинцию %s отбита." % str(target.get("name", destination))
+	army["movement_progress"] = 0
+	_write_province(state, target)
+
+static func _process_sieges(state: Dictionary, data: Dictionary) -> void:
 	var sieges: Array = state.get("sieges", [])
+	var armies: Array = state.get("armies", [])
+	var remaining: Array = []
 	for siege_value in sieges:
 		if typeof(siege_value) != TYPE_DICTIONARY:
 			continue
 		var siege: Dictionary = siege_value
+		if str(siege.get("status", "active")) != "active":
+			continue
+		var province_id := str(siege.get("province_id", ""))
+		var attacker_id := int(siege.get("attacker_id", -1))
+		var attacker_index := -1
+		for index in range(armies.size()):
+			if typeof(armies[index]) == TYPE_DICTIONARY and int(armies[index].get("id", -1)) == attacker_id:
+				attacker_index = index
+				break
+		var target := _find_province(state, province_id)
+		if attacker_index < 0 or target.is_empty():
+			continue
+		var army: Dictionary = armies[attacker_index]
+		var attacker_owner := str(siege.get("attacker_owner", army.get("owner", "")))
+		if str(target.get("owner", "")) == attacker_owner or not _countries_at_war(state, attacker_owner, str(target.get("owner", ""))):
+			continue
 		siege["months"] = int(siege.get("months", 0)) + 1
-		if int(siege["months"]) >= int(siege.get("duration", 4)):
-			siege["status"] = "completed"
-	state["sieges"] = sieges
+		var siege_power := maxf(4.0, float(army.get("strength", 0.0)) * 0.10)
+		siege["garrison"] = maxf(0.0, float(siege.get("garrison", target.get("garrison", 70.0))) - siege_power)
+		target["garrison"] = float(siege["garrison"])
+		_write_province(state, target)
+		if float(siege["garrison"]) <= 0.0 or int(siege["months"]) >= int(siege.get("duration", 4)):
+			var attacker_unit := _find_unit(data, str(army.get("unit_id", "infantry")))
+			var attack := {"attack":float(attacker_unit.get("attack", 12.0)) + 4.0,"strength":float(army.get("strength", 100.0)),"morale":float(army.get("morale", 60))}
+			var defense := {"defense":10.0,"strength":maxf(15.0, float(siege["garrison"])),"morale":55}
+			var battle := resolve_battle(attack, defense)
+			if str(battle.get("winner", "defender")) == "attacker":
+				target["owner"] = attacker_owner
+				target["garrison"] = 25.0
+				army["location"] = province_id
+				army["destination"] = ""
+				army["strength"] = maxf(1.0, float(army.get("strength", 100.0)) * (1.0 - float(battle.get("attacker_losses", 0.12))))
+				state["last_military_report"] = "Осада завершена: провинция %s занята." % str(target.get("name", province_id))
+			else:
+				army["strength"] = maxf(0.0, float(army.get("strength", 100.0)) * 0.72)
+				state["last_military_report"] = "Осада провинции %s сорвана." % str(target.get("name", province_id))
+			army["morale"] = maxi(0, int(army.get("morale", 60)) - 8)
+			armies[attacker_index] = army
+			_write_province(state, target)
+		else:
+			remaining.append(siege)
+	state["armies"] = armies
+	state["sieges"] = remaining
+
+static func _has_active_siege(state: Dictionary, province_id: String) -> bool:
+	for siege_value in state.get("sieges", []):
+		if typeof(siege_value) == TYPE_DICTIONARY and str(siege_value.get("province_id", "")) == province_id and str(siege_value.get("status", "active")) == "active":
+			return true
+	return false
+
+static func _find_unit(data: Dictionary, unit_id: String) -> Dictionary:
+	for unit_value in data.get("units", []):
+		if typeof(unit_value) == TYPE_DICTIONARY and str(unit_value.get("id", "")) == unit_id:
+			return unit_value
+	return {"attack":12.0,"defense":10.0}
+
+static func _has_supply(state: Dictionary, army: Dictionary) -> bool:
+	var owner := str(army.get("owner", state.get("player_id", "")))
+	var start := str(army.get("location", ""))
+	var provinces: Dictionary = {}
+	var capital_id := ""
+	for province_value in state.get("provinces", []):
+		if typeof(province_value) != TYPE_DICTIONARY:
+			continue
+		var province: Dictionary = province_value
+		var province_id := str(province.get("id", ""))
+		provinces[province_id] = province
+		if str(province.get("owner", "")) == owner and bool(province.get("capital", false)):
+			capital_id = province_id
+	if capital_id.is_empty() or not provinces.has(start) or str(provinces[start].get("owner", "")) != owner:
+		return false
+	var queue: Array[String] = [start]
+	var visited: Dictionary = {start:true}
+	while not queue.is_empty():
+		var current := queue.pop_front()
+		if current == capital_id:
+			return true
+		for neighbor in ADJACENCY.get(current, []):
+			if visited.has(neighbor) or not provinces.has(neighbor):
+				continue
+			if str(provinces[neighbor].get("owner", "")) != owner:
+				continue
+			visited[neighbor] = true
+			queue.append(str(neighbor))
+	return false
 
 static func order_move(state: Dictionary, army_id: int, destination_id: String) -> bool:
 	var army_list: Array = state.get("armies", [])
@@ -151,13 +277,34 @@ static func _countries_at_war(state: Dictionary, first_id: String, second_id: St
 	return false
 
 static func start_siege(state: Dictionary, province_id: String) -> bool:
-	var sieges: Array = state.get("sieges", [])
-	for siege in sieges:
-		if str(siege.get("province_id", "")) == province_id and str(siege.get("status", "active")) == "active":
-			return false
-	sieges.append({"province_id": province_id, "months": 0, "duration": 3 + (absi(hash(province_id)) % 4), "status": "active", "garrison": 100.0})
-	state["sieges"] = sieges
-	return true
+	if _has_active_siege(state, province_id):
+		return false
+	var target := _find_province(state, province_id)
+	if target.is_empty():
+		return false
+	var player_id := str(state.get("player_id", ""))
+	var target_owner := str(target.get("owner", ""))
+	if target_owner == player_id or not _countries_at_war(state, player_id, target_owner):
+		return false
+	for army_value in state.get("armies", []):
+		if typeof(army_value) != TYPE_DICTIONARY:
+			continue
+		var army: Dictionary = army_value
+		if str(army.get("owner", player_id)) != player_id or not _are_adjacent(str(army.get("location", "")), province_id):
+			continue
+		var sieges: Array = state.get("sieges", [])
+		sieges.append({
+			"province_id":province_id,
+			"attacker_id":int(army.get("id", -1)),
+			"attacker_owner":player_id,
+			"months":0,
+			"duration":2 + int(target.get("fort_level", 0)) * 2,
+			"status":"active",
+			"garrison":float(target.get("garrison", 70.0))
+		})
+		state["sieges"] = sieges
+		return true
+	return false
 
 static func recruit(state: Dictionary, unit: Dictionary) -> bool:
 	var cost := float(unit.get("cost", 20.0))
