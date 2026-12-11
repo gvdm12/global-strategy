@@ -1295,8 +1295,9 @@ func form_alliance(country_id: String) -> void:
 		if roll < acceptance:
 			relation["alliance"] = true
 			relation["relation"] = mini(100, score + 10)
-			relation["last_action"] = "Военно-политический союз"
-			_add_log("Создан союз с %s." % str(relation.get("name", "государством")))
+			relation["last_action"] = "Экономическое партнёрство"
+			relation["trade_volume"] = minf(25.0, _number_or(relation.get("trade_volume", 0.0), 0.0) + 4.0)
+			_add_log("Создано экономическое партнёрство с %s: расширены торговые связи и совместные программы." % str(relation.get("name", "государством")))
 		else:
 			relation["relation"] = maxi(0, score - 2)
 			_add_log("%s пока не готова к союзу." % str(relation.get("name", "Страна")))
