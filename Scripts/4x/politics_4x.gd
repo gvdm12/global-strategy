@@ -60,7 +60,10 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 				science_modifier += 0.75
 				happiness_modifier += 0.15
 				gold_modifier -= 0.5
-			"industrial_subsidies", "military_industry":
+			"industrial_subsidies":
+				gold_modifier -= 0.6
+				production_modifier += 0.02
+			"military_industry":
 				gold_modifier -= 0.6
 				if str(law_id) == "military_industry":
 					defense_modifier += 1.0
