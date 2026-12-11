@@ -10,7 +10,7 @@ var selected_region_id := ""
 
 func _shape_color(shape: Dictionary) -> Color:
 	if map_mode == "political" or map_mode == "ownership":
-		return shape.get("color", Color("#b8c2ad"))
+		return shape.get("color", Color("#aeb9c4"))
 	var country_name := str(shape.get("name", ""))
 	var metrics: Dictionary = map_metrics.get(country_name, {})
 	var metric_key := "population"
@@ -30,7 +30,7 @@ func _shape_color(shape: Dictionary) -> Color:
 	return middle.lerp(high, (value - 0.5) * 2.0)
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, map_size), Color("#36586c"))
+	draw_rect(Rect2(Vector2.ZERO, map_size), Color("#263f55"))
 	# Restrained cartographic graticule.
 	for latitude_band in range(0, 6):
 		var band_y := float(latitude_band) * map_size.y / 6.0
@@ -55,8 +55,8 @@ func _draw() -> void:
 			draw_colored_polygon(triangle, fill_color)
 	# Two-pass borders keep neighboring countries visually separated at every zoom.
 	for shape in render_shapes:
-		draw_polyline(shape["border"], Color("#30302a", 0.98), 2.5, true)
-		draw_polyline(shape["border"], Color("#f3e7c9", 0.98), 1.05, true)
+		draw_polyline(shape["border"], Color("#17232e", 1.0), 3.0, true)
+		draw_polyline(shape["border"], Color("#f4ead2", 0.96), 1.0, true)
 	for region_border in region_borders:
 		if region_border is PackedVector2Array and region_border.size() >= 3:
 			draw_polyline(region_border, Color("#544d40", 0.98), 1.55, true)
