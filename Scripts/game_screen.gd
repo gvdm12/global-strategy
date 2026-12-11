@@ -504,6 +504,51 @@ func _build_historical_4x() -> void:
 		unit_count += 1
 		if unit_count >= 4:
 			break
+	var movement := _card("ПЕРЕДВИЖЕНИЕ АРМИЙ ПО ПРОВИНЦИЯМ")
+	movement.add_child(_label("Армии перемещаются только в соседние провинции. Для входа на чужую территорию требуется состояние войны. Бой и смена владельца разрешаются при завершении месячного хода.", 10, "#aebfbd"))
+	var campaign_armies: Array = campaign.get("armies", [])
+	if campaign_armies.is_empty():
+		movement.add_child(_label("Армий пока нет. Сформируй подразделение выше.", 10, "#c7d0c8"))
+	for army_value in campaign_armies:
+		if typeof(army_value) != TYPE_DICTIONARY:
+			continue
+		var army_data: Dictionary = army_value
+		var army_id := int(army_data.get("id", -1))
+		var location_id := str(army_data.get("location", ""))
+		var location_name := location_id
+		for province_value in campaign.get("provinces", []):
+			if str(province_value.get("id", "")) == location_id:
+				location_name = str(province_value.get("name", location_id))
+				break
+		var army_row := VBoxContainer.new()
+		army_row.add_child(_label("%s • %s • сила %.0f%%" % [str(army_data.get("name", "Армия")), location_name, float(army_data.get("strength", 100.0))], 11, "#e4e9e1"))
+		var target_select := OptionButton.new()
+		target_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var targets: Array = Historical4X.movement_targets(army_id)
+		for target_value in targets:
+			var target: Dictionary = target_value
+			target_select.add_item("%s • %s" % [str(target.get("name", "Провинция")), str(target.get("owner", ""))])
+			target_select.set_item_metadata(target_select.item_count - 1, str(target.get("id", "")))
+		army_row.add_child(target_select)
+		var move_button := _button("ПРИКАЗАТЬ ПЕРЕМЕЩЕНИЕ")
+		move_button.disabled = targets.is_empty() or not str(army_data.get("destination", "")).is_empty()
+		move_button.pressed.connect(func():
+			if target_select.selected >= 0:
+				_move_4x_army(army_id, str(target_select.get_item_metadata(target_select.selected)))
+		)
+		army_row.add_child(move_button)
+		var movement_status := str(army_data.get("destination", ""))
+		if not movement_status.is_empty():
+			army_row.add_child(_label("Приказано следовать в провинцию: " + movement_status, 10, "#d9c58f"))
+		movement.add_child(army_row)
+	var province_card := _card("40 ПРОВИНЦИЙ СЦЕНАРИЯ")
+	for province_value in campaign.get("provinces", []):
+		if typeof(province_value) != TYPE_DICTIONARY:
+			continue
+		var province: Dictionary = province_value
+		var marker := "★ " if bool(province.get("capital", false)) else ""
+		var owner_mark := "НАША" if str(province.get("owner", "")) == str(campaign.get("player_id", "")) else str(province.get("owner", ""))
+		province_card.add_child(_label("%s%s — %s • население %.1f млн • укрепления %d" % [marker, str(province.get("name", "")), owner_mark, float(province.get("population", 0.0)), int(province.get("fort_level", 0))], 9, "#c7d0c8"))
 	var government := _card("ГОСУДАРСТВЕННОЕ УСТРОЙСТВО")
 	government.add_child(_label("Текущая форма: " + str(campaign.get("government_form", "parliamentary")), 10, "#c7d0c8"))
 	for form in [{"id":"parliamentary","name":"Парламентская"},{"id":"authoritarian","name":"Авторитарная"},{"id":"technocratic","name":"Технократическая"}]:
@@ -540,6 +585,10 @@ func _diplomacy_4x_action(target_id: String, action: String) -> void:
 
 func _recruit_4x_unit(unit_id: String) -> void:
 	Historical4X.recruit(unit_id)
+	_refresh_4x_page()
+
+func _move_4x_army(army_id: int, target_id: String) -> void:
+	Historical4X.move_army(army_id, target_id)
 	_refresh_4x_page()
 
 func _resolve_4x_event(option_index: int) -> void:
