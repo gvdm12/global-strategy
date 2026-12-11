@@ -528,10 +528,26 @@ func _build_historical_4x() -> void:
 		var trade_button := _button("Торговое соглашение: " + relation_name)
 		trade_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "trade"))
 		diplomacy.add_child(trade_button)
+		var pact_button := _button("Пакт о ненападении: " + relation_name)
+		pact_button.disabled = bool(relation.get("non_aggression", false)) or str(relation.get("status", "peace")) == "war"
+		pact_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "non_aggression"))
+		diplomacy.add_child(pact_button)
 		var alliance_button := _button("Предложить союз: " + relation_name)
-		alliance_button.disabled = int(relation.get("trust", 50)) < 60 or str(relation.get("status", "peace")) != "peace"
+		alliance_button.disabled = int(relation.get("trust", 50)) < 65 or str(relation.get("status", "peace")) != "peace" or not bool(relation.get("non_aggression", false))
 		alliance_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "alliance"))
 		diplomacy.add_child(alliance_button)
+		var guarantee_button := _button("Гарантировать независимость: " + relation_name)
+		guarantee_button.disabled = bool(relation.get("guaranteed", false)) or int(relation.get("trust", 50)) < 50 or str(relation.get("status", "peace")) == "war"
+		guarantee_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "guarantee"))
+		diplomacy.add_child(guarantee_button)
+		var access_button := _button("Договор о военном доступе: " + relation_name)
+		access_button.disabled = bool(relation.get("military_access", false)) or int(relation.get("trust", 50)) < 55 or str(relation.get("status", "peace")) == "war"
+		access_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "access"))
+		diplomacy.add_child(access_button)
+		var aid_button := _button("Отправить помощь (8 золота): " + relation_name)
+		aid_button.disabled = float(resources.get("gold", 0.0)) < 8.0 or str(relation.get("status", "peace")) == "war"
+		aid_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "aid"))
+		diplomacy.add_child(aid_button)
 		var war_button := _button("Объявить войну: " + relation_name)
 		war_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "war"))
 		diplomacy.add_child(war_button)
