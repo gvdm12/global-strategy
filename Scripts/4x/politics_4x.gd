@@ -19,6 +19,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	var unrest_reduction := 0.0
 	var trade_modifier := 0.0
 	var recurring_cost := 0.0
+	var control_modifier := 0.0
 	var state_control := clampf(float(state.get("state_control", 45.0)), 0.0, 100.0)
 	var cooldown := maxi(0, int(state.get("government_change_cooldown", 0)))
 	if cooldown > 0:
@@ -47,6 +48,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 				production_modifier += 0.025
 				gold_modifier -= 0.8
 			"censorship":
+				control_modifier += 0.2
 				support["people"] = maxf(0.0, float(support.get("people", 0.0)) - 1.5)
 				support["nobility"] = minf(100.0, float(support.get("nobility", 0.0)) + 1.0)
 				trust = maxi(0, trust - 1)
@@ -89,11 +91,13 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 				gold_modifier -= 0.3
 				science_modifier += 0.3
 			"local_autonomy":
+				control_modifier -= 0.2
 				stability = mini(3, stability + 1)
 				unrest_reduction += 0.3
 				happiness_modifier += 0.2
 				gold_modifier -= 0.2
 			"civil_service":
+				control_modifier += 0.15
 				trust = mini(100, trust + 1)
 				gold_modifier -= 0.2
 			"currency_control":
@@ -107,13 +111,16 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	var government := str(state.get("government_form", "parliamentary"))
 	match government:
 		"parliamentary":
+			control_modifier -= 0.1
 			happiness = mini(100, happiness + 1)
 			support["people"] = minf(100.0, float(support.get("people", 0.0)) + 0.3)
 		"authoritarian":
+			control_modifier += 0.35
 			stability = mini(3, stability + 1)
 			happiness = maxi(0, happiness - 1)
 			support["nobility"] = minf(100.0, float(support.get("nobility", 0.0)) + 0.3)
 		"technocratic":
+			control_modifier += 0.1
 			science_modifier += 1.0
 			gold_modifier -= 0.4
 			support["merchants"] = minf(100.0, float(support.get("merchants", 0.0)) + 0.3)
@@ -129,6 +136,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	state["stability"] = clampi(stability, -3, 3)
 	state["happiness"] = clampi(happiness, 0, 100)
 	state["government_trust"] = clampi(trust, 0, 100)
+	state_control = clampf(state_control + control_modifier, 0.0, 100.0)
 	state["state_control"] = state_control
 	state["law_modifiers"] = {
 		"gold":gold_modifier,"science":science_modifier,"food":food_modifier,
