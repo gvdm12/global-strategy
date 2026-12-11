@@ -16,7 +16,13 @@ const BUILDING_OPTIONS: Array[Dictionary] = [
 	{"id":"farm", "name":"Агрокомплекс", "category":"Сельское хозяйство", "cost":200.0, "income":3.2, "upkeep":0.6, "description":"Повышает продовольственное производство и даёт доход."},
 	{"id":"port", "name":"Морской порт", "category":"Торговля и логистика", "cost":350.0, "income":4.5, "upkeep":1.3, "description":"Развивает торговлю и логистику прибрежных регионов."},
 	{"id":"fortification", "name":"Оборонительное сооружение", "category":"Защита региона", "cost":240.0, "income":0.0, "upkeep":1.0, "description":"Повышает условный оборонительный рейтинг региона."},
-	{"id":"barracks", "name":"Военный городок", "category":"Военная инфраструктура", "cost":300.0, "income":0.0, "upkeep":1.1, "description":"Снижает стоимость формирования армий в городе."}
+	{"id":"barracks", "name":"Военный городок", "category":"Военная инфраструктура", "cost":300.0, "income":0.0, "upkeep":1.1, "description":"Снижает стоимость формирования армий в городе."},
+	{"id":"railway", "name":"Железнодорожный узел", "category":"Транспорт", "cost":360.0, "income":2.2, "upkeep":1.4, "description":"Улучшает гражданские перевозки и связь между городами."},
+	{"id":"water_utility", "name":"Водоочистная станция", "category":"Коммунальная инфраструктура", "cost":210.0, "income":0.4, "upkeep":0.8, "description":"Повышает надёжность водоснабжения и санитарные условия."},
+	{"id":"solar_farm", "name":"Солнечная электростанция", "category":"Энергетика", "cost":320.0, "income":3.6, "upkeep":0.9, "description":"Создаёт дополнительную выработку электроэнергии."},
+	{"id":"data_center", "name":"Центр обработки данных", "category":"Цифровая экономика", "cost":430.0, "income":4.2, "upkeep":1.8, "description":"Поддерживает цифровые услуги и производительность бизнеса."},
+	{"id":"commercial_hub", "name":"Торгово-деловой центр", "category":"Услуги и торговля", "cost":390.0, "income":4.0, "upkeep":1.5, "description":"Развивает внутренний рынок и сектор услуг."},
+	{"id":"recycling", "name":"Комплекс переработки отходов", "category":"Экология", "cost":180.0, "income":0.7, "upkeep":0.6, "description":"Снижает экологическую нагрузку и создаёт вторичные ресурсы."}
 ]
 
 var page_title: Label
@@ -558,11 +564,11 @@ func _build_politics() -> void:
 
 func _build_economy() -> void:
 	var card := _card("ГОСУДАРСТВЕННЫЙ БЮДЖЕТ")
-	card.add_child(_label("Казна: %.1f млн игровых единиц" % GameState.country_state.treasury, 16, "#d9e7d8"))
-	card.add_child(_label("Ожидаемые доходы: %.1f млн/месяц" % GameState.monthly_income, 14, "#b8c8c6"))
-	card.add_child(_label("Ожидаемые расходы: %.1f млн/месяц" % GameState.monthly_expenses, 14, "#b8c8c6"))
-	card.add_child(_label("Баланс: %.1f млн/месяц" % (GameState.monthly_income - GameState.monthly_expenses), 14, "#e4e9e1"))
-	card.add_child(_label("Налоговая ставка: %d%%" % GameState.tax_rate, 14, "#83aeb5"))
+	var balance := GameState.monthly_income - GameState.monthly_expenses
+	card.add_child(_label("КАЗНА  •  %.1f млн игровых единиц" % GameState.country_state.treasury, 16, "#d9e7d8"))
+	card.add_child(_label("Доходы: +%.1f млн/мес.   Расходы: −%.1f млн/мес." % [GameState.monthly_income, GameState.monthly_expenses], 13, "#b8c8c6"))
+	card.add_child(_label("Чистый баланс: %+.1f млн/мес." % balance, 15, "#e4e9e1"))
+	card.add_child(_label("Налоговая ставка: %d%%" % GameState.tax_rate, 12, "#d0bd8e"))
 	var tax_slider := HSlider.new()
 	tax_slider.min_value = 5
 	tax_slider.max_value = 35
@@ -570,14 +576,70 @@ func _build_economy() -> void:
 	tax_slider.value = GameState.tax_rate
 	tax_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.add_child(tax_slider)
-	var tax_value := _label("%d%%" % GameState.tax_rate, 14, "#e4e9e1")
+	var tax_value := _label("%d%%" % GameState.tax_rate, 12, "#e4e9e1")
 	card.add_child(tax_value)
 	tax_slider.value_changed.connect(func(value: float): tax_value.text = "%d%%" % roundi(value))
-	var apply_tax := _button("УСТАНОВИТЬ НАЛОГОВУЮ СТАВКУ")
+	var apply_tax := _button("ПРИМЕНИТЬ НАЛОГОВУЮ СТАВКУ")
 	apply_tax.pressed.connect(func(): GameState.set_tax_rate(roundi(tax_slider.value)))
 	card.add_child(apply_tax)
-	var note := _card("ПРИМЕЧАНИЕ")
-	note.add_child(_label("Финансовые суммы пока являются игровыми условными единицами, а не реальной статистикой страны. Доходы и расходы пересчитываются каждый игровой месяц.", 13, "#aebfbd"))
+
+	var allocation := _card("РАСПРЕДЕЛЕНИЕ ГОСУДАРСТВЕННЫХ РАСХОДОВ")
+	allocation.add_child(_label("Изменяй приоритеты бюджета. Более высокое финансирование улучшает соответствующую сферу, но увеличивает ежемесячные расходы.", 11, "#aebfbd"))
+	_add_budget_control(allocation, "Образование", "education", GameState.education_budget)
+	_add_budget_control(allocation, "Здравоохранение", "healthcare", GameState.healthcare_budget)
+	_add_budget_control(allocation, "Инфраструктура", "infrastructure", GameState.infrastructure_budget)
+	_add_budget_control(allocation, "Государственная безопасность", "defense", GameState.defense_budget)
+
+	var income_card := _card("СТРУКТУРА ДОХОДОВ")
+	var income_map: Dictionary = GameState.budget_breakdown.get("income", {})
+	var income_labels := {
+		"household_taxes":"Налоги населения",
+		"corporate_taxes":"Налоги предприятий",
+		"agriculture":"Сельское хозяйство",
+		"resources":"Ресурсы",
+		"trade":"Внешняя торговля",
+		"buildings":"Государственные предприятия и объекты"
+	}
+	for key in income_labels.keys():
+		income_card.add_child(_label("%s: +%.2f млн" % [income_labels[key], _number_or(income_map.get(key, 0.0), 0.0)], 11, "#c8d4c9"))
+	var expense_card := _card("СТРУКТУРА РАСХОДОВ")
+	var expense_map: Dictionary = GameState.budget_breakdown.get("expenses", {})
+	var expense_labels := {
+		"administration":"Государственное управление",
+		"education":"Образование",
+		"healthcare":"Здравоохранение",
+		"infrastructure":"Инфраструктура",
+		"defense":"Государственная безопасность",
+		"building_maintenance":"Содержание объектов",
+		"policy":"Программы правительства"
+	}
+	for key in expense_labels.keys():
+		expense_card.add_child(_label("%s: −%.2f млн" % [expense_labels[key], _number_or(expense_map.get(key, 0.0), 0.0)], 11, "#c8d4c9"))
+	var note := _card("КАК РАБОТАЕТ БЮДЖЕТ")
+	note.add_child(_label("Это игровая макроэкономическая модель, а не реальные бюджетные данные. Налоговая база зависит от населения и региональных ставок; доходы также формируют предприятия, сельское хозяйство, ресурсы и торговля. Расходы учитывают управление, социальные сферы, инфраструктуру и содержание объектов. Итоговый баланс ежемесячно меняет казну.", 11, "#aebfbd"))
+
+func _add_budget_control(parent: VBoxContainer, title_text: String, category: String, current_value: int) -> void:
+	var row := VBoxContainer.new()
+	var heading := HBoxContainer.new()
+	var heading_label := _label(title_text, 11, "#e4e9e1")
+	heading_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(heading_label)
+	var value_label := _label("%d ед." % current_value, 11, "#d0bd8e")
+	heading.add_child(value_label)
+	row.add_child(heading)
+	var slider := HSlider.new()
+	slider.min_value = 1
+	slider.max_value = 40
+	slider.step = 1
+	slider.value = current_value
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.value_changed.connect(func(value: float): value_label.text = "%d ед." % roundi(value))
+	row.add_child(slider)
+	var apply := _button("ПРИМЕНИТЬ")
+	apply.pressed.connect(func(): GameState.set_budget_allocation(category, roundi(slider.value)))
+	row.add_child(apply)
+	parent.add_child(row)
+
 
 func _build_cities() -> void:
 	var overview := _card("ГОРОДСКАЯ СИСТЕМА")
@@ -610,7 +672,8 @@ func _build_construction() -> void:
 	var card := _card("СТРОИТЕЛЬСТВО И УЛУЧШЕНИЯ")
 	var existing_buildings: Array = GameState.city_buildings.get(selected_city, [])
 	var slots := GameState.get_city_building_slots(selected_city)
-	card.add_child(_label("Выбранный город: %s  •  Слоты: %d/%d" % [selected_city, existing_buildings.size(), slots], 15, "#e4e9e1"))
+	var pending_count := GameState.get_city_pending_construction_count(selected_city)
+	card.add_child(_label("Выбранный город: %s  •  Занято: %d + %d в строительстве из %d слотов" % [selected_city, existing_buildings.size(), pending_count, slots], 13, "#e4e9e1"))
 	var city_select := OptionButton.new()
 	for city in available_cities:
 		city_select.add_item(city)
@@ -628,10 +691,18 @@ func _build_construction() -> void:
 		details.add_child(_label(str(building["description"]), 11, "#9fb3b3"))
 		row.add_child(details)
 		var build_button := _button("ПОСТРОИТЬ")
-		build_button.disabled = existing_buildings.size() >= slots
+		build_button.disabled = existing_buildings.size() + pending_count >= slots
 		build_button.pressed.connect(_on_build_requested.bind(building.duplicate(true)))
 		row.add_child(build_button)
 		card.add_child(row)
+	var projects := _card("ТЕКУЩЕЕ СТРОИТЕЛЬСТВО")
+	var active_projects := 0
+	for project in GameState.construction_queue:
+		if str(project.get("city", "")) == selected_city:
+			active_projects += 1
+			projects.add_child(_label("%s  •  осталось %d дней" % [str(project.get("name", "Объект")), roundi(_number_or(project.get("days_remaining", 0), 0.0))], 11, "#d9c58f"))
+	if active_projects == 0:
+		projects.add_child(_label("В этом городе нет незавершённых проектов.", 11, "#aebfbd"))
 	var built := _card("УЖЕ ПОСТРОЕНО")
 	if GameState.buildings.is_empty():
 		built.add_child(_label("Пока нет построенных объектов.", 13, "#aebfbd"))
