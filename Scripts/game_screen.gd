@@ -178,7 +178,7 @@ func _build_interface() -> void:
 	page_panel = PanelContainer.new()
 	page_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
 	var viewport_width := get_viewport_rect().size.x
-	var panel_width := clampf(viewport_width * 0.28, 270.0, 330.0)
+	var panel_width := clampf(viewport_width * 0.30, 320.0, 390.0)
 	page_panel.offset_left = -panel_width
 	page_panel.offset_top = 100
 	page_panel.offset_right = -14
@@ -211,7 +211,7 @@ func _build_interface() -> void:
 	page_body = VBoxContainer.new()
 	page_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page_body.add_theme_constant_override("separation", 6)
-	page_body.custom_minimum_size.x = 0
+	page_body.custom_minimum_size.x = maxf(0.0, panel_width - 34.0)
 	scroll.add_child(page_body)
 	page_panel.visible = true
 
@@ -559,18 +559,16 @@ func _build_diplomacy() -> void:
 	card.add_child(relation_info)
 	var trade_button := _button("ТОРГОВЛЯ")
 	var nap_button := _button("ПАКТ")
-	var alliance_button := _button("СОЮЗ")
-	var aid_button := _button("ПОМОЩЬ")
-	var conflict_button := _button("КОНФЛИКТ")
-	var peace_button := _button("МИР")
-	var actions := GridContainer.new()
-	actions.columns = 2
-	actions.add_theme_constant_override("h_separation", 6)
-	actions.add_theme_constant_override("v_separation", 5)
+	var alliance_button := _button("ЗАКЛЮЧИТЬ СОЮЗ")
+	var aid_button := _button("ГУМАНИТАРНАЯ ПОМОЩЬ")
+	var conflict_button := _button("ОБЪЯВИТЬ КОНФЛИКТ")
+	var peace_button := _button("ПРЕДЛОЖИТЬ МИР")
+	var actions := VBoxContainer.new()
+	actions.add_theme_constant_override("separation", 5)
 	for action_button in [trade_button, nap_button, alliance_button, aid_button, conflict_button, peace_button]:
 		action_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		action_button.custom_minimum_size.y = 30
-		action_button.add_theme_font_size_override("font_size", 9)
+		action_button.custom_minimum_size.y = 34
+		action_button.add_theme_font_size_override("font_size", 10)
 		actions.add_child(action_button)
 	card.add_child(actions)
 	var selected_index := 0
