@@ -27,6 +27,21 @@ var country_area_by_map_name: Dictionary = {}
 var render_shapes_cache: Array[Dictionary] = []
 var render_cache_size := Vector2.ZERO
 
+func _simplify_map_polyline(points: PackedVector2Array, tolerance: float) -> PackedVector2Array:
+	var result := PackedVector2Array()
+	if points.is_empty():
+		return result
+	result.append(points[0])
+	var last_kept: Vector2 = points[0]
+	for index in range(1, points.size() - 1):
+		var point: Vector2 = points[index]
+		if last_kept.distance_to(point) >= tolerance:
+			result.append(point)
+			last_kept = point
+	if points.size() > 1 and not result[result.size() - 1].is_equal_approx(points[points.size() - 1]):
+		result.append(points[points.size() - 1])
+	return result
+
 func ensure_loaded() -> void:
 	if loaded:
 		return
@@ -86,7 +101,7 @@ func _load_country_shapes() -> void:
 				max_x = maxf(max_x, point.x)
 				min_y = minf(min_y, point.y)
 				max_y = maxf(max_y, point.y)
-			var render_points := Geometry2D.simplify_polyline(points, 0.055)
+			var render_points := _simplify_map_polyline(points, 0.055)
 			if render_points.size() < 3:
 				render_points = points
 			country_shapes.append({
