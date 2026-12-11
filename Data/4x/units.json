@@ -1,0 +1,76 @@
+{
+  "units": [
+    {
+      "id": "infantry",
+      "name": "Пехота",
+      "era": "industrial",
+      "attack": 12,
+      "defense": 14,
+      "cost": 25,
+      "materials": 6
+    },
+    {
+      "id": "cavalry",
+      "name": "Кавалерия",
+      "era": "industrial",
+      "attack": 15,
+      "defense": 10,
+      "cost": 30,
+      "materials": 8
+    },
+    {
+      "id": "artillery",
+      "name": "Артиллерия",
+      "era": "industrial",
+      "attack": 20,
+      "defense": 7,
+      "cost": 38,
+      "materials": 12
+    },
+    {
+      "id": "motorized",
+      "name": "Моторизованные части",
+      "era": "industrial",
+      "attack": 19,
+      "defense": 13,
+      "cost": 48,
+      "materials": 16
+    },
+    {
+      "id": "armor",
+      "name": "Бронетанковые части",
+      "era": "atomic",
+      "attack": 28,
+      "defense": 22,
+      "cost": 70,
+      "materials": 25
+    },
+    {
+      "id": "air_wing",
+      "name": "Авиационная группа",
+      "era": "atomic",
+      "attack": 30,
+      "defense": 12,
+      "cost": 75,
+      "materials": 22
+    },
+    {
+      "id": "mechanized",
+      "name": "Механизированные части",
+      "era": "modern",
+      "attack": 34,
+      "defense": 28,
+      "cost": 95,
+      "materials": 30
+    },
+    {
+      "id": "missile_defense",
+      "name": "Система ПВО",
+      "era": "modern",
+      "attack": 18,
+      "defense": 36,
+      "cost": 85,
+      "materials": 28
+    }
+  ]
+}
