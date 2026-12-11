@@ -86,7 +86,11 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 				"ai_ruling_faction": "people",
 				"ai_political_leader": "Народная коалиция",
 				"ai_months_to_election": 48,
-				"ai_political_crisis": false
+				"ai_political_crisis": false,
+				"ai_party_support": {"social_democrats":30.0,"liberals":22.0,"conservatives":22.0,"nationalists":16.0,"agrarians":10.0},
+				"ai_parliament": {},
+				"ai_ruling_party": "social_democrats",
+				"ai_cabinet": {}
 			})
 	var replaced_id := ""
 	if player.is_empty():
