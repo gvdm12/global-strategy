@@ -208,7 +208,9 @@ static func _has_supply(state: Dictionary, army: Dictionary) -> bool:
 		provinces[province_id] = province
 		if str(province.get("owner", "")) == owner and bool(province.get("capital", false)):
 			capital_id = province_id
-	if capital_id.is_empty() or not provinces.has(start) or str(provinces[start].get("owner", "")) != owner:
+	if capital_id.is_empty() or not provinces.has(start):
+		return false
+	if str(provinces[start].get("owner", "")) != owner and str(provinces[start].get("occupied_by", "")) != owner:
 		return false
 	var queue: Array[String] = [start]
 	var visited: Dictionary = {start:true}
@@ -219,7 +221,7 @@ static func _has_supply(state: Dictionary, army: Dictionary) -> bool:
 		for neighbor in ADJACENCY.get(current, []):
 			if visited.has(neighbor) or not provinces.has(neighbor):
 				continue
-			if str(provinces[neighbor].get("owner", "")) != owner:
+			if str(provinces[neighbor].get("owner", "")) != owner and str(provinces[neighbor].get("occupied_by", "")) != owner:
 				continue
 			visited[neighbor] = true
 			queue.append(str(neighbor))
