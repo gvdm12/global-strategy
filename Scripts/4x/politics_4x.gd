@@ -149,13 +149,14 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	_process_parliament(state)
 	_process_political_events(state)
 	_apply_cabinet_effects(state)
+	var cabinet_effects: Dictionary = state.get("cabinet_effects", {})
 	state["law_modifiers"] = {
-		"gold":gold_modifier,"science":science_modifier,"food":food_modifier,
+		"gold":gold_modifier + float(cabinet_effects.get("gold", 0.0)),"science":science_modifier + float(cabinet_effects.get("science", 0.0)),"food":food_modifier,
 		"defense":defense_modifier,"social":social_modifier,
 		"tax_efficiency":tax_efficiency_modifier,"production":production_modifier,
 		"population_growth":population_growth_modifier,"happiness":happiness_modifier,
-		"unrest_reduction":unrest_reduction,"trade":trade_modifier,"recurring_cost":recurring_cost,
-		"military_quality":military_quality_modifier
+		"unrest_reduction":unrest_reduction + float(cabinet_effects.get("unrest_reduction", 0.0)),"trade":trade_modifier + float(cabinet_effects.get("trade", 0.0)),"recurring_cost":recurring_cost,
+		"military_quality":military_quality_modifier + float(cabinet_effects.get("military_quality", 0.0))
 	}
 
 static func toggle_law(state: Dictionary, law_id: String, data: Dictionary) -> bool:
