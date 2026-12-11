@@ -27,6 +27,13 @@ var government_name: String = "Национальное правительств
 var political_course: String = "Сбалансированное развитие"
 var monthly_income: float = 0.0
 var monthly_expenses: float = 0.0
+var public_debt: float = 0.0
+var budget_breakdown: Dictionary = {}
+var education_budget: int = 12
+var healthcare_budget: int = 12
+var infrastructure_budget: int = 10
+var defense_budget: int = 14
+var construction_queue: Array[Dictionary] = []
 var trade_bonus: float = 0.0
 var policy_expense_modifier: float = 0.0
 var buildings: Array[Dictionary] = []
@@ -100,6 +107,13 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	political_course = "Сбалансированное развитие"
 	monthly_income = 0.0
 	monthly_expenses = 0.0
+	public_debt = 0.0
+	budget_breakdown.clear()
+	education_budget = 12
+	healthcare_budget = 12
+	infrastructure_budget = 10
+	defense_budget = 14
+	construction_queue.clear()
 	trade_bonus = 0.0
 	policy_expense_modifier = 0.0
 	buildings.clear()
@@ -148,6 +162,11 @@ func _build_relations() -> void:
 			"is_neighbor": neighbor_ids.has(foreign_id),
 			"non_aggression": false,
 			"alliance": false,
+			"alliance_type": "none",
+			"transit_rights": false,
+			"trade_volume": 0.0,
+			"tariff_percent": 5,
+			"war_support": 0.0,
 			"last_action": "Нет соглашений"
 		})
 
@@ -456,7 +475,7 @@ func _number_or(value: Variant, fallback: float) -> float:
 func _calculate_budget() -> void:
 	if country_state == null:
 		return
-	var population_millions: float = country_state.population / 1000000.0
+	var population_millions := float(country_state.population) / 1000000.0
 	var regional_tax_income := 0.0
 	var regional_population := 0
 	for region_value in region_states.values():
@@ -469,7 +488,10 @@ func _calculate_budget() -> void:
 		var region_tax := clampi(roundi(_number_or(region.get("tax_rate", tax_rate), float(tax_rate))), 5, 35)
 		regional_population += region_population
 		regional_tax_income += float(region_population) / 1000000.0 * float(region_tax) * 0.22
-	var tax_income := regional_tax_income if regional_population > 0 else population_millions * tax_rate * 0.22
+	var household_tax := regional_tax_income if regional_population > 0 else population_millions * float(tax_rate) * 0.22
+	var corporate_tax := float(country_state.industry) * 0.24
+	var agriculture_income := float(country_state.agriculture) * 0.16
+	var resource_income := float(country_state.resources.size()) * 0.8
 	var building_income := 0.0
 	var building_upkeep := 0.0
 	for building in buildings:
@@ -478,10 +500,135 @@ func _calculate_budget() -> void:
 	var army_upkeep := 0.0
 	for army in armies:
 		army_upkeep += float(roundi(_number_or(army.get("soldiers", 0), 0.0))) / 1000.0 * 1.2
-	monthly_income = 35.0 + tax_income + country_state.industry * 0.55 + trade_bonus + building_income
-	monthly_expenses = 42.0 + population_millions * 1.15 + country_state.infrastructure * 0.24 + building_upkeep + army_upkeep + policy_expense_modifier
-	monthly_income = maxf(0.0, monthly_income)
-	monthly_expenses = maxf(0.0, monthly_expenses)
+	var administration := 12.0 + population_millions * 0.30
+	var education := float(education_budget) * (0.25 + population_millions * 0.025)
+	var healthcare := float(healthcare_budget) * (0.30 + population_millions * 0.03)
+	var infrastructure := float(infrastructure_budget) * (0.35 + float(country_state.infrastructure) * 0.012)
+	var defense := float(defense_budget) * 0.45 + army_upkeep
+	var trade_income := trade_bonus
+	for relation in relations:
+		if bool(relation.get("trade", false)):
+			var volume := _number_or(relation.get("trade_volume", 0.0), 0.0)
+			var tariff := clampf(float(relation.get("tariff_percent", 5)) / 100.0, 0.0, 0.5)
+			trade_income += volume * (1.0 - tariff)
+	var debt_interest := public_debt * 0.0025
+	var total_income := household_tax + corporate_tax + agriculture_income + resource_income + trade_income + building_income
+	var total_expenses := administration + education + healthcare + infrastructure + defense + building_upkeep + policy_expense_modifier + debt_interest
+	budget_breakdown = {
+		"income": {"household_taxes":household_tax,"corporate_taxes":corporate_tax,"agriculture":agriculture_income,"resources":resource_income,"trade":trade_income,"buildings":building_income},
+		"expenses": {"administration":administration,"education":education,"healthcare":healthcare,"infrastructure":infrastructure,"defense":defense,"building_maintenance":building_upkeep,"policy":policy_expense_modifier,"debt_interest":debt_interest}
+	}
+	monthly_income = maxf(0.0, total_income)
+	monthly_expenses = maxf(0.0, total_expenses)
+
+func _process_construction_queue() -> void:
+	var completed: Array[Dictionary] = []
+	for index in range(construction_queue.size() - 1, -1, -1):
+		var project: Dictionary = construction_queue[index]
+		project["days_remaining"] = maxi(0, roundi(_number_or(project.get("days_remaining", 1), 1.0)) - 1)
+		if int(project["days_remaining"]) <= 0:
+			completed.append(project)
+			construction_queue.remove_at(index)
+		else:
+			construction_queue[index] = project
+	for project in completed:
+		var building: Dictionary = project.get("building", {})
+		if str(project.get("target_type", "city")) == "region":
+			var region_id := str(project.get("region_id", ""))
+			if region_states.has(region_id):
+				var region: Dictionary = region_states[region_id]
+				var region_buildings: Array = region.get("buildings", [])
+				region_buildings.append(building)
+				region["buildings"] = region_buildings
+				match str(building.get("id", "")):
+					"road", "power":
+						region["infrastructure"] = mini(100, roundi(_number_or(region.get("infrastructure", 40), 40.0)) + 3)
+					"port":
+						region["industry"] = mini(100, roundi(_number_or(region.get("industry", 40), 40.0)) + 2)
+					"farm":
+						region["agriculture"] = mini(100, roundi(_number_or(region.get("agriculture", 40), 40.0)) + 4)
+					"factory":
+						region["industry"] = mini(100, roundi(_number_or(region.get("industry", 40), 40.0)) + 3)
+					"school", "university", "research":
+						region["development"] = mini(100, roundi(_number_or(region.get("development", 40), 40.0)) + 3)
+					"hospital", "housing":
+						region["happiness"] = mini(100, roundi(_number_or(region.get("happiness", 55), 55.0)) + 2)
+				region_states[region_id] = region
+				buildings.append(building)
+				_add_log("Завершено строительство в провинции %s: %s." % [str(region.get("name", "")), str(building.get("name", "объект"))])
+		else:
+			var city := str(project.get("city", ""))
+			if not city_buildings.has(city):
+				city_buildings[city] = []
+			city_buildings[city].append(building)
+			buildings.append(building)
+			_apply_building_effect(str(building.get("id", "")))
+			_add_log("Завершено строительство: %s — %s." % [city, str(building.get("name", "объект"))])
+	_calculate_budget()
+	if not completed.is_empty():
+		state_changed.emit()
+
+func _apply_building_effect(building_id: String) -> void:
+	match building_id:
+		"road":
+			country_state.infrastructure = mini(100, country_state.infrastructure + 4)
+		"school":
+			country_state.development = mini(100, country_state.development + 2)
+			government_trust = mini(100, government_trust + 1)
+		"university":
+			country_state.development = mini(100, country_state.development + 4)
+		"hospital":
+			happiness = mini(100, happiness + 3)
+		"housing":
+			happiness = mini(100, happiness + 2)
+		"factory":
+			country_state.industry = mini(100, country_state.industry + 4)
+		"farm":
+			country_state.agriculture = mini(100, country_state.agriculture + 4)
+		"port":
+			country_state.infrastructure = mini(100, country_state.infrastructure + 2)
+			country_state.industry = mini(100, country_state.industry + 2)
+		"power":
+			country_state.infrastructure = mini(100, country_state.infrastructure + 3)
+		"research":
+			country_state.development = mini(100, country_state.development + 2)
+		"civil_protection":
+			country_state.infrastructure = mini(100, country_state.infrastructure + 2)
+			happiness = mini(100, happiness + 1)
+
+func set_budget_allocation(category: String, value: int) -> void:
+	var allocation := clampi(value, 1, 40)
+	match category:
+		"education": education_budget = allocation
+		"healthcare": healthcare_budget = allocation
+		"infrastructure": infrastructure_budget = allocation
+		"defense": defense_budget = allocation
+		_: return
+	_calculate_budget()
+	_add_log("Изменено финансирование: %s — %d пунктов." % [category, allocation])
+	state_changed.emit()
+
+func _process_diplomatic_ai() -> void:
+	for index in range(relations.size()):
+		var relation: Dictionary = relations[index]
+		var score := roundi(_number_or(relation.get("relation", 50), 50.0))
+		var conflict_active := not get_conflict_for_country(str(relation.get("id", ""))).is_empty()
+		if conflict_active:
+			score = maxi(0, score - 2)
+		elif bool(relation.get("alliance", false)) or bool(relation.get("trade", false)):
+			score = mini(100, score + 1)
+		var foreign := get_world_state_for_map_name(str(relation.get("map_name", "")))
+		if absf(float(country_state.stability) - _number_or(foreign.get("stability", 50), 50.0)) < 20.0:
+			score = mini(100, score + 1)
+		var roll := posmod(absi(hash(str(relation.get("id", "")) + str(current_year) + str(current_month) + "diplomacy")), 100)
+		if not conflict_active and not bool(relation.get("trade", false)) and score >= 62 and roll < 12:
+			relation["trade_offer"] = true
+			relation["last_action"] = "Предложение о торговом соглашении"
+		if not conflict_active and score >= 78 and not bool(relation.get("non_aggression", false)) and roll < 8:
+			relation["non_aggression"] = true
+			relation["last_action"] = "Пакт о ненападении предложен ИИ"
+		relation["relation"] = clampi(score, 0, 100)
+		relations[index] = relation
 
 func appoint_president(name: String) -> void:
 	var cleaned_name := name.strip_edges()
@@ -687,14 +834,27 @@ func transfer_region_ownership(region_id: String, target_country_id: String, not
 func get_region_building_slots(region_id: String) -> int:
 	return 3
 
+func get_region_pending_construction_count(region_id: String) -> int:
+	var count := 0
+	for project in construction_queue:
+		if str(project.get("target_type", "")) == "region" and str(project.get("region_id", "")) == region_id:
+			count += 1
+	return count
+
 func build_in_region(region_id: String, building: Dictionary) -> bool:
 	if country_state == null or not region_states.has(region_id):
 		return false
 	var region: Dictionary = region_states[region_id]
 	if str(region.get("owner_id", "")) != country_state.country_id:
 		return false
+	var building_id := str(building.get("id", ""))
+	if building_id == "fortification" or building_id == "barracks":
+		_add_log("Этот тип объекта недоступен в гражданской программе строительства.")
+		state_changed.emit()
+		return false
 	var region_buildings: Array = region.get("buildings", [])
-	if region_buildings.size() >= get_region_building_slots(region_id):
+	var occupied_slots := region_buildings.size() + get_region_pending_construction_count(region_id)
+	if occupied_slots >= get_region_building_slots(region_id):
 		_add_log("В регионе %s закончились строительные слоты." % str(region.get("name", "Регион")))
 		state_changed.emit()
 		return false
@@ -707,37 +867,24 @@ func build_in_region(region_id: String, building: Dictionary) -> bool:
 		"region_id": region_id,
 		"region": str(region.get("name", "Регион")),
 		"name": str(building.get("name", "Объект")),
-		"id": str(building.get("id", "")),
+		"id": building_id,
 		"category": str(building.get("category", "Развитие")),
 		"cost": cost,
 		"income": _number_or(building.get("income", 0.0), 0.0),
 		"upkeep": _number_or(building.get("upkeep", 0.0), 0.0)
 	}
+	var duration := clampi(roundi(cost / 8.0), 10, 90)
 	country_state.treasury -= cost
-	region_buildings.append(entry)
-	region["buildings"] = region_buildings
-	region_states[region_id] = region
-	buildings.append(entry)
-	match str(building.get("id", "")):
-		"road", "power":
-			region["infrastructure"] = mini(100, roundi(_number_or(region.get("infrastructure", 40), 40.0)) + 3)
-		"port":
-			region["industry"] = mini(100, roundi(_number_or(region.get("industry", 40), 40.0)) + 2)
-		"farm":
-			region["agriculture"] = mini(100, roundi(_number_or(region.get("agriculture", 40), 40.0)) + 4)
-		"fortification":
-			region["fortification"] = mini(100, roundi(_number_or(region.get("fortification", 0), 0.0)) + 20)
-		"barracks":
-			region["recruitment_bonus"] = minf(0.5, _number_or(region.get("recruitment_bonus", 0.0), 0.0) + 0.1)
-		"factory":
-			region["industry"] = mini(100, roundi(_number_or(region.get("industry", 40), 40.0)) + 3)
-		"school", "university", "research":
-			region["development"] = mini(100, roundi(_number_or(region.get("development", 40), 40.0)) + 3)
-		"hospital", "housing":
-			region["happiness"] = mini(100, roundi(_number_or(region.get("happiness", 55), 55.0)) + 2)
-	region_states[region_id] = region
+	construction_queue.append({
+		"target_type":"region",
+		"region_id":region_id,
+		"building":entry,
+		"name":str(building.get("name", "Объект")),
+		"cost":cost,
+		"days_remaining":duration
+	})
 	_calculate_budget()
-	_add_log("В регионе %s построено: %s." % [str(region.get("name", "Регион")), str(building.get("name", "объект"))])
+	_add_log("Начато строительство в провинции %s: %s. Срок — %d дней." % [str(region.get("name", "Регион")), str(building.get("name", "объект")), duration])
 	state_changed.emit()
 	return true
 
@@ -837,12 +984,20 @@ func apply_policy(policy: String) -> void:
 func get_city_building_slots(city_name: String) -> int:
 	return 3
 
+func get_city_pending_construction_count(city_name: String) -> int:
+	var count := 0
+	for project in construction_queue:
+		if str(project.get("target_type", "city")) == "city" and str(project.get("city", "")) == city_name:
+			count += 1
+	return count
+
 func build_in_city(city_name: String, building: Dictionary) -> bool:
 	if country_state == null:
 		return false
 	var existing: Array = city_buildings.get(city_name, [])
-	if existing.size() >= get_city_building_slots(city_name):
-		_add_log("В городе %s закончились строительные слоты (%d/%d)." % [city_name, existing.size(), get_city_building_slots(city_name)])
+	var occupied_slots := existing.size() + get_city_pending_construction_count(city_name)
+	if occupied_slots >= get_city_building_slots(city_name):
+		_add_log("В городе %s закончились строительные слоты (%d/%d)." % [city_name, occupied_slots, get_city_building_slots(city_name)])
 		state_changed.emit()
 		return false
 	var cost: float = _number_or(building.get("cost", 0.0), 0.0)
@@ -851,6 +1006,7 @@ func build_in_city(city_name: String, building: Dictionary) -> bool:
 		state_changed.emit()
 		return false
 	country_state.treasury -= cost
+	var duration := clampi(roundi(cost / 8.0), 10, 90)
 	var entry := {
 		"city": city_name,
 		"name": str(building.get("name", "Объект")),
@@ -860,38 +1016,9 @@ func build_in_city(city_name: String, building: Dictionary) -> bool:
 		"upkeep": _number_or(building.get("upkeep", 0.0), 0.0),
 		"id": str(building.get("id", ""))
 	}
-	buildings.append(entry)
-	if not city_buildings.has(city_name):
-		city_buildings[city_name] = []
-	city_buildings[city_name].append(entry)
-	match str(building.get("id", "")):
-		"road":
-			country_state.infrastructure = mini(100, country_state.infrastructure + 4)
-		"school":
-			country_state.development = mini(100, country_state.development + 2)
-			government_trust = mini(100, government_trust + 1)
-		"university":
-			country_state.development = mini(100, country_state.development + 4)
-		"hospital":
-			happiness = mini(100, happiness + 3)
-		"housing":
-			happiness = mini(100, happiness + 2)
-		"factory":
-			country_state.industry = mini(100, country_state.industry + 4)
-		"farm":
-			country_state.agriculture = mini(100, country_state.agriculture + 4)
-		"port":
-			country_state.infrastructure = mini(100, country_state.infrastructure + 2)
-			country_state.industry = mini(100, country_state.industry + 2)
-		"power":
-			country_state.infrastructure = mini(100, country_state.infrastructure + 3)
-		"research":
-			country_state.development = mini(100, country_state.development + 2)
-		"civil_protection":
-			country_state.infrastructure = mini(100, country_state.infrastructure + 2)
-			happiness = mini(100, happiness + 1)
+	construction_queue.append({"target_type":"city","city":city_name,"building":entry,"name":str(building.get("name", "Объект")),"cost":cost,"days_remaining":duration})
 	_calculate_budget()
-	_add_log("В городе %s построено: %s." % [city_name, str(building.get("name", "объект"))])
+	_add_log("Начато строительство в %s: %s. Срок — %d игровых дней." % [city_name, str(building.get("name", "объект")), duration])
 	state_changed.emit()
 	return true
 
@@ -1126,8 +1253,12 @@ func establish_trade(country_id: String) -> void:
 			relation["trade"] = true
 			relation["relation"] = mini(100, roundi(_number_or(relation.get("relation", 50), 50.0)) + 8)
 			relation["last_action"] = "Принято входящее торговое предложение"
-			trade_bonus += 8.0
-			_add_log("Принято торговое предложение государства %s." % str(relation.get("name", "страны")))
+			var foreign_state := get_world_state_for_map_name(str(relation.get("map_name", "")))
+			var foreign_economy := _number_or(foreign_state.get("economy_index", 40.0), 40.0)
+			var local_economy := float(country_state.industry) * 0.45 + float(country_state.development) * 0.55
+			relation["trade_volume"] = clampf(2.0 + minf(foreign_economy, local_economy) * 0.10, 2.0, 14.0)
+			relation["tariff_percent"] = 5
+			_add_log("Принято торговое предложение государства %s. Расчётный объём торговли: %.1f млн/мес." % [str(relation.get("name", "страны")), float(relation["trade_volume"])])
 		else:
 			var score := roundi(_number_or(relation.get("relation", 50), 50.0))
 			var acceptance := clampi(score + (12 if bool(relation.get("is_neighbor", false)) else 0) + int(country_state.development / 10) - 35, 5, 90)
@@ -1136,8 +1267,13 @@ func establish_trade(country_id: String) -> void:
 				relation["trade"] = true
 				relation["relation"] = mini(100, score + 8)
 				relation["last_action"] = "Торговое соглашение"
-				trade_bonus += 8.0
-				_add_log("%s приняла торговое соглашение. Доходы от торговли увеличены." % str(relation.get("name", "Страна")))
+				var foreign_state := get_world_state_for_map_name(str(relation.get("map_name", "")))
+				var foreign_economy := _number_or(foreign_state.get("economy_index", 40.0), 40.0)
+				var local_economy := float(country_state.industry) * 0.45 + float(country_state.development) * 0.55
+				var proximity_bonus := 2.0 if bool(relation.get("is_neighbor", false)) else 0.0
+				relation["trade_volume"] = clampf(2.0 + minf(foreign_economy, local_economy) * 0.10 + proximity_bonus, 2.0, 16.0)
+				relation["tariff_percent"] = 5
+				_add_log("%s приняла торговое соглашение. Расчётный объём: %.1f млн/мес." % [str(relation.get("name", "Страна")), float(relation["trade_volume"])])
 			else:
 				relation["relation"] = maxi(0, score - 2)
 				relation["last_action"] = "Отклонено торговое предложение"
@@ -1186,8 +1322,9 @@ func form_alliance(country_id: String) -> void:
 		if roll < acceptance:
 			relation["alliance"] = true
 			relation["relation"] = mini(100, score + 10)
-			relation["last_action"] = "Военно-политический союз"
-			_add_log("Создан союз с %s." % str(relation.get("name", "государством")))
+			relation["last_action"] = "Экономическое партнёрство"
+			relation["trade_volume"] = minf(25.0, _number_or(relation.get("trade_volume", 0.0), 0.0) + 4.0)
+			_add_log("Создано экономическое партнёрство с %s: расширены торговые связи и совместные программы." % str(relation.get("name", "государством")))
 		else:
 			relation["relation"] = maxi(0, score - 2)
 			_add_log("%s пока не готова к союзу." % str(relation.get("name", "Страна")))
@@ -1212,6 +1349,42 @@ func _process_foreign_turn() -> void:
 				relation["last_action"] = "Входящее торговое предложение"
 				_add_log("%s направила торговое предложение. Решение за вами." % str(relation.get("name", "Страна")))
 	_calculate_budget()
+
+func set_trade_tariff(country_id: String, value: int) -> void:
+	for index in range(relations.size()):
+		var relation: Dictionary = relations[index]
+		if str(relation.get("id", "")) != country_id or not bool(relation.get("trade", false)):
+			continue
+		relation["tariff_percent"] = clampi(value, 0, 30)
+		relations[index] = relation
+		_calculate_budget()
+		_add_log("Торговая пошлина с %s установлена на уровне %d%%." % [str(relation.get("name", "партнёром")), int(relation["tariff_percent"])])
+		state_changed.emit()
+		return
+
+func send_reconstruction_aid(country_id: String, amount: float) -> void:
+	var aid_amount := clampf(amount, 10.0, 200.0)
+	if country_state == null or country_state.treasury < aid_amount:
+		_add_log("Недостаточно средств для программы восстановления.")
+		state_changed.emit()
+		return
+	for index in range(relations.size()):
+		var relation: Dictionary = relations[index]
+		if str(relation.get("id", "")) != country_id:
+			continue
+		country_state.treasury -= aid_amount
+		relation["relation"] = mini(100, roundi(_number_or(relation.get("relation", 50), 50.0)) + 5)
+		relation["last_action"] = "Гражданская помощь и восстановление"
+		var foreign_state := world_states.get(country_id, {})
+		if typeof(foreign_state) == TYPE_DICTIONARY:
+			foreign_state["stability"] = mini(100, roundi(_number_or(foreign_state.get("stability", 50), 50.0)) + 2)
+			foreign_state["happiness"] = mini(100, roundi(_number_or(foreign_state.get("happiness", 55), 55.0)) + 3)
+			foreign_state["treasury"] = _number_or(foreign_state.get("treasury", 0.0), 0.0) + aid_amount * 0.7
+			world_states[country_id] = foreign_state
+		relations[index] = relation
+		_add_log("Направлена гражданская помощь на восстановление %s: %.0f млн." % [str(relation.get("name", "государства")), aid_amount])
+		state_changed.emit()
+		return
 
 func send_humanitarian_aid(neighbor_id: String) -> void:
 	if country_state == null or country_state.treasury < 50.0:
@@ -1253,6 +1426,7 @@ func advance_day() -> void:
 	current_day += 1
 	days_elapsed += 1
 	current_turn += 1
+	_process_construction_queue()
 	for army in armies:
 		var remaining := roundi(_number_or(army.get("movement_days", 0), 0.0))
 		if remaining > 0:
@@ -1273,9 +1447,27 @@ func advance_day() -> void:
 func advance_month() -> void:
 	if country_state == null:
 		return
+	_process_diplomatic_ai()
 	_calculate_budget()
 	var balance: float = monthly_income - monthly_expenses
-	country_state.treasury = maxf(0.0, country_state.treasury + balance)
+	if balance >= 0.0:
+		var surplus := balance
+		if public_debt > 0.0:
+			var repayment := minf(public_debt, surplus * 0.35)
+			public_debt -= repayment
+			surplus -= repayment
+		country_state.treasury += surplus
+	else:
+		var deficit := -balance
+		var available_cash := minf(country_state.treasury, deficit)
+		country_state.treasury -= available_cash
+		public_debt += deficit - available_cash
+	if education_budget >= 18 and current_month % 3 == 0:
+		country_state.development = mini(100, country_state.development + 1)
+	if healthcare_budget >= 18 and current_month % 3 == 0:
+		happiness = mini(100, happiness + 1)
+	if infrastructure_budget >= 18 and current_month % 4 == 0:
+		country_state.infrastructure = mini(100, country_state.infrastructure + 1)
 	if balance >= 0.0:
 		government_trust = mini(100, government_trust + 1)
 	else:
@@ -1475,6 +1667,13 @@ func save_game() -> bool:
 		"political_course": political_course,
 		"monthly_income": monthly_income,
 		"monthly_expenses": monthly_expenses,
+		"public_debt": public_debt,
+		"budget_breakdown": budget_breakdown,
+		"education_budget": education_budget,
+		"healthcare_budget": healthcare_budget,
+		"infrastructure_budget": infrastructure_budget,
+		"defense_budget": defense_budget,
+		"construction_queue": construction_queue,
 		"trade_bonus": trade_bonus,
 		"policy_expense_modifier": policy_expense_modifier,
 		"buildings": buildings,
@@ -1561,6 +1760,17 @@ func load_game() -> bool:
 	political_course = str(parsed.get("political_course", "Сбалансированное развитие"))
 	monthly_income = _number_or(parsed.get("monthly_income", 0), 0.0)
 	monthly_expenses = _number_or(parsed.get("monthly_expenses", 0), 0.0)
+	public_debt = maxf(0.0, _number_or(parsed.get("public_debt", 0.0), 0.0))
+	var saved_budget = parsed.get("budget_breakdown", {})
+	budget_breakdown = saved_budget.duplicate(true) if typeof(saved_budget) == TYPE_DICTIONARY else {}
+	education_budget = clampi(roundi(_number_or(parsed.get("education_budget", 12), 12.0)), 1, 40)
+	healthcare_budget = clampi(roundi(_number_or(parsed.get("healthcare_budget", 12), 12.0)), 1, 40)
+	infrastructure_budget = clampi(roundi(_number_or(parsed.get("infrastructure_budget", 10), 10.0)), 1, 40)
+	defense_budget = clampi(roundi(_number_or(parsed.get("defense_budget", 14), 14.0)), 1, 40)
+	construction_queue.clear()
+	for item in parsed.get("construction_queue", []):
+		if typeof(item) == TYPE_DICTIONARY:
+			construction_queue.append(item.duplicate(true))
 	trade_bonus = _number_or(parsed.get("trade_bonus", 0), 0.0)
 	policy_expense_modifier = _number_or(parsed.get("policy_expense_modifier", 0), 0.0)
 	buildings.clear()

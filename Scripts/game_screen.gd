@@ -16,7 +16,13 @@ const BUILDING_OPTIONS: Array[Dictionary] = [
 	{"id":"farm", "name":"Агрокомплекс", "category":"Сельское хозяйство", "cost":200.0, "income":3.2, "upkeep":0.6, "description":"Повышает продовольственное производство и даёт доход."},
 	{"id":"port", "name":"Морской порт", "category":"Торговля и логистика", "cost":350.0, "income":4.5, "upkeep":1.3, "description":"Развивает торговлю и логистику прибрежных регионов."},
 	{"id":"fortification", "name":"Оборонительное сооружение", "category":"Защита региона", "cost":240.0, "income":0.0, "upkeep":1.0, "description":"Повышает условный оборонительный рейтинг региона."},
-	{"id":"barracks", "name":"Военный городок", "category":"Военная инфраструктура", "cost":300.0, "income":0.0, "upkeep":1.1, "description":"Снижает стоимость формирования армий в городе."}
+	{"id":"barracks", "name":"Военный городок", "category":"Военная инфраструктура", "cost":300.0, "income":0.0, "upkeep":1.1, "description":"Снижает стоимость формирования армий в городе."},
+	{"id":"railway", "name":"Железнодорожный узел", "category":"Транспорт", "cost":360.0, "income":2.2, "upkeep":1.4, "description":"Улучшает гражданские перевозки и связь между городами."},
+	{"id":"water_utility", "name":"Водоочистная станция", "category":"Коммунальная инфраструктура", "cost":210.0, "income":0.4, "upkeep":0.8, "description":"Повышает надёжность водоснабжения и санитарные условия."},
+	{"id":"solar_farm", "name":"Солнечная электростанция", "category":"Энергетика", "cost":320.0, "income":3.6, "upkeep":0.9, "description":"Создаёт дополнительную выработку электроэнергии."},
+	{"id":"data_center", "name":"Центр обработки данных", "category":"Цифровая экономика", "cost":430.0, "income":4.2, "upkeep":1.8, "description":"Поддерживает цифровые услуги и производительность бизнеса."},
+	{"id":"commercial_hub", "name":"Торгово-деловой центр", "category":"Услуги и торговля", "cost":390.0, "income":4.0, "upkeep":1.5, "description":"Развивает внутренний рынок и сектор услуг."},
+	{"id":"recycling", "name":"Комплекс переработки отходов", "category":"Экология", "cost":180.0, "income":0.7, "upkeep":0.6, "description":"Снижает экологическую нагрузку и создаёт вторичные ресурсы."}
 ]
 
 var page_title: Label
@@ -558,11 +564,12 @@ func _build_politics() -> void:
 
 func _build_economy() -> void:
 	var card := _card("ГОСУДАРСТВЕННЫЙ БЮДЖЕТ")
-	card.add_child(_label("Казна: %.1f млн игровых единиц" % GameState.country_state.treasury, 16, "#d9e7d8"))
-	card.add_child(_label("Ожидаемые доходы: %.1f млн/месяц" % GameState.monthly_income, 14, "#b8c8c6"))
-	card.add_child(_label("Ожидаемые расходы: %.1f млн/месяц" % GameState.monthly_expenses, 14, "#b8c8c6"))
-	card.add_child(_label("Баланс: %.1f млн/месяц" % (GameState.monthly_income - GameState.monthly_expenses), 14, "#e4e9e1"))
-	card.add_child(_label("Налоговая ставка: %d%%" % GameState.tax_rate, 14, "#83aeb5"))
+	var balance := GameState.monthly_income - GameState.monthly_expenses
+	card.add_child(_label("КАЗНА  •  %.1f млн игровых единиц" % GameState.country_state.treasury, 16, "#d9e7d8"))
+	card.add_child(_label("Доходы: +%.1f млн/мес.   Расходы: −%.1f млн/мес." % [GameState.monthly_income, GameState.monthly_expenses], 13, "#b8c8c6"))
+	card.add_child(_label("Чистый баланс: %+.1f млн/мес." % balance, 15, "#e4e9e1"))
+	card.add_child(_label("Государственный долг: %.1f млн" % GameState.public_debt, 12, "#d0bd8e"))
+	card.add_child(_label("Налоговая ставка: %d%%" % GameState.tax_rate, 12, "#d0bd8e"))
 	var tax_slider := HSlider.new()
 	tax_slider.min_value = 5
 	tax_slider.max_value = 35
@@ -570,14 +577,71 @@ func _build_economy() -> void:
 	tax_slider.value = GameState.tax_rate
 	tax_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.add_child(tax_slider)
-	var tax_value := _label("%d%%" % GameState.tax_rate, 14, "#e4e9e1")
+	var tax_value := _label("%d%%" % GameState.tax_rate, 12, "#e4e9e1")
 	card.add_child(tax_value)
 	tax_slider.value_changed.connect(func(value: float): tax_value.text = "%d%%" % roundi(value))
-	var apply_tax := _button("УСТАНОВИТЬ НАЛОГОВУЮ СТАВКУ")
+	var apply_tax := _button("ПРИМЕНИТЬ НАЛОГОВУЮ СТАВКУ")
 	apply_tax.pressed.connect(func(): GameState.set_tax_rate(roundi(tax_slider.value)))
 	card.add_child(apply_tax)
-	var note := _card("ПРИМЕЧАНИЕ")
-	note.add_child(_label("Финансовые суммы пока являются игровыми условными единицами, а не реальной статистикой страны. Доходы и расходы пересчитываются каждый игровой месяц.", 13, "#aebfbd"))
+
+	var allocation := _card("РАСПРЕДЕЛЕНИЕ ГОСУДАРСТВЕННЫХ РАСХОДОВ")
+	allocation.add_child(_label("Изменяй приоритеты бюджета. Более высокое финансирование улучшает соответствующую сферу, но увеличивает ежемесячные расходы.", 11, "#aebfbd"))
+	_add_budget_control(allocation, "Образование", "education", GameState.education_budget)
+	_add_budget_control(allocation, "Здравоохранение", "healthcare", GameState.healthcare_budget)
+	_add_budget_control(allocation, "Инфраструктура", "infrastructure", GameState.infrastructure_budget)
+	_add_budget_control(allocation, "Государственная безопасность", "defense", GameState.defense_budget)
+
+	var income_card := _card("СТРУКТУРА ДОХОДОВ")
+	var income_map: Dictionary = GameState.budget_breakdown.get("income", {})
+	var income_labels := {
+		"household_taxes":"Налоги населения",
+		"corporate_taxes":"Налоги предприятий",
+		"agriculture":"Сельское хозяйство",
+		"resources":"Ресурсы",
+		"trade":"Внешняя торговля",
+		"buildings":"Государственные предприятия и объекты"
+	}
+	for key in income_labels.keys():
+		income_card.add_child(_label("%s: +%.2f млн" % [income_labels[key], _number_or(income_map.get(key, 0.0), 0.0)], 11, "#c8d4c9"))
+	var expense_card := _card("СТРУКТУРА РАСХОДОВ")
+	var expense_map: Dictionary = GameState.budget_breakdown.get("expenses", {})
+	var expense_labels := {
+		"administration":"Государственное управление",
+		"education":"Образование",
+		"healthcare":"Здравоохранение",
+		"infrastructure":"Инфраструктура",
+		"defense":"Государственная безопасность",
+		"building_maintenance":"Содержание объектов",
+		"policy":"Программы правительства",
+		"debt_interest":"Обслуживание государственного долга"
+	}
+	for key in expense_labels.keys():
+		expense_card.add_child(_label("%s: −%.2f млн" % [expense_labels[key], _number_or(expense_map.get(key, 0.0), 0.0)], 11, "#c8d4c9"))
+	var note := _card("КАК РАБОТАЕТ БЮДЖЕТ")
+	note.add_child(_label("Это игровая макроэкономическая модель, а не реальные бюджетные данные. Налоговая база зависит от населения и региональных ставок; доходы также формируют предприятия, сельское хозяйство, ресурсы и торговля. Расходы учитывают управление, социальные сферы, инфраструктуру и содержание объектов. Итоговый баланс ежемесячно меняет казну.", 11, "#aebfbd"))
+
+func _add_budget_control(parent: VBoxContainer, title_text: String, category: String, current_value: int) -> void:
+	var row := VBoxContainer.new()
+	var heading := HBoxContainer.new()
+	var heading_label := _label(title_text, 11, "#e4e9e1")
+	heading_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(heading_label)
+	var value_label := _label("%d ед." % current_value, 11, "#d0bd8e")
+	heading.add_child(value_label)
+	row.add_child(heading)
+	var slider := HSlider.new()
+	slider.min_value = 1
+	slider.max_value = 40
+	slider.step = 1
+	slider.value = current_value
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.value_changed.connect(func(value: float): value_label.text = "%d ед." % roundi(value))
+	row.add_child(slider)
+	var apply := _button("ПРИМЕНИТЬ")
+	apply.pressed.connect(func(): GameState.set_budget_allocation(category, roundi(slider.value)))
+	row.add_child(apply)
+	parent.add_child(row)
+
 
 func _build_cities() -> void:
 	var overview := _card("ГОРОДСКАЯ СИСТЕМА")
@@ -610,7 +674,8 @@ func _build_construction() -> void:
 	var card := _card("СТРОИТЕЛЬСТВО И УЛУЧШЕНИЯ")
 	var existing_buildings: Array = GameState.city_buildings.get(selected_city, [])
 	var slots := GameState.get_city_building_slots(selected_city)
-	card.add_child(_label("Выбранный город: %s  •  Слоты: %d/%d" % [selected_city, existing_buildings.size(), slots], 15, "#e4e9e1"))
+	var pending_count := GameState.get_city_pending_construction_count(selected_city)
+	card.add_child(_label("Выбранный город: %s  •  Занято: %d + %d в строительстве из %d слотов" % [selected_city, existing_buildings.size(), pending_count, slots], 13, "#e4e9e1"))
 	var city_select := OptionButton.new()
 	for city in available_cities:
 		city_select.add_item(city)
@@ -628,10 +693,18 @@ func _build_construction() -> void:
 		details.add_child(_label(str(building["description"]), 11, "#9fb3b3"))
 		row.add_child(details)
 		var build_button := _button("ПОСТРОИТЬ")
-		build_button.disabled = existing_buildings.size() >= slots
+		build_button.disabled = existing_buildings.size() + pending_count >= slots
 		build_button.pressed.connect(_on_build_requested.bind(building.duplicate(true)))
 		row.add_child(build_button)
 		card.add_child(row)
+	var projects := _card("ТЕКУЩЕЕ СТРОИТЕЛЬСТВО")
+	var active_projects := 0
+	for project in GameState.construction_queue:
+		if str(project.get("city", "")) == selected_city:
+			active_projects += 1
+			projects.add_child(_label("%s  •  осталось %d дней" % [str(project.get("name", "Объект")), roundi(_number_or(project.get("days_remaining", 0), 0.0))], 11, "#d9c58f"))
+	if active_projects == 0:
+		projects.add_child(_label("В этом городе нет незавершённых проектов.", 11, "#aebfbd"))
 	var built := _card("УЖЕ ПОСТРОЕНО")
 	if GameState.buildings.is_empty():
 		built.add_child(_label("Пока нет построенных объектов.", 13, "#aebfbd"))
@@ -641,6 +714,7 @@ func _build_construction() -> void:
 
 func _build_diplomacy() -> void:
 	var card := _card("МЕЖДУНАРОДНЫЕ ОТНОШЕНИЯ")
+	card.add_child(_label("Дипломатические решения влияют на доверие, торговлю, соглашения и устойчивость международных связей.", 11, "#aebfbd"))
 	if GameState.relations.is_empty():
 		card.add_child(_label("Нет доступных государств для дипломатии.", 12, "#e4e9e1"))
 		return
@@ -650,11 +724,10 @@ func _build_diplomacy() -> void:
 		var prefix := "СОСЕД • " if bool(relation.get("is_neighbor", false)) else ""
 		country_select.add_item(prefix + str(relation.get("name", "Государство")))
 	card.add_child(country_select)
-	var selected_country_heading := _label("", 18, "#f0e5c8")
+	var selected_country_heading := _label("", 17, "#f0e5c8")
 	selected_country_heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(selected_country_heading)
-	var relation_info := _label("", 12, "#d5dfdc")
-	relation_info.custom_minimum_size.x = 0
+	var relation_info := _label("", 11, "#d5dfdc")
 	relation_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	relation_info.add_theme_constant_override("line_spacing", 4)
 	card.add_child(relation_info)
@@ -664,80 +737,99 @@ func _build_diplomacy() -> void:
 	relation_meter.show_percentage = false
 	relation_meter.custom_minimum_size.y = 9
 	card.add_child(relation_meter)
-	card.add_child(_label("ДИПЛОМАТИЧЕСКИЕ ДЕЙСТВИЯ", 11, "#c8ad76"))
+	card.add_child(_label("СОГЛАШЕНИЯ И ДИПЛОМАТИЧЕСКИЕ ДЕЙСТВИЯ", 10, "#c8ad76"))
 	var trade_button := _button("ТОРГОВЛЯ")
-	var nap_button := _button("ПАКТ")
-	var alliance_button := _button("СОЮЗ")
-	var aid_button := _button("ПОМОЩЬ")
-	var conflict_button := _button("ВОЙНА")
-	var peace_button := _button("МИР")
+	var nap_button := _button("ПАКТ О НЕНАПАДЕНИИ")
+	var partnership_button := _button("ЭКОНОМИЧЕСКОЕ ПАРТНЁРСТВО")
+	var aid_button := _button("ГУМАНИТАРНАЯ ПОМОЩЬ")
+	var reconstruction_button := _button("ВОССТАНОВЛЕНИЕ • 50 МЛН")
+	var peace_button := _button("ПРЕДЛОЖИТЬ МИР")
 	trade_button.tooltip_text = "Предложить торговое соглашение или принять входящее."
-	nap_button.tooltip_text = "Заключить пакт о ненападении."
-	alliance_button.tooltip_text = "Заключить союз при наличии торговли и пакта."
-	aid_button.tooltip_text = "Отправить гуманитарную помощь за счёт казны."
-	conflict_button.tooltip_text = "Начать конфликт при наличии армии."
-	peace_button.tooltip_text = "Предложить завершение конфликта."
+	nap_button.tooltip_text = "Заключить дипломатический пакт о ненападении."
+	partnership_button.tooltip_text = "Расширить экономическое сотрудничество после торгового соглашения и пакта."
+	aid_button.tooltip_text = "Отправить гуманитарную помощь населению."
+	reconstruction_button.tooltip_text = "Финансировать гражданское восстановление и общественные службы."
+	peace_button.tooltip_text = "Предложить завершение уже существующего конфликта."
 	var actions := GridContainer.new()
 	actions.columns = 2
 	actions.add_theme_constant_override("h_separation", 6)
 	actions.add_theme_constant_override("v_separation", 6)
-	for action_button in [trade_button, nap_button, alliance_button, aid_button, conflict_button, peace_button]:
+	for action_button in [trade_button, nap_button, partnership_button, aid_button, reconstruction_button, peace_button]:
 		action_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		action_button.custom_minimum_size = Vector2(0, 42)
-		action_button.add_theme_font_size_override("font_size", 10)
+		action_button.custom_minimum_size = Vector2(0, 40)
+		action_button.add_theme_font_size_override("font_size", 9)
 		actions.add_child(action_button)
 	card.add_child(actions)
+	var tariff_card := _card("ТОРГОВЫЕ УСЛОВИЯ")
+	tariff_card.add_child(_label("Пошлина применяется к расчётному объёму торговли с выбранным партнёром. Высокая ставка увеличивает сборы, но уменьшает привлекательность торговли.", 10, "#aebfbd"))
+	var tariff_slider := HSlider.new()
+	tariff_slider.min_value = 0
+	tariff_slider.max_value = 30
+	tariff_slider.step = 1
+	tariff_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tariff_card.add_child(tariff_slider)
+	var tariff_label := _label("Пошлина: 5%", 11, "#d9e7d8")
+	tariff_card.add_child(tariff_label)
+	tariff_slider.value_changed.connect(func(value: float): tariff_label.text = "Пошлина: %d%%" % roundi(value))
+	var tariff_apply := _button("ПРИМЕНИТЬ ПОШЛИНУ")
+	tariff_apply.pressed.connect(func(): GameState.set_trade_tariff(selected_diplomacy_id, roundi(tariff_slider.value)))
+	tariff_card.add_child(tariff_apply)
+
 	var selected_index := 0
 	for index in range(GameState.relations.size()):
 		if str(GameState.relations[index].get("id", "")) == selected_diplomacy_id:
 			selected_index = index
 			break
-	if selected_diplomacy_id.is_empty():
+	if selected_diplomacy_id.is_empty() and not GameState.relations.is_empty():
 		selected_diplomacy_id = str(GameState.relations[0].get("id", ""))
+
 	var update_selection := func(index: int) -> void:
 		if index < 0 or index >= GameState.relations.size():
 			return
 		var relation: Dictionary = GameState.relations[index]
 		selected_diplomacy_id = str(relation.get("id", ""))
-		var trade_status := "есть" if bool(relation.get("trade", false)) else ("входящее предложение" if bool(relation.get("trade_offer", false)) else "нет")
-		trade_button.text = "ПРИНЯТЬ" if bool(relation.get("trade_offer", false)) else "ТОРГОВЛЯ"
-		var nap_status := "есть" if bool(relation.get("non_aggression", false)) else "нет"
-		var alliance_status := "есть" if bool(relation.get("alliance", false)) else "нет"
-		var conflict_state := GameState.get_conflict_for_country(selected_diplomacy_id)
-		var conflict_status := "идёт • счёт %+.0f" % _number_or(conflict_state.get("score", 0.0), 0.0) if not conflict_state.is_empty() else "нет"
-		var neighbor_status := "Сухопутный сосед" if bool(relation.get("is_neighbor", false)) else "Другое государство"
+		var trade_active := bool(relation.get("trade", false))
+		var trade_status := "действует" if trade_active else ("входящее предложение" if bool(relation.get("trade_offer", false)) else "нет")
+		var tariff := roundi(_number_or(relation.get("tariff_percent", 5), 5.0))
+		tariff_slider.value = tariff
+		tariff_slider.editable = trade_active
+		tariff_apply.disabled = not trade_active
+		tariff_label.text = "Пошлина: %d%%" % tariff
 		var world_state := GameState.get_world_state_for_map_name(str(relation.get("map_name", "")))
 		var population_text := _format_number(roundi(_number_or(world_state.get("population", 0), 0.0))) if not world_state.is_empty() else "нет данных"
 		var economy_text := "%.1f/100" % _number_or(world_state.get("economy_index", 0.0), 0.0) if not world_state.is_empty() else "нет данных"
-		var development_text := str(roundi(_number_or(world_state.get("development", 0), 0.0))) if not world_state.is_empty() else "нет данных"
-		var state_leader := str(relation.get("head_of_state", ""))
+		var leaders_text := str(relation.get("head_of_state_title", "Глава государства")) + ": " + str(relation.get("head_of_state", "нет данных"))
 		var government_leader := str(relation.get("head_of_government", ""))
-		var state_title := str(relation.get("head_of_state_title", "Глава государства"))
-		var government_title := str(relation.get("head_of_government_title", "Глава правительства"))
-		var leaders_text := state_title + ": " + (state_leader if not state_leader.is_empty() else "нет данных")
-		if not government_leader.is_empty() and government_leader != state_leader:
-			leaders_text += "  •  " + government_title + ": " + government_leader
+		if not government_leader.is_empty() and government_leader != str(relation.get("head_of_state", "")):
+			leaders_text += "\n" + str(relation.get("head_of_government_title", "Глава правительства")) + ": " + government_leader
+		var partnership_status := "есть" if bool(relation.get("alliance", false)) else "нет"
+		var pact_status := "есть" if bool(relation.get("non_aggression", false)) else "нет"
+		var conflict_state := GameState.get_conflict_for_country(selected_diplomacy_id)
+		var conflict_status := "активен" if not conflict_state.is_empty() else "нет"
 		selected_country_heading.text = str(relation.get("name", "Государство"))
 		relation_meter.value = clampf(_number_or(relation.get("relation", 50), 50.0), 0.0, 100.0)
-		relation_info.text = "%s\n\n%s\n\nРазвитие: %s/100\nНаселение: %s\nЭкономика: %s\n\nТорговля: %s\nПакт о ненападении: %s\nСоюз: %s\nКонфликт: %s" % [
-			neighbor_status, leaders_text, development_text, population_text, economy_text,
-			trade_status, nap_status, alliance_status, conflict_status
+		relation_info.text = "%s\n\nНаселение: %s\nЭкономический индекс: %s\n\nТорговля: %s\nОбъём: %.1f млн/мес.\nПошлина: %d%%\nПакт о ненападении: %s\nЭкономическое партнёрство: %s\nТекущий конфликт: %s" % [
+			leaders_text, population_text, economy_text, trade_status,
+			_number_or(relation.get("trade_volume", 0.0), 0.0), tariff,
+			pact_status, partnership_status, conflict_status
 		]
-		trade_button.disabled = bool(relation.get("trade", false))
+		trade_button.text = "ПРИНЯТЬ ТОРГОВЛЮ" if bool(relation.get("trade_offer", false)) else "ТОРГОВЛЯ"
+		trade_button.disabled = trade_active
 		nap_button.disabled = bool(relation.get("non_aggression", false))
-		alliance_button.disabled = bool(relation.get("alliance", false)) or not bool(relation.get("trade", false)) or not bool(relation.get("non_aggression", false))
+		partnership_button.disabled = bool(relation.get("alliance", false)) or not trade_active or not bool(relation.get("non_aggression", false))
 		aid_button.disabled = GameState.country_state.treasury < 50.0
-		conflict_button.disabled = not conflict_state.is_empty() or GameState.armies.is_empty()
+		reconstruction_button.disabled = GameState.country_state.treasury < 50.0
 		peace_button.disabled = conflict_state.is_empty()
 	country_select.item_selected.connect(update_selection)
 	trade_button.pressed.connect(func(): GameState.establish_trade(selected_diplomacy_id))
 	nap_button.pressed.connect(func(): GameState.sign_non_aggression(selected_diplomacy_id))
-	alliance_button.pressed.connect(func(): GameState.form_alliance(selected_diplomacy_id))
+	partnership_button.pressed.connect(func(): GameState.form_alliance(selected_diplomacy_id))
 	aid_button.pressed.connect(func(): GameState.send_humanitarian_aid(selected_diplomacy_id))
-	conflict_button.pressed.connect(func(): GameState.declare_conflict(selected_diplomacy_id))
+	reconstruction_button.pressed.connect(func(): GameState.send_reconstruction_aid(selected_diplomacy_id, 50.0))
 	peace_button.pressed.connect(func(): GameState.propose_peace(selected_diplomacy_id))
 	country_select.select(selected_index)
 	update_selection.call(selected_index)
+
 
 func _on_map_empty_space_clicked() -> void:
 	if page_panel != null:
@@ -796,7 +888,11 @@ func _build_regions() -> void:
 		roundi(_number_or(region.get("infrastructure", 0), 0.0))
 	], 10, "#b8c8c6"))
 	var province_buildings: Array = region.get("buildings", [])
-	province_card.add_child(_label("Застройка: %d/%d слота" % [province_buildings.size(), GameState.get_region_building_slots(selected_region_id)], 10, "#d9e7d8"))
+	var pending_region_projects := GameState.get_region_pending_construction_count(selected_region_id)
+	province_card.add_child(_label("Застройка: %d готово + %d строится / %d слота" % [province_buildings.size(), pending_region_projects, GameState.get_region_building_slots(selected_region_id)], 10, "#d9e7d8"))
+	for project in GameState.construction_queue:
+		if str(project.get("target_type", "")) == "region" and str(project.get("region_id", "")) == selected_region_id:
+			province_card.add_child(_label("СТРОИТСЯ: %s • осталось %d дней" % [str(project.get("name", "Объект")), roundi(_number_or(project.get("days_remaining", 0), 0.0))], 10, "#d0bd8e"))
 	for built_object in province_buildings:
 		province_card.add_child(_label("• %s  •  доход +%.1f / мес." % [str(built_object.get("name", "Объект")), _number_or(built_object.get("income", 0.0), 0.0)], 10, "#9fb3b3"))
 	if not is_owned:
@@ -839,7 +935,7 @@ func _build_regions() -> void:
 		build_select.add_item("%s • %.0f млн" % [str(building_option.get("name", "Объект")), _number_or(building_option.get("cost", 0), 0.0)])
 	province_card.add_child(build_select)
 	var build_button := _button("ПОСТРОИТЬ В ПРОВИНЦИИ")
-	build_button.disabled = province_buildings.size() >= GameState.get_region_building_slots(selected_region_id)
+	build_button.disabled = province_buildings.size() + pending_region_projects >= GameState.get_region_building_slots(selected_region_id)
 	build_button.pressed.connect(func():
 		if build_select.selected >= 0:
 			GameState.build_in_region(selected_region_id, BUILDING_OPTIONS[build_select.selected])

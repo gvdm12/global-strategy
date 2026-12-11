@@ -51,6 +51,7 @@ var requested_region_level := "ADM1"
 var queued_region_country_name := ""
 var region_features: Array = []
 var region_borders: Array = []
+var province_fill_shapes: Array[Dictionary] = []
 var game_state: Node
 
 func _number_or(value: Variant, fallback: float) -> float:
@@ -322,7 +323,7 @@ func _refresh_region_ownership() -> void:
 	if game_state == null or game_state.country_state == null or map_viewport == null or map_viewport.get_child_count() == 0:
 		return
 	var own_id := str(game_state.country_state.country_id)
-	var fills: Array[Dictionary] = []
+	var fills: Array[Dictionary] = province_fill_shapes.duplicate(true)
 	var map_size := _get_map_size()
 	for feature_value in region_features:
 		if typeof(feature_value) != TYPE_DICTIONARY:
@@ -354,7 +355,7 @@ func _refresh_region_ownership() -> void:
 					break
 				triangles.append(PackedVector2Array([screen_points[indices[index]], screen_points[indices[index + 1]], screen_points[indices[index + 2]]]))
 			if not triangles.is_empty():
-				fills.append({"triangles": triangles, "color": owner_color})
+				fills.append({"id":region_id,"triangles": triangles, "color": owner_color})
 	var renderer = map_viewport.get_child(0)
 	renderer.set("region_shapes", fills)
 	map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -383,10 +384,12 @@ func _load_admin_regions(country_name: String) -> void:
 		return
 	region_borders.clear()
 	region_features.clear()
+	province_fill_shapes.clear()
 	if map_viewport != null and map_viewport.get_child_count() > 0:
 		var renderer = map_viewport.get_child(0)
 		renderer.set("region_borders", region_borders)
 		renderer.set("region_shapes", [])
+		renderer.set("selected_region_id", "")
 		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		renderer.queue_redraw()
 	if region_request_in_flight:
@@ -467,6 +470,7 @@ func _apply_admin_regions(country_name: String, json_text: String) -> void:
 		return
 	region_features.clear()
 	region_borders.clear()
+	province_fill_shapes.clear()
 	var map_size := _get_map_size()
 	for feature_value in features_value:
 		if typeof(feature_value) != TYPE_DICTIONARY:
@@ -545,9 +549,11 @@ func _apply_admin_regions(country_name: String, json_text: String) -> void:
 			"label_position": label_position,
 			"area_km2": region_area
 		})
+	_build_province_fill_shapes()
 	if map_viewport != null and map_viewport.get_child_count() > 0:
 		var renderer = map_viewport.get_child(0)
 		renderer.set("region_borders", region_borders)
+		renderer.set("region_shapes", province_fill_shapes)
 		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		renderer.queue_redraw()
 	if region_features.is_empty():
@@ -557,6 +563,39 @@ func _apply_admin_regions(country_name: String, json_text: String) -> void:
 	regions_loaded.emit(country_name, region_features)
 	queue_redraw()
 
+
+func _build_province_fill_shapes() -> void:
+	province_fill_shapes.clear()
+	var map_size := _get_map_size()
+	for index in range(region_features.size()):
+		var feature: Dictionary = region_features[index]
+		for polygon_value in feature.get("polygons", []):
+			if not polygon_value is PackedVector2Array or polygon_value.size() < 3:
+				continue
+			var screen_points := PackedVector2Array()
+			for point in polygon_value:
+				screen_points.append(Vector2(
+					(point.x + 180.0) / 360.0 * map_size.x,
+					(90.0 - point.y) / 180.0 * map_size.y
+				))
+			var indices := Geometry2D.triangulate_polygon(screen_points)
+			var triangles: Array[PackedVector2Array] = []
+			for triangle_index in range(0, indices.size(), 3):
+				if triangle_index + 2 >= indices.size():
+					break
+				triangles.append(PackedVector2Array([
+					screen_points[indices[triangle_index]],
+					screen_points[indices[triangle_index + 1]],
+					screen_points[indices[triangle_index + 2]]
+				]))
+			if triangles.is_empty():
+				continue
+			var tint := Color("#e8d8b5", 0.055 if index % 2 == 0 else 0.095)
+			province_fill_shapes.append({
+				"id":str(feature.get("id", "")),
+				"triangles":triangles,
+				"color":tint
+			})
 
 func _estimate_polygons_area_km2(polygons: Array[PackedVector2Array]) -> float:
 	var total_area := 0.0
@@ -606,9 +645,11 @@ func _apply_fallback_admin_region(country_name: String) -> void:
 			"polygon_bounds": [],
 			"area_km2": _number_or(country_area_by_map_name.get(country_name, 0.0), 0.0)
 		})
+	_build_province_fill_shapes()
 	if map_viewport != null and map_viewport.get_child_count() > 0:
 		var renderer = map_viewport.get_child(0)
 		renderer.set("region_borders", region_borders)
+		renderer.set("region_shapes", province_fill_shapes)
 		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		renderer.queue_redraw()
 	loaded_region_country_name = country_name
@@ -772,13 +813,15 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 	_draw_cached_country_names(map_size, transform_origin, font, occupied_labels)
 	_draw_region_names(map_size, transform_origin, font, occupied_labels)
 
-	var minimum_city_population := 12000000
-	if zoom_level >= 3.8:
-		minimum_city_population = 4000000
-	if zoom_level >= 4.5:
-		minimum_city_population = 1500000
+	var minimum_city_population := 10000000
+	if zoom_level >= 3.6:
+		minimum_city_population = 5000000
+	if zoom_level >= 4.3:
+		minimum_city_population = 2000000
+	if zoom_level >= 4.8:
+		minimum_city_population = 1000000
 
-	if zoom_level >= 3.2:
+	if zoom_level >= 2.8:
 		for city in city_points:
 			if roundi(_number_or(city.get("population", null), 0.0)) < minimum_city_population:
 				continue
@@ -953,7 +996,13 @@ func _select_country_at(mouse_position: Vector2) -> void:
 				if polygon_index < bounds_value.size() and not bounds_value[polygon_index].has_point(geographic_point):
 					continue
 				if Geometry2D.is_point_in_polygon(geographic_point, polygon_value):
-					region_selected.emit(str(region.get("id", "")), str(region.get("name", "Регион")))
+					var selected_id := str(region.get("id", ""))
+					region_selected.emit(selected_id, str(region.get("name", "Регион")))
+					if map_viewport != null and map_viewport.get_child_count() > 0:
+						var renderer = map_viewport.get_child(0)
+						renderer.set("selected_region_id", selected_id)
+						map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+						renderer.queue_redraw()
 					queue_redraw()
 					return
 	var grid_column := clampi(floori((geographic_point.x + 180.0) / 360.0 * MAP_GRID_COLUMNS), 0, MAP_GRID_COLUMNS - 1)
@@ -975,10 +1024,8 @@ func _select_country_at(mouse_position: Vector2) -> void:
 			# inspector after the player dismissed it by clicking the ocean.
 			country_selected.emit(selected_country)
 			# Provinces are loaded only once for the campaign's own country.
-			if selection_changed and game_state != null and game_state.country_state != null:
-				var own_name := str(game_state.country_profile.get("map_name", game_state.country_state.country_name))
-				if clicked_country == own_name:
-					_load_admin_regions(own_name)
+			if selection_changed or loaded_region_country_name != clicked_country:
+				_load_admin_regions(clicked_country)
 			queue_redraw()
 			return
 	empty_space_clicked.emit()
