@@ -34,6 +34,7 @@ var selected_country := ""
 var map_mode := "political"
 var country_metrics: Dictionary = {}
 var country_iso3_by_map_name: Dictionary = {}
+var country_area_by_map_name: Dictionary = {}
 var region_request: HTTPRequest
 var region_request_in_flight := false
 var requested_region_country_name := ""
@@ -172,6 +173,7 @@ func _load_profile_metrics() -> void:
 		var map_name := str(profile.get("map_name", profile.get("name", "")))
 		var country_id := str(profile.get("id", ""))
 		country_iso3_by_map_name[map_name] = str(profile.get("iso3", ""))
+		country_area_by_map_name[map_name] = _number_or(profile.get("area_km2", 0), 0.0)
 		var gameplay_value = profile.get("gameplay", {})
 		var gameplay: Dictionary = gameplay_value if typeof(gameplay_value) == TYPE_DICTIONARY else {}
 		var population := _number_or(profile.get("population", null), 0.0)
@@ -405,13 +407,14 @@ func _apply_admin_regions(country_name: String, json_text: String) -> void:
 		var source_region_id := str(properties.get("shapeISO", feature.get("id", "")))
 		var region_id := iso3 + "::" + source_region_id if not source_region_id.is_empty() else iso3 + "::" + str(properties.get("shapeName", "Регион"))
 		var region_name := str(properties.get("shapeName", "Регион"))
+		var region_area := _estimate_polygons_area_km2(geo_polygons)
 		region_features.append({
 			"id": region_id if not region_id.is_empty() else region_name,
 			"map_country": country_name,
 			"name": region_name,
 			"type": str(properties.get("shapeType", "Административный регион")),
 			"polygons": geo_polygons,
-			"area_km2": 0.0
+			"area_km2": region_area
 		})
 	if map_viewport != null and map_viewport.get_child_count() > 0:
 		var renderer = map_viewport.get_child(0)
@@ -423,6 +426,24 @@ func _apply_admin_regions(country_name: String, json_text: String) -> void:
 		return
 	regions_loaded.emit(country_name, region_features)
 	queue_redraw()
+
+
+func _estimate_polygons_area_km2(polygons: Array[PackedVector2Array]) -> float:
+	var total_area := 0.0
+	for polygon in polygons:
+		if polygon.size() < 3:
+			continue
+		var twice_area := 0.0
+		for index in range(polygon.size()):
+			var first := polygon[index]
+			var second := polygon[(index + 1) % polygon.size()]
+			var first_x := first.x * 111.32 * cos(deg_to_rad(first.y))
+			var second_x := second.x * 111.32 * cos(deg_to_rad(second.y))
+			var first_y := first.y * 110.574
+			var second_y := second.y * 110.574
+			twice_area += first_x * second_y - second_x * first_y
+		total_area += absf(twice_area) * 0.5
+	return total_area
 
 func _apply_fallback_admin_region(country_name: String) -> void:
 	region_features.clear()
@@ -452,7 +473,7 @@ func _apply_fallback_admin_region(country_name: String) -> void:
 			"name": "Единая провинция",
 			"type": "Игровая территория",
 			"polygons": polygons,
-			"area_km2": 0.0
+			"area_km2": _number_or(country_area_by_map_name.get(country_name, 0.0), 0.0)
 		})
 	if map_viewport != null and map_viewport.get_child_count() > 0:
 		var renderer = map_viewport.get_child(0)
