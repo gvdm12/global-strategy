@@ -272,6 +272,7 @@ static func _process_faction_politics(state: Dictionary, factions: Dictionary) -
 			state["ruling_faction"] = strongest
 			state["political_leader"] = _faction_leader_title(strongest)
 			state["government_form"] = _government_for_faction(strongest)
+			state["government_change_cooldown"] = 6
 			state["government_trust"] = maxi(0, int(state.get("government_trust", 50)) - 5)
 			state["stability"] = maxi(-3, int(state.get("stability", 0)) - 1)
 			state["political_crisis"] = {}
@@ -345,6 +346,7 @@ static func resolve_political_crisis(state: Dictionary, action: String) -> bool:
 			state["ruling_faction"] = "people"
 			state["political_leader"] = _faction_leader_title("people")
 			state["government_form"] = "parliamentary"
+			state["government_change_cooldown"] = 6
 			state["government_trust"] = mini(100, int(state.get("government_trust", 50)) + 10)
 			state["happiness"] = mini(100, int(state.get("happiness", 55)) + 6)
 			state["stability"] = clampi(int(state.get("stability", 0)) + 1, -3, 3)
