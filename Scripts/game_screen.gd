@@ -381,10 +381,11 @@ func _build_overview() -> void:
 	economy.add_child(_label("Налоговая ставка: %d%%" % GameState.tax_rate, 13, "#b8c8c6"))
 
 	var next := _card("БЫСТРЫЕ ДЕЙСТВИЯ")
-	var actions := HBoxContainer.new()
-	actions.add_child(_button_action("Управлять налогами", "Экономика"))
-	actions.add_child(_button_action("Построить объект", "Строительство"))
-	actions.add_child(_button_action("Открыть дипломатию", "Дипломатия"))
+	var actions := VBoxContainer.new()
+	actions.add_theme_constant_override("separation", 5)
+	actions.add_child(_button_action("НАЛОГИ И БЮДЖЕТ", "Экономика"))
+	actions.add_child(_button_action("СТРОИТЕЛЬСТВО", "Строительство"))
+	actions.add_child(_button_action("ДИПЛОМАТИЯ", "Дипломатия"))
 	next.add_child(actions)
 
 func _build_world_ranking() -> void:
@@ -513,7 +514,7 @@ func _build_economy() -> void:
 	tax_slider.max_value = 35
 	tax_slider.step = 1
 	tax_slider.value = GameState.tax_rate
-	tax_slider.custom_minimum_size.x = 420
+	tax_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.add_child(tax_slider)
 	var tax_value := _label("%d%%" % GameState.tax_rate, 14, "#e4e9e1")
 	card.add_child(tax_value)
@@ -823,7 +824,7 @@ func _build_army() -> void:
 		for army in GameState.armies:
 			var row := VBoxContainer.new()
 			row.add_child(_label("%s  •  %s военнослужащих  •  Мораль %d/100" % [str(army.get("name", "Армия")), _format_number(roundi(_number_or(army.get("soldiers", 0), 0.0))), roundi(_number_or(army.get("morale", 70), 70.0))], 12, "#e4e9e1"))
-			var controls := HBoxContainer.new()
+			var controls := VBoxContainer.new()
 			var destination := OptionButton.new()
 			destination.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			for city in available_cities:
@@ -831,15 +832,19 @@ func _build_army() -> void:
 			var current_location := str(army.get("location", ""))
 			destination.select(maxi(0, available_cities.find(current_location)))
 			controls.add_child(destination)
+			var action_row := HBoxContainer.new()
 			var move := _button("ПЕРЕБРОСИТЬ")
+			move.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			move.pressed.connect(func():
 				if destination.selected >= 0:
 					GameState.move_army(int(army.get("id", -1)), available_cities[destination.selected])
 			)
-			controls.add_child(move)
+			action_row.add_child(move)
 			var disband := _button("РАСФОРМИРОВАТЬ")
+			disband.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			disband.pressed.connect(GameState.disband_army.bind(int(army.get("id", -1))))
-			controls.add_child(disband)
+			action_row.add_child(disband)
+			controls.add_child(action_row)
 			row.add_child(controls)
 			var destination_name := str(army.get("destination", ""))
 			var status := "Местоположение: " + current_location if destination_name.is_empty() else "В пути к %s • осталось %d дней" % [destination_name, roundi(_number_or(army.get("movement_days", 0), 0.0))]
