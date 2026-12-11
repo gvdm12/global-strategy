@@ -16,6 +16,7 @@ var current_day: int = 1
 var days_elapsed: int = 0
 var armies: Array[Dictionary] = []
 var next_army_id: int = 1
+var conflicts: Array[Dictionary] = []
 var tax_rate: int = 15
 var happiness: int = 62
 var government_trust: int = 55
@@ -84,6 +85,7 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	days_elapsed = 0
 	armies.clear()
 	next_army_id = 1
+	conflicts.clear()
 	tax_rate = 15
 	happiness = 62
 	government_trust = 55
@@ -592,6 +594,114 @@ func build_in_city(city_name: String, building: Dictionary) -> bool:
 	return true
 
 
+
+func get_conflict_for_country(country_id: String) -> Dictionary:
+	for conflict in conflicts:
+		if str(conflict.get("country_id", "")) == country_id and str(conflict.get("status", "")) == "active":
+			return conflict
+	return {}
+
+func declare_conflict(country_id: String) -> void:
+	if country_state == null:
+		return
+	if not get_conflict_for_country(country_id).is_empty():
+		_add_log("С этим государством уже идёт конфликт.")
+		state_changed.emit()
+		return
+	var relation_index := -1
+	for index in range(relations.size()):
+		if str(relations[index].get("id", "")) == country_id:
+			relation_index = index
+			break
+	if relation_index < 0:
+		return
+	var total_soldiers := 0
+	for army in armies:
+		total_soldiers += roundi(_number_or(army.get("soldiers", 0), 0.0))
+	if total_soldiers < 1000:
+		_add_log("Для начала конфликта требуется хотя бы одна сформированная армия.")
+		state_changed.emit()
+		return
+	var relation: Dictionary = relations[relation_index]
+	var opponent_state := get_world_state_for_map_name(str(relation.get("map_name", "")))
+	var opponent_economy := _number_or(opponent_state.get("economy_index", 45.0), 45.0)
+	var opponent_stability := _number_or(opponent_state.get("stability", 50.0), 50.0)
+	var opponent_population := minf(100.0, _number_or(opponent_state.get("population", 0), 0.0) / 1000000.0)
+	var our_strength := float(total_soldiers) / 1000.0 * 2.0 + float(country_state.development) * 0.5 + float(country_state.stability) * 0.2
+	var opponent_strength := opponent_economy * 0.6 + opponent_stability * 0.2 + opponent_population * 0.2
+	conflicts.append({
+		"country_id": country_id,
+		"country_name": str(relation.get("name", "Государство")),
+		"status": "active",
+		"score": 0.0,
+		"our_strength": our_strength,
+		"opponent_strength": opponent_strength,
+		"days": 0
+	})
+	relation["relation"] = maxi(0, roundi(_number_or(relation.get("relation", 50), 50.0)) - 25)
+	relation["last_action"] = "Государственный конфликт"
+	relations[relation_index] = relation
+	_add_log("Начался абстрактный государственный конфликт с %s. Итог зависит от силы армий и устойчивости стран." % str(relation.get("name", "государством")))
+	state_changed.emit()
+
+func _process_conflicts() -> void:
+	for index in range(conflicts.size()):
+		var conflict: Dictionary = conflicts[index]
+		if str(conflict.get("status", "")) != "active":
+			continue
+		var total_soldiers := 0
+		for army in armies:
+			total_soldiers += roundi(_number_or(army.get("soldiers", 0), 0.0))
+		var our_strength := float(total_soldiers) / 1000.0 * 2.0 + float(country_state.development) * 0.5 + float(country_state.stability) * 0.2
+		var opponent_strength := maxf(1.0, _number_or(conflict.get("opponent_strength", 50.0), 50.0))
+		var score := _number_or(conflict.get("score", 0.0), 0.0)
+		score = clampf(score + (our_strength - opponent_strength) / maxf(10.0, opponent_strength) * 8.0, -100.0, 100.0)
+		conflict["score"] = score
+		conflict["our_strength"] = our_strength
+		conflict["days"] = roundi(_number_or(conflict.get("days", 0), 0.0)) + 5
+		conflicts[index] = conflict
+		if score >= 100.0:
+			_finish_conflict(index, true)
+
+func propose_peace(country_id: String) -> void:
+	for index in range(conflicts.size()):
+		var conflict: Dictionary = conflicts[index]
+		if str(conflict.get("country_id", "")) != country_id or str(conflict.get("status", "")) != "active":
+			continue
+		var relation_score := 50
+		for relation in relations:
+			if str(relation.get("id", "")) == country_id:
+				relation_score = roundi(_number_or(relation.get("relation", 50), 50.0))
+				break
+		var score := _number_or(conflict.get("score", 0.0), 0.0)
+		var acceptance := clampi(roundi(50.0 + score * 0.45 + float(relation_score - 50) * 0.2), 5, 95)
+		var roll := posmod(absi(hash(country_id + "peace" + str(current_turn))), 100)
+		if roll < acceptance:
+			_finish_conflict(index, true)
+		else:
+			_add_log("%s отклонило предложение о мире. Переговоры можно повторить позже." % str(conflict.get("country_name", "Государство")))
+			state_changed.emit()
+		return
+
+func _finish_conflict(index: int, treaty_signed: bool) -> void:
+	if index < 0 or index >= conflicts.size():
+		return
+	var conflict: Dictionary = conflicts[index]
+	conflict["status"] = "peace"
+	conflict["peace_day"] = current_day
+	conflict["peace_month"] = current_month
+	conflict["peace_year"] = current_year
+	conflicts[index] = conflict
+	var country_id := str(conflict.get("country_id", ""))
+	for relation in relations:
+		if str(relation.get("id", "")) == country_id:
+			relation["relation"] = mini(100, roundi(_number_or(relation.get("relation", 50), 50.0)) + 18)
+			relation["last_action"] = "Мирный договор"
+			break
+	if treaty_signed:
+		_add_log("Подписан мирный договор с %s. Государственный конфликт завершён." % str(conflict.get("country_name", "государством")))
+	state_changed.emit()
+
 func get_city_garrison(city_name: String) -> int:
 	var total := 0
 	for army in armies:
@@ -801,6 +911,8 @@ func advance_day() -> void:
 				army["location"] = str(army.get("destination", ""))
 				army["destination"] = ""
 				_add_log("Армия %s прибыла в %s." % [str(army.get("name", "")), str(army.get("location", ""))])
+	if days_elapsed % 5 == 0:
+		_process_conflicts()
 	if current_day > 30:
 		current_day = 1
 		advance_month()
@@ -925,6 +1037,7 @@ func save_game() -> bool:
 		"days_elapsed": days_elapsed,
 		"armies": armies,
 		"next_army_id": next_army_id,
+		"conflicts": conflicts,
 		"tax_rate": tax_rate,
 		"happiness": happiness,
 		"government_trust": government_trust,
@@ -999,6 +1112,10 @@ func load_game() -> bool:
 	for army_value in parsed.get("armies", []):
 		if typeof(army_value) == TYPE_DICTIONARY:
 			armies.append(army_value.duplicate(true))
+	conflicts.clear()
+	for conflict_value in parsed.get("conflicts", []):
+		if typeof(conflict_value) == TYPE_DICTIONARY:
+			conflicts.append(conflict_value.duplicate(true))
 	tax_rate = clampi(roundi(_number_or(parsed.get("tax_rate", 15), 15.0)), 5, 35)
 	happiness = clampi(roundi(_number_or(parsed.get("happiness", 62), 62.0)), 0, 100)
 	government_trust = clampi(roundi(_number_or(parsed.get("government_trust", 55), 55.0)), 0, 100)
