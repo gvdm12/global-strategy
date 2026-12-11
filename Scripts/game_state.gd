@@ -535,9 +535,8 @@ func apply_policy(policy: String) -> void:
 	_add_log("Правительство выбрало курс: %s." % policy)
 	state_changed.emit()
 
-	const CITY_BUILDING_SLOTS := 3
-func get_city_building_slots(city_name: String) -> int:
-	return CITY_BUILDING_SLOTS
+	func get_city_building_slots(city_name: String) -> int:
+	return 3
 
 func build_in_city(city_name: String, building: Dictionary) -> bool:
 	if country_state == null:
