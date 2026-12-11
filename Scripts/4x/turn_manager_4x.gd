@@ -2,9 +2,9 @@ extends RefCounted
 class_name TurnManager4X
 
 static func advance(state: Dictionary, data: Dictionary) -> void:
+	Politics4X.process_month(state, data)
 	Economy4X.process_month(state, data)
 	Research4X.process_month(state, data)
-	Politics4X.process_month(state, data)
 	Diplomacy4X.process_month(state, data)
 	Military4X.process_month(state, data)
 	AI4X.process_month(state, data)
