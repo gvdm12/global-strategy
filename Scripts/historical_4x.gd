@@ -83,6 +83,8 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 				"ai_government_form": "parliamentary",
 				"ai_government_cooldown": 0,
 				"ai_factions": {"people":35.0,"merchants":30.0,"nobility":35.0},
+				"ai_ideology_support": {"communism":7.0,"socialism":12.0,"social_democracy":20.0,"liberalism":18.0,"conservatism":17.0,"nationalism":10.0,"fascism":4.0,"agrarianism":8.0,"monarchism":4.0},
+				"ai_government_ideology": "social_democracy",
 				"ai_ruling_faction": "people",
 				"ai_political_leader": "Народная коалиция",
 				"ai_months_to_election": 48,
@@ -145,6 +147,12 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		"completed_technologies": [],
 		"active_laws": [],
 		"factions": {"nobility": 35.0, "merchants": 30.0, "people": 35.0},
+		"ideology_support": {"communism":7.0,"socialism":12.0,"social_democracy":20.0,"liberalism":18.0,"conservatism":17.0,"nationalism":10.0,"fascism":4.0,"agrarianism":8.0,"monarchism":4.0},
+		"government_ideology": "social_democracy",
+		"dominant_ideology": "social_democracy",
+		"active_political_movement": "",
+		"movement_pressure": 0.0,
+		"ideology_change_cooldown": 0,
 		"national_spirit": "national_unity",
 		"government_form": "parliamentary",
 		"government_change_cooldown": 0,
@@ -324,6 +332,14 @@ func set_government_form(value: String) -> bool:
 	state["world_news"] = news.slice(0, 60)
 	campaign_changed.emit()
 	return true
+
+func endorse_ideology(ideology_id: String) -> bool:
+	if not initialized:
+		return false
+	var result := POLITICS_SCRIPT.endorse_ideology(state, ideology_id)
+	if result:
+		campaign_changed.emit()
+	return result
 
 func appoint_minister(portfolio: String, candidate_id: String) -> bool:
 	if not initialized:

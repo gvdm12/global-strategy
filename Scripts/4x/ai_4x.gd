@@ -52,6 +52,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		var ai_laws: Array = relation.get("ai_active_laws", [])
 		var ai_unrest := clampf(float(relation.get("ai_unrest", 35.0)), 0.0, 100.0)
 		var ai_happiness := clampf(float(relation.get("ai_happiness", 65.0)), 0.0, 100.0)
+		var ai_ideology_support: Dictionary = relation.get("ai_ideology_support", {"communism":7.0,"socialism":12.0,"social_democracy":20.0,"liberalism":18.0,"conservatism":17.0,"nationalism":10.0,"fascism":4.0,"agrarianism":8.0,"monarchism":4.0})
 		var ai_factions: Dictionary = relation.get("ai_factions", {"people":35.0,"merchants":30.0,"nobility":35.0})
 		var ai_ruling_faction := str(relation.get("ai_ruling_faction", "people"))
 		var ai_election_countdown := maxi(0, int(relation.get("ai_months_to_election", 48)) - 1)
@@ -200,6 +201,24 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 			unrest_delta -= 0.25
 		ai_unrest = clampf(ai_unrest + unrest_delta, 0.0, 100.0)
 		ai_happiness = clampf(100.0 - ai_unrest, 0.0, 100.0)
+		# Ideological movements respond to unrest, war, trade and the AI's own laws.
+		var ideology_deltas := {"communism":(ai_unrest - 45.0) * 0.01 + (1.0 if ai_laws.has("central_planning") else 0.0),"socialism":(55.0 - ai_happiness) * 0.008 + (1.2 if ai_laws.has("welfare") else 0.0),"social_democracy":(ai_happiness - 45.0) * 0.006,"liberalism":(1.0 if treasury > 40.0 and ai_tax_rate < 20.0 else 0.0),"conservatism":(2.0 if ai_government == "authoritarian" else 0.0),"nationalism":(2.0 if status == "war" else 0.0),"fascism":(ai_unrest - 65.0) * 0.012 + (2.0 if status == "war" and ai_happiness < 40.0 else 0.0),"agrarianism":(2.0 if food_stock < 25.0 else 0.0),"monarchism":0.0}
+		for ideology_id in ideology_deltas.keys():
+			ai_ideology_support[ideology_id] = clampf(float(ai_ideology_support.get(ideology_id, 4.0)) + float(ideology_deltas[ideology_id]) * 0.06, 0.5, 65.0)
+		var ideology_total := 0.0
+		for ideology_id in ai_ideology_support.keys():
+			ideology_total += float(ai_ideology_support[ideology_id])
+		for ideology_id in ai_ideology_support.keys():
+			ai_ideology_support[ideology_id] = roundf(float(ai_ideology_support[ideology_id]) * 1000.0 / maxf(1.0, ideology_total)) / 10.0
+		var ai_dominant_ideology := str(relation.get("ai_government_ideology", "social_democracy"))
+		var ai_dominant_support := -1.0
+		for ideology_id in ai_ideology_support.keys():
+			if float(ai_ideology_support[ideology_id]) > ai_dominant_support:
+				ai_dominant_support = float(ai_ideology_support[ideology_id])
+				ai_dominant_ideology = str(ideology_id)
+		if turn % 12 == 0 and ai_dominant_support >= 18.0:
+			relation["ai_government_ideology"] = ai_dominant_ideology
+			action += " • политический курс: " + ai_dominant_ideology
 		var ai_faction_total := 0.0
 		for faction_id in ["people", "merchants", "nobility"]:
 			var faction_support := float(ai_factions.get(faction_id, 33.3))
@@ -229,7 +248,16 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 			ai_party_support[party_id] = maxf(0.1, score)
 			ai_party_total += maxf(0.1, score)
 		for party_id in ai_party_support.keys():
-			ai_party_support[party_id] = roundf(float(ai_party_support[party_id]) * 100.0 / maxf(1.0, ai_party_total))
+			ai_party_support[party_id] = float(ai_party_support[party_id]) * 100.0 / maxf(1.0, ai_party_total)
+		var ai_ideology_to_party := {"communism":"social_democrats","socialism":"social_democrats","social_democracy":"social_democrats","liberalism":"liberals","conservatism":"conservatives","monarchism":"conservatives","nationalism":"nationalists","fascism":"nationalists","agrarianism":"agrarians"}
+		for ideology_id in ai_ideology_support.keys():
+			var mapped_party := str(ai_ideology_to_party.get(str(ideology_id), "social_democrats"))
+			ai_party_support[mapped_party] = float(ai_party_support.get(mapped_party, 0.0)) + float(ai_ideology_support[ideology_id]) * 0.3
+		var adjusted_party_total := 0.0
+		for party_id in ai_party_support.keys():
+			adjusted_party_total += float(ai_party_support[party_id])
+		for party_id in ai_party_support.keys():
+			ai_party_support[party_id] = roundf(float(ai_party_support[party_id]) * 100.0 / maxf(1.0, adjusted_party_total))
 		var ai_parliament: Dictionary = relation.get("ai_parliament", {})
 		var ai_ruling_party := str(relation.get("ai_ruling_party", "social_democrats"))
 		var ai_seats: Dictionary = {}
@@ -352,6 +380,8 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		relation["ai_government_form"] = ai_government
 		relation["ai_government_cooldown"] = ai_government_cooldown
 		relation["ai_factions"] = ai_factions
+		relation["ai_ideology_support"] = ai_ideology_support
+		relation["ai_government_ideology"] = str(relation.get("ai_government_ideology", "social_democracy"))
 		relation["ai_ruling_faction"] = ai_ruling_faction
 		relation["ai_months_to_election"] = ai_election_countdown
 		relation["ai_political_leader"] = "Народная коалиция" if ai_ruling_faction == "people" else ("Технократическая коалиция" if ai_ruling_faction == "merchants" else "Кабинет знати")
