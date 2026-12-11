@@ -151,6 +151,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	_process_faction_politics(state, support)
 	_process_ideological_movements(state)
 	_process_parliament(state)
+	_update_political_legitimacy(state)
 	_process_political_events(state)
 	_apply_cabinet_effects(state)
 	var cabinet_effects: Dictionary = state.get("cabinet_effects", {})
@@ -289,32 +290,87 @@ static func _process_faction_politics(state: Dictionary, factions: Dictionary) -
 	state["months_to_election"] = countdown
 
 	var crisis: Dictionary = state.get("political_crisis", {})
+	var parliament: Dictionary = state.get("parliament", {})
+	var majority := int(parliament.get("majority_seats", 0))
 	if crisis.is_empty():
 		var ruling_support := float(factions.get(ruling, 0.0))
-		if ruling_support < 18.0 or trust < 18.0 or (happiness < 18.0 and unrest > 70.0):
+		if ruling_support < 18.0 or trust < 22.0 or (happiness < 25.0 and unrest > 65.0) or (str(state.get("government_form", "parliamentary")) == "parliamentary" and majority < 45):
 			var reason := "потеря поддержки правящей коалиции"
-			if trust < 18.0:
+			if trust < 22.0:
 				reason = "кризис доверия к правительству"
-			elif happiness < 18.0 and unrest > 70.0:
+			elif happiness < 25.0 and unrest > 65.0:
 				reason = "массовое общественное недовольство"
-			crisis = {"reason":reason,"months_left":3,"triggered_turn":int(state.get("turn", 1))}
+			elif majority < 45:
+				reason = "правительство потеряло парламентское большинство"
+			crisis = {"reason":reason,"months_left":3,"triggered_turn":int(state.get("turn", 1)),"stage":"confidence"}
 			state["political_crisis"] = crisis
-			_push_political_news(state, "Начался политический кризис", "В стране возник кризис: %s. Правительству необходимо договориться с фракциями или провести досрочные выборы." % reason)
+			_push_political_news(state, "Начался политический кризис", "В стране возник кризис: %s. Парламент и правительство должны согласовать дальнейший курс." % reason)
 	else:
 		var months_left := int(crisis.get("months_left", 3)) - 1
 		crisis["months_left"] = months_left
 		if months_left <= 0:
-			var strongest := _strongest_faction(factions)
-			state["ruling_faction"] = strongest
-			state["political_leader"] = _faction_leader_title(strongest)
-			state["government_form"] = _government_for_faction(strongest)
-			state["government_change_cooldown"] = 6
-			state["government_trust"] = maxi(0, int(state.get("government_trust", 50)) - 5)
-			state["stability"] = maxi(-3, int(state.get("stability", 0)) - 1)
-			state["political_crisis"] = {}
-			_push_political_news(state, "Правительство потеряло власть", "После затяжного политического кризиса сформировано новое правительство: %s." % str(state.get("political_leader", "Новый кабинет")))
+			_resolve_automatic_regime_transition(state, factions, crisis)
 		else:
 			state["political_crisis"] = crisis
+
+static func _update_political_legitimacy(state: Dictionary) -> void:
+	var trust := float(state.get("government_trust", 50.0))
+	var happiness := float(state.get("happiness", 55.0))
+	var unrest := float(state.get("national_unrest", 0.0))
+	var legitimacy := clampf(trust * 0.55 + happiness * 0.45 - unrest * 0.12, 0.0, 100.0)
+	var military_influence := float(state.get("military_influence", 30.0))
+	var at_war := false
+	for relation_value in state.get("relations", []):
+		if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("status", "peace")) == "war":
+			at_war = true
+			break
+	military_influence += 0.18 if at_war else -0.12
+	military_influence += clampf(float(state.get("defense_budget", 8.0)) - 8.0, -4.0, 8.0) * 0.025
+	if state.get("active_laws", []).has("conscription"):
+		military_influence += 0.12
+	if str(state.get("government_form", "parliamentary")) == "authoritarian":
+		military_influence += 0.08
+	else:
+		military_influence -= 0.04
+	state["political_legitimacy"] = roundf(legitimacy * 10.0) / 10.0
+	state["military_influence"] = roundf(clampf(military_influence, 0.0, 100.0) * 10.0) / 10.0
+
+static func _resolve_automatic_regime_transition(state: Dictionary, factions: Dictionary, crisis: Dictionary) -> void:
+	var form := str(state.get("government_form", "parliamentary"))
+	var legitimacy := float(state.get("political_legitimacy", 50.0))
+	var military_influence := float(state.get("military_influence", 30.0))
+	var parliament: Dictionary = state.get("parliament", {})
+	var opposition := int(parliament.get("opposition_seats", 0))
+	var headline := "Сформировано новое правительство"
+	var body := ""
+	if military_influence >= 72.0 and legitimacy < 30.0:
+		state["government_form"] = "authoritarian"
+		state["ruling_faction"] = "nobility"
+		state["political_leader"] = "Переходный государственный совет"
+		state["government_trust"] = maxi(0, int(state.get("government_trust", 50)) - 8)
+		state["happiness"] = maxi(0, int(state.get("happiness", 55)) - 5)
+		state["stability"] = clampi(int(state.get("stability", 0)) - 1, -3, 3)
+		headline = "Внеочередная смена режима"
+		body = "На фоне глубокого кризиса и усиления роли вооружённых сил прежний кабинет утратил полномочия. Сформирована временная администрация. Событие отражено как абстрактный политический переход."
+	elif form == "parliamentary" or opposition >= 51:
+		_elect_parliament(state)
+		var elected: Dictionary = state.get("parliament", {})
+		state["political_leader"] = _party_name(str(elected.get("ruling_party", "social_democrats")))
+		state["government_form"] = "parliamentary"
+		state["government_trust"] = clampi(int(state.get("government_trust", 50)) - 3, 0, 100)
+		headline = "Правительство сменилось после парламентского кризиса"
+		body = "Оппозиционные партии сформировали новое большинство и получили возможность назначить кабинет."
+	else:
+		var strongest := _strongest_faction(factions)
+		state["ruling_faction"] = strongest
+		state["government_form"] = _government_for_faction(strongest)
+		state["political_leader"] = _faction_leader_title(strongest)
+		state["government_trust"] = maxi(0, int(state.get("government_trust", 50)) - 5)
+		body = "После распада прежней коалиции власть перешла к наиболее влиятельной общественной фракции."
+	state["government_change_cooldown"] = 12
+	state["regime_change_count"] = int(state.get("regime_change_count", 0)) + 1
+	state["political_crisis"] = {}
+	_push_political_news(state, headline, body)
 
 static func _strongest_faction(factions: Dictionary) -> String:
 	var strongest := "people"
@@ -362,8 +418,10 @@ static func resolve_political_crisis(state: Dictionary, action: String) -> bool:
 	var crisis: Dictionary = state.get("political_crisis", {})
 	if crisis.is_empty():
 		return false
-	var costs := {"coalition":12.0,"reforms":18.0,"early_election":5.0}
+	var costs := {"coalition":12.0,"reforms":18.0,"early_election":5.0,"emergency_transition":20.0}
 	if not costs.has(action):
+		return false
+	if action == "emergency_transition" and (float(state.get("political_legitimacy", 50.0)) > 40.0 or float(state.get("military_influence", 30.0)) < 45.0):
 		return false
 	var resources: Dictionary = state.get("resources", {})
 	var cost := float(costs[action])
@@ -373,25 +431,49 @@ static func resolve_political_crisis(state: Dictionary, action: String) -> bool:
 	state["resources"] = resources
 	match action:
 		"coalition":
-			var factions: Dictionary = state.get("factions", {})
-			var strongest := _strongest_faction(factions)
-			state["ruling_faction"] = strongest
-			state["political_leader"] = _faction_leader_title(strongest)
+			var parliament: Dictionary = state.get("parliament", {})
+			var support: Dictionary = parliament.get("party_support", {})
+			var strongest_party := _strongest_party(support)
+			var partner := _strongest_party_excluding(support, [strongest_party])
+			var coalition: Array = [strongest_party]
+			var seats: Dictionary = parliament.get("seats", {})
+			var coalition_seats := int(seats.get(strongest_party, 0))
+			if coalition_seats < 51 and not partner.is_empty():
+				coalition.append(partner)
+				coalition_seats += int(seats.get(partner, 0))
+			parliament["ruling_party"] = strongest_party
+			parliament["coalition"] = coalition
+			parliament["majority_seats"] = coalition_seats
+			parliament["opposition_seats"] = maxi(0, 100 - coalition_seats)
+			state["parliament"] = parliament
+			state["political_leader"] = _party_name(strongest_party)
 			state["government_trust"] = mini(100, int(state.get("government_trust", 50)) + 8)
 			state["stability"] = clampi(int(state.get("stability", 0)) + 1, -3, 3)
-			_push_political_news(state, "Сформировано коалиционное правительство", "Фракции договорились о совместной программе и распределении ответственности.")
+			_push_political_news(state, "Сформировано коалиционное правительство", "Партии согласовали программу и восстановили парламентское большинство.")
 		"reforms":
-			state["ruling_faction"] = "people"
-			state["political_leader"] = _faction_leader_title("people")
 			state["government_form"] = "parliamentary"
-			state["government_change_cooldown"] = 6
+			state["government_change_cooldown"] = 12
 			state["government_trust"] = mini(100, int(state.get("government_trust", 50)) + 10)
 			state["happiness"] = mini(100, int(state.get("happiness", 55)) + 6)
 			state["stability"] = clampi(int(state.get("stability", 0)) + 1, -3, 3)
-			_push_political_news(state, "Правительство объявило пакет реформ", "Реформы расширили общественное представительство и восстановили часть доверия.")
+			_elect_parliament(state)
+			_push_political_news(state, "Проведены конституционные реформы", "Полномочия кабинета ограничены парламентскими процедурами, сформировано новое правительство.")
 		"early_election":
-			_hold_election(state, "Проведены досрочные выборы")
+			_elect_parliament(state)
+			state["government_form"] = "parliamentary"
+			state["government_change_cooldown"] = 12
 			state["months_to_election"] = 48
+			state["government_trust"] = mini(100, int(state.get("government_trust", 50)) + 4)
+		"emergency_transition":
+			state["government_form"] = "authoritarian"
+			state["ruling_faction"] = "nobility"
+			state["political_leader"] = "Переходный государственный совет"
+			state["government_change_cooldown"] = 18
+			state["government_trust"] = maxi(0, int(state.get("government_trust", 50)) - 6)
+			state["happiness"] = maxi(0, int(state.get("happiness", 55)) - 4)
+			state["state_control"] = clampf(float(state.get("state_control", 45.0)) + 8.0, 0.0, 100.0)
+			state["regime_change_count"] = int(state.get("regime_change_count", 0)) + 1
+			_push_political_news(state, "Произошла внеочередная смена режима", "В условиях кризиса прежнее правительство уступило полномочия временному государственному совету. Это абстрактное политическое событие изменило форму правления и внутренние показатели.")
 	state["political_crisis"] = {}
 	return true
 
@@ -569,6 +651,9 @@ static func _process_parliament(state: Dictionary) -> void:
 	parliament["majority_seats"] = coalition_seats
 	parliament["opposition_seats"] = maxi(0, 100 - coalition_seats)
 	parliament["government_name"] = _party_name(ruling_party) + (" и коалиция" if coalition.size() > 1 else "")
+	var opposition_party := _strongest_party_excluding(support, coalition)
+	parliament["opposition_leader"] = opposition_party
+	parliament["confidence"] = clampi(coalition_seats, 0, 100)
 	state["parliament"] = parliament
 
 static func _strongest_party(support: Dictionary) -> String:
