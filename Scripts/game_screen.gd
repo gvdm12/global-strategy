@@ -789,6 +789,46 @@ func _build_historical_4x() -> void:
 	var faction_names := {"people":"Народ","merchants":"Купцы","nobility":"Знать"}
 	factions_card.add_child(_label("Правящая коалиция: %s • Руководство: %s" % [str(faction_names.get(ruling_faction, ruling_faction)), str(campaign.get("political_leader", "Народная коалиция"))], 11, "#e4e9e1"))
 	factions_card.add_child(_label("Поддержка: народ %.0f%% • купцы %.0f%% • знать %.0f%%" % [float(factions.get("people", 0.0)), float(factions.get("merchants", 0.0)), float(factions.get("nobility", 0.0))], 10, "#c7d0c8"))
+	var parliament: Dictionary = campaign.get("parliament", {})
+	var party_support: Dictionary = parliament.get("party_support", {})
+	var party_seats: Dictionary = parliament.get("seats", {})
+	factions_card.add_child(_label("ПАРЛАМЕНТ • 100 МЕСТ • ПРАВЯЩАЯ КОАЛИЦИЯ: %d • ОПОЗИЦИЯ: %d" % [int(parliament.get("majority_seats", 0)), int(parliament.get("opposition_seats", 0))], 10, "#d9c58f"))
+	for party in Politics4X._party_definitions():
+		var party_id := str(party["id"])
+		factions_card.add_child(_label("%s (%s): %.0f%% • %d мест" % [str(party["name"]), str(party["ideology"]), float(party_support.get(party_id, 0.0)), int(party_seats.get(party_id, 0))], 9, "#b8c8c6"))
+	var cabinet: Dictionary = campaign.get("cabinet", {})
+	factions_card.add_child(_label("КАБИНЕТ МИНИСТРОВ • назначение стоит 8 золота", 10, "#d9c58f"))
+	var portfolio_specs := [{"id":"economy","name":"Экономика"},{"id":"interior","name":"Внутренние дела"},{"id":"foreign","name":"Иностранные дела"},{"id":"defense","name":"Оборона"}]
+	for portfolio_spec in portfolio_specs:
+		var portfolio_id := str(portfolio_spec["id"])
+		var minister: Dictionary = cabinet.get(portfolio_id, {})
+		var minister_name := str(minister.get("name", "Должность вакантна"))
+		var minister_skill := int(minister.get("skill", 0))
+		factions_card.add_child(_label("%s: %s • квалификация %d/3" % [str(portfolio_spec["name"]), minister_name, minister_skill], 9, "#c7d0c8"))
+		var candidate_select := OptionButton.new()
+		candidate_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var candidate_ids: Array = []
+		var candidate_list := Politics4X.get_minister_candidates(portfolio_id)
+		for candidate in candidate_list:
+			candidate_select.add_item("%s • %s • %d/3" % [str(candidate["name"]), Politics4X._party_name(str(candidate["party"])), int(candidate["skill"])])
+			candidate_ids.append(str(candidate["id"]))
+		factions_card.add_child(candidate_select)
+		var appoint_button := _button("НАЗНАЧИТЬ • %s" % str(portfolio_spec["name"]).to_upper())
+		appoint_button.disabled = float(resources.get("gold", 0.0)) < 8.0
+		appoint_button.pressed.connect(func():
+			if candidate_select.selected >= 0 and candidate_select.selected < candidate_ids.size():
+				_appoint_4x_minister(portfolio_id, str(candidate_ids[candidate_select.selected]))
+		)
+		factions_card.add_child(appoint_button)
+	var political_event: Dictionary = campaign.get("pending_political_event", {})
+	if not political_event.is_empty():
+		factions_card.add_child(_label("ПАРЛАМЕНТСКОЕ СОБЫТИЕ: " + str(political_event.get("title", "")), 11, "#e5a078"))
+		factions_card.add_child(_label(str(political_event.get("description", "")), 9, "#b8c8c6"))
+		for option in political_event.get("options", []):
+			var event_button := _button(str(option.get("name", "Принять решение")))
+			event_button.pressed.connect(_resolve_4x_political_event.bind(str(option.get("id", ""))))
+			factions_card.add_child(event_button)
+
 	factions_card.add_child(_label("До очередных выборов: %d мес. • политическое доверие: %d/100" % [int(campaign.get("months_to_election", 48)), int(campaign.get("government_trust", 50))], 10, "#d9c58f"))
 	var political_crisis: Dictionary = campaign.get("political_crisis", {})
 	if not political_crisis.is_empty():
@@ -881,6 +921,14 @@ func _resolve_4x_event(option_index: int) -> void:
 
 func _set_4x_government(form_id: String) -> void:
 	Historical4X.set_government_form(form_id)
+	_refresh_4x_page()
+
+func _appoint_4x_minister(portfolio: String, candidate_id: String) -> void:
+	Historical4X.appoint_minister(portfolio, candidate_id)
+	_refresh_4x_page()
+
+func _resolve_4x_political_event(choice: String) -> void:
+	Historical4X.resolve_political_event(choice)
 	_refresh_4x_page()
 
 func _resolve_4x_political_crisis(action: String) -> void:
