@@ -5,14 +5,14 @@ const PROFILES_PATH := "res://Data/world_country_profiles.json"
 const COUNTRY_STATE_MODEL = preload("res://Scripts/country_state.gd")
 const REGIMES_PATH := "res://Data/political_regimes_2025.json"
 const GAME_SCENE := "res://GameScreen.tscn"
+const UI = preload("res://Scripts/strategy_theme.gd")
 
 @onready var map_canvas: Node = $MapCanvas
-@onready var zoom_in_button: Button = $Interface/ZoomInButton
-@onready var zoom_out_button: Button = $Interface/ZoomOutButton
-@onready var back_button: Button = $Interface/BackButton
 
 var country_profiles: Array[Dictionary] = []
+var profile_by_map_name: Dictionary = {}
 var country_info_label: Label
+var selected_country_label: Label
 var selected_country_state: CountryState
 var selected_country_profile: Dictionary = {}
 var start_game_button: Button
@@ -20,13 +20,10 @@ var political_regimes: Dictionary = {}
 var regime_labels: Dictionary = {}
 
 func _ready() -> void:
-	zoom_in_button.pressed.connect(_zoom_in)
-	zoom_out_button.pressed.connect(_zoom_out)
-	back_button.pressed.connect(_return_to_menu)
 	map_canvas.country_selected.connect(_on_country_selected)
 	_load_country_profiles()
 	_load_political_regimes()
-	_create_country_info_panel()
+	_build_interface()
 
 func _load_country_profiles() -> void:
 	if not FileAccess.file_exists(PROFILES_PATH):
@@ -38,8 +35,12 @@ func _load_country_profiles() -> void:
 	var parsed = JSON.parse_string(file.get_as_text())
 	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("profiles"):
 		return
-	for profile in parsed["profiles"]:
+	for profile_value in parsed["profiles"]:
+		if typeof(profile_value) != TYPE_DICTIONARY:
+			continue
+		var profile: Dictionary = profile_value
 		country_profiles.append(profile)
+		profile_by_map_name[str(profile.get("map_name", ""))] = profile
 
 func _load_political_regimes() -> void:
 	if not FileAccess.file_exists(REGIMES_PATH):
@@ -54,56 +55,111 @@ func _load_political_regimes() -> void:
 	political_regimes = parsed.get("countries", {})
 	regime_labels = parsed.get("classification", {})
 
+func _build_interface() -> void:
+	var top := PanelContainer.new()
+	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top.offset_left = 16
+	top.offset_top = 14
+	top.offset_right = -16
+	top.offset_bottom = 76
+	UI.apply_panel(top, "dark")
+	add_child(top)
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 14)
+	top.add_child(top_row)
+	var brand := VBoxContainer.new()
+	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	brand.add_child(UI.label("WORLD DOMINION", 17, UI.TEXT, false))
+	brand.add_child(UI.label("ВЫБОР ГОСУДАРСТВА • НОВАЯ КАМПАНИЯ", 10, UI.GOLD_LIGHT, false))
+	top_row.add_child(brand)
+	var hint := UI.label("Выбери страну на карте", 12, UI.MUTED, false)
+	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	top_row.add_child(hint)
+	var back := Button.new()
+	back.text = "←  ГЛАВНОЕ МЕНЮ"
+	back.custom_minimum_size = Vector2(160, 38)
+	UI.apply_button(back, "quiet", 11)
+	back.pressed.connect(func(): get_tree().change_scene_to_file(MAIN_MENU_SCENE))
+	top_row.add_child(back)
+
+	_create_country_info_panel()
+	_create_map_controls()
+
+	var footer := UI.label("ЛКМ — выбрать государство  •  Зажать ЛКМ — перемещать карту  •  Колесо мыши — масштаб", 10, UI.MUTED, false)
+	footer.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	footer.offset_left = 390
+	footer.offset_top = -36
+	footer.offset_right = -170
+	footer.offset_bottom = -12
+	add_child(footer)
+
 func _create_country_info_panel() -> void:
 	var panel := PanelContainer.new()
-	panel.position = Vector2(18, 98)
-	panel.custom_minimum_size = Vector2(350, 285)
+	panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	panel.offset_left = 16
+	panel.offset_top = 92
+	panel.offset_right = 370
+	panel.offset_bottom = -58
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#172a2c", 0.94)
-	style.border_color = Color("#81928a", 0.65)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(8)
-	style.content_margin_left = 14
-	style.content_margin_right = 14
-	style.content_margin_top = 10
-	style.content_margin_bottom = 10
-	panel.add_theme_stylebox_override("panel", style)
-
-	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 8)
-	panel.add_child(content)
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(322, 210)
-	scroll.mouse_filter = Control.MOUSE_FILTER_STOP
-	country_info_label = Label.new()
-	country_info_label.text = "Выберите страну на карте"
-	country_info_label.add_theme_color_override("font_color", Color("#f0e8d2"))
-	country_info_label.add_theme_font_size_override("font_size", 13)
-	country_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	country_info_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(country_info_label)
-	content.add_child(scroll)
-	start_game_button = Button.new()
-	start_game_button.text = "НАЧАТЬ ИГРУ  →"
-	start_game_button.custom_minimum_size = Vector2(0, 42)
-	start_game_button.disabled = true
-	start_game_button.pressed.connect(_start_game)
-	content.add_child(start_game_button)
+	UI.apply_panel(panel, "dark")
 	add_child(panel)
 
-func _on_country_selected(country_name: String) -> void:
-	var profile: Dictionary = {}
-	for item in country_profiles:
-		if str(item.get("map_name", "")) == country_name:
-			profile = item
-			break
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 9)
+	panel.add_child(content)
+	content.add_child(UI.label("ПАСПОРТ ГОСУДАРСТВА", 10, UI.GOLD_LIGHT, false))
+	selected_country_label = UI.label("СТРАНА НЕ ВЫБРАНА", 20, UI.TEXT)
+	content.add_child(selected_country_label)
+	content.add_child(UI.divider())
 
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	content.add_child(scroll)
+	country_info_label = UI.label("Нажми на территорию на карте. Здесь появятся сведения о стране, её населении, столице, экономике и политическом устройстве.\n\nПосле выбора станет доступна кнопка начала кампании.", 12, UI.TEXT)
+	country_info_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	country_info_label.custom_minimum_size.x = 320
+	country_info_label.add_theme_constant_override("line_spacing", 4)
+	scroll.add_child(country_info_label)
+
+	start_game_button = Button.new()
+	start_game_button.text = "НАЧАТЬ КАМПАНИЮ  →"
+	start_game_button.custom_minimum_size.y = 48
+	start_game_button.disabled = true
+	UI.apply_button(start_game_button, "gold", 13)
+	start_game_button.pressed.connect(_start_game)
+	content.add_child(start_game_button)
+
+func _create_map_controls() -> void:
+	var controls := PanelContainer.new()
+	controls.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	controls.offset_left = -64
+	controls.offset_top = -154
+	controls.offset_right = -14
+	controls.offset_bottom = -14
+	UI.apply_panel(controls, "dark")
+	add_child(controls)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
+	controls.add_child(column)
+	for entry in [{"text":"+","action":_zoom_in},{"text":"−","action":_zoom_out},{"text":"◎","action":_reset_map}]:
+		var button := Button.new()
+		button.text = str(entry["text"])
+		button.custom_minimum_size = Vector2(34, 34)
+		UI.apply_button(button, "quiet", 15)
+		button.pressed.connect(entry["action"])
+		column.add_child(button)
+
+func _on_country_selected(country_name: String) -> void:
+	var profile: Dictionary = profile_by_map_name.get(country_name, {})
+	selected_country_label.text = country_name.to_upper()
 	if profile.is_empty():
 		selected_country_profile = {}
 		start_game_button.disabled = true
 		selected_country_state = null
-		country_info_label.text = "%s\nПрофиль страны пока не добавлен." % country_name
+		country_info_label.text = "Профиль страны пока не добавлен.\n\nВыбери другое государство."
 		return
 
 	selected_country_profile = profile.duplicate(true)
@@ -114,7 +170,7 @@ func _on_country_selected(country_name: String) -> void:
 	var population_text := "нет данных"
 	var area_text := "нет данных"
 	if state.population > 0:
-		population_text = _format_integer(state.population) + " чел. (оценка GeoNames)"
+		population_text = _format_integer(state.population) + " чел."
 	if state.area_km2 > 0.0:
 		area_text = _format_integer(roundi(state.area_km2)) + " км²"
 
@@ -122,7 +178,6 @@ func _on_country_selected(country_name: String) -> void:
 	var currency_text := str(currency.get("name", "не указана"))
 	if str(currency.get("code", "")) != "":
 		currency_text += " (" + str(currency.get("code", "")) + ")"
-
 	var neighbors: Array = profile.get("neighbors", [])
 	var neighbor_text := str(neighbors.size()) + " сухопутных соседей"
 	if neighbors.is_empty():
@@ -161,23 +216,19 @@ func _on_country_selected(country_name: String) -> void:
 			else:
 				resources_text += "\n• " + str(resource)
 
-	var status := str(profile.get("status", ""))
-	var result := "%s\nСтолица: %s\nНаселение: %s\nПлощадь: %s\nВалюта: %s\nСоседи: %s" % [
-		country_name, capital, population_text, area_text, currency_text, neighbor_text
-	]
+	var result := "ОСНОВНЫЕ СВЕДЕНИЯ\nСтолица: %s\nНаселение: %s\nПлощадь: %s\nВалюта: %s\nСоседи: %s" % [capital, population_text, area_text, currency_text, neighbor_text]
 	if centres_text != "":
 		result += "\nДругие центры:" + centres_text
+	var status := str(profile.get("status", ""))
 	if status != "":
 		result += "\nСтатус: " + status
-	result += "\n\nФорма правления: " + government
+	result += "\n\nПОЛИТИЧЕСКОЕ УСТРОЙСТВО\nФорма правления: " + government
 	result += "\nПолитический режим (V-Dem, 2025): " + political_regime
-	result += "\n\nЭкономика:\n" + economy_text
+	result += "\n\nЭКОНОМИКА\n" + economy_text
 	result += "\nРесурсы: " + resources_text
-	result += "\n\nИгровые параметры (стартовые):"
-	result += "\nСтабильность: %d  •  Развитие: %d" % [state.stability, state.development]
-	result += "\nПромышленность: %d  •  Сельское хозяйство: %d" % [state.industry, state.agriculture]
-	result += "\nИнфраструктура: %d" % state.infrastructure
-	result += "\nИгровая казна: " + _format_integer(roundi(state.treasury))
+	result += "\n\nСТАРТОВЫЕ ИГРОВЫЕ ПОКАЗАТЕЛИ"
+	result += "\nСтабильность: %d/100\nРазвитие: %d/100\nПромышленность: %d/100\nСельское хозяйство: %d/100\nИнфраструктура: %d/100" % [state.stability, state.development, state.industry, state.agriculture, state.infrastructure]
+	result += "\n\nСтартовая казна: " + _format_integer(roundi(state.treasury)) + " млн игровых единиц"
 	country_info_label.text = result
 
 func _start_game() -> void:
@@ -214,10 +265,10 @@ func _role_name(role: String) -> String:
 func _format_integer(value: int) -> String:
 	var raw := str(value)
 	var result := ""
-	for i in range(raw.length()):
-		if i > 0 and (raw.length() - i) % 3 == 0:
+	for index in range(raw.length()):
+		if index > 0 and (raw.length() - index) % 3 == 0:
 			result += " "
-		result += raw.substr(i, 1)
+		result += raw.substr(index, 1)
 	return result
 
 func _zoom_in() -> void:
@@ -226,5 +277,5 @@ func _zoom_in() -> void:
 func _zoom_out() -> void:
 	map_canvas.call("zoom_out")
 
-func _return_to_menu() -> void:
-	get_tree().change_scene_to_file(MAIN_MENU_SCENE)
+func _reset_map() -> void:
+	map_canvas.call("reset_view")
