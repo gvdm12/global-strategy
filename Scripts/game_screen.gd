@@ -504,6 +504,19 @@ func _build_historical_4x() -> void:
 		unit_count += 1
 		if unit_count >= 4:
 			break
+	var government := _card("ГОСУДАРСТВЕННОЕ УСТРОЙСТВО")
+	government.add_child(_label("Текущая форма: " + str(campaign.get("government_form", "parliamentary")), 10, "#c7d0c8"))
+	for form in [{"id":"parliamentary","name":"Парламентская"},{"id":"authoritarian","name":"Авторитарная"},{"id":"technocratic","name":"Технократическая"}]:
+		var form_button := _button(str(form["name"]))
+		form_button.disabled = str(campaign.get("government_form", "")) == str(form["id"])
+		form_button.pressed.connect(_set_4x_government.bind(str(form["id"])))
+		government.add_child(form_button)
+	var difficulty := _card("СЛОЖНОСТЬ ИИ")
+	for level in [{"id":"easy","name":"Лёгкая"},{"id":"normal","name":"Обычная"},{"id":"hard","name":"Сложная"}]:
+		var difficulty_button := _button(str(level["name"]))
+		difficulty_button.disabled = str(campaign.get("difficulty", "normal")) == str(level["id"])
+		difficulty_button.pressed.connect(_set_4x_difficulty.bind(str(level["id"])))
+		difficulty.add_child(difficulty_button)
 	var outcome := str(campaign.get("outcome", ""))
 	if not outcome.is_empty():
 		var outcome_card := _card("РЕЗУЛЬТАТ КАМПАНИИ")
@@ -531,6 +544,14 @@ func _recruit_4x_unit(unit_id: String) -> void:
 
 func _resolve_4x_event(option_index: int) -> void:
 	Historical4X.resolve_event(option_index)
+	_refresh_4x_page()
+
+func _set_4x_government(form_id: String) -> void:
+	Historical4X.set_government_form(form_id)
+	_refresh_4x_page()
+
+func _set_4x_difficulty(level: String) -> void:
+	Historical4X.set_difficulty(level)
 	_refresh_4x_page()
 
 func _choose_4x_spirit(choice_id: String) -> void:
