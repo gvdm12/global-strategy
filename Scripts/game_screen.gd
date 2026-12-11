@@ -264,7 +264,7 @@ func _build_interface() -> void:
 	var zoom_panel := PanelContainer.new()
 	zoom_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	zoom_panel.offset_left = -428
-	zoom_panel.offset_top = -126
+	zoom_panel.offset_top = -158
 	zoom_panel.offset_right = -370
 	zoom_panel.offset_bottom = -58
 	zoom_panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -281,6 +281,11 @@ func _build_interface() -> void:
 	zoom_out_button.custom_minimum_size = Vector2(34, 28)
 	zoom_out_button.pressed.connect(func(): map_view.call("zoom_out"))
 	zoom_column.add_child(zoom_out_button)
+	var reset_map_button := _button("◎")
+	reset_map_button.custom_minimum_size = Vector2(34, 28)
+	reset_map_button.tooltip_text = "Показать весь мир"
+	reset_map_button.pressed.connect(func(): map_view.call("reset_view"))
+	zoom_column.add_child(reset_map_button)
 	_show_page("Обзор")
 
 func _show_page(page: String) -> void:
