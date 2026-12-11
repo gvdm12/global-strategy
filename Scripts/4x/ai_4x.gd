@@ -248,7 +248,16 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 			ai_party_support[party_id] = maxf(0.1, score)
 			ai_party_total += maxf(0.1, score)
 		for party_id in ai_party_support.keys():
-			ai_party_support[party_id] = roundf(float(ai_party_support[party_id]) * 100.0 / maxf(1.0, ai_party_total))
+			ai_party_support[party_id] = float(ai_party_support[party_id]) * 100.0 / maxf(1.0, ai_party_total)
+		var ai_ideology_to_party := {"communism":"social_democrats","socialism":"social_democrats","social_democracy":"social_democrats","liberalism":"liberals","conservatism":"conservatives","monarchism":"conservatives","nationalism":"nationalists","fascism":"nationalists","agrarianism":"agrarians"}
+		for ideology_id in ai_ideology_support.keys():
+			var mapped_party := str(ai_ideology_to_party.get(str(ideology_id), "social_democrats"))
+			ai_party_support[mapped_party] = float(ai_party_support.get(mapped_party, 0.0)) + float(ai_ideology_support[ideology_id]) * 0.3
+		var adjusted_party_total := 0.0
+		for party_id in ai_party_support.keys():
+			adjusted_party_total += float(ai_party_support[party_id])
+		for party_id in ai_party_support.keys():
+			ai_party_support[party_id] = roundf(float(ai_party_support[party_id]) * 100.0 / maxf(1.0, adjusted_party_total))
 		var ai_parliament: Dictionary = relation.get("ai_parliament", {})
 		var ai_ruling_party := str(relation.get("ai_ruling_party", "social_democrats"))
 		var ai_seats: Dictionary = {}
