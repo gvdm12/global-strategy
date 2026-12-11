@@ -74,7 +74,7 @@ static func act(state: Dictionary, target_id: String, action: String) -> bool:
 				relation["status"] = "war"
 				relation["war_started_turn"] = int(state.get("turn", 1))
 				relation["war_score"] = 0
-				relation["peace_offer"] = false
+				relation["peace_offer"] = {}
 				relation["trade"] = false
 				relation["trade_income"] = 0.0
 				relation["trust"] = maxi(0, trust - 35)
@@ -274,7 +274,8 @@ static func offer_peace(state: Dictionary, target_id: String, province_ids: Arra
 		if typeof(relations[index]) != TYPE_DICTIONARY or str(relations[index].get("id", "")) != target_id:
 			continue
 		var relation: Dictionary = relations[index]
-		if str(relation.get("status", "peace")) != "war" or not relation.get("peace_offer", {}).is_empty():
+		var existing_offer: Variant = relation.get("peace_offer", {})
+		if str(relation.get("status", "peace")) != "war" or (typeof(existing_offer) == TYPE_DICTIONARY and not existing_offer.is_empty()):
 			return false
 		var validated_ids: Array[String] = []
 		for province_id_value in province_ids:
@@ -302,7 +303,8 @@ static func respond_to_peace(state: Dictionary, target_id: String, accept: bool)
 		if typeof(relations[index]) != TYPE_DICTIONARY or str(relations[index].get("id", "")) != target_id:
 			continue
 		var relation: Dictionary = relations[index]
-		var offer: Dictionary = relation.get("peace_offer", {})
+		var offer_value: Variant = relation.get("peace_offer", {})
+		var offer: Dictionary = offer_value if typeof(offer_value) == TYPE_DICTIONARY else {}
 		if offer.is_empty() or str(offer.get("from", "")) == str(state.get("player_id", "")):
 			return false
 		if not accept:
