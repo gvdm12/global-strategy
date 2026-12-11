@@ -75,7 +75,7 @@ func start_campaign(player_id: String) -> void:
 		"year": int(scenario.get("start_year", 1936)),
 		"month": int(scenario.get("starting_month", 1)),
 		"era": "industrial",
-		"resources": {"gold": 120.0, "food": 85.0, "materials": 65.0, "oil": 8.0},
+		"resources": {"gold": 120.0, "food": 85.0, "materials": 65.0, "oil": 8.0, "coal": 4.0},
 		"population": 5.0,
 		"science": 4.0,
 		"stability": 1,
@@ -93,6 +93,7 @@ func start_campaign(player_id: String) -> void:
 		"active_laws": [],
 		"factions": {"nobility": 35.0, "merchants": 30.0, "people": 35.0},
 		"national_spirit": "national_unity",
+		"government_form": "parliamentary",
 		"national_spirit_choices": [],
 		"fired_events": [],
 		"pending_event": {},
@@ -185,6 +186,20 @@ func resolve_event(option_index: int) -> bool:
 	if result:
 		campaign_changed.emit()
 	return result
+
+func set_government_form(value: String) -> bool:
+	if not ["parliamentary", "authoritarian", "technocratic"].has(value):
+		return false
+	state["government_form"] = value
+	match value:
+		"parliamentary":
+			state["factions"]["people"] = float(state["factions"].get("people", 35.0)) + 5.0
+		"authoritarian":
+			state["factions"]["nobility"] = float(state["factions"].get("nobility", 35.0)) + 5.0
+		"technocratic":
+			state["science"] = float(state.get("science", 4.0)) + 1.0
+	campaign_changed.emit()
+	return true
 
 func set_difficulty(value: String) -> bool:
 	if not ["easy", "normal", "hard"].has(value):
