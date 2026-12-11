@@ -492,6 +492,7 @@ static func resolve_political_crisis(state: Dictionary, action: String) -> bool:
 			state["government_form"] = "parliamentary"
 			state["government_change_cooldown"] = 12
 			state["political_leader"] = _party_name(strongest_party)
+			state["ruling_faction"] = "people" if strongest_party in ["social_democrats", "agrarians"] else ("merchants" if strongest_party == "liberals" else "nobility")
 			state["government_ideology"] = str({"social_democrats":"social_democracy","liberals":"liberalism","conservatives":"conservatism","nationalists":"nationalism","agrarians":"agrarianism"}.get(strongest_party, "social_democracy"))
 			state["government_trust"] = mini(100, int(state.get("government_trust", 50)) + 8)
 			state["stability"] = clampi(int(state.get("stability", 0)) + 1, -3, 3)
