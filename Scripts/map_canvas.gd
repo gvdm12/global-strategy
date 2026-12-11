@@ -556,7 +556,8 @@ func _create_cached_map() -> void:
 	map_viewport = SubViewport.new()
 	# Render the political layer at 2x resolution so zooming does not enlarge a
 	# one-screen-pixel texture into visibly blurred country borders.
-	map_viewport.size = Vector2i(maxi(1, roundi(map_size.x * 2.0)), maxi(1, roundi(map_size.y * 2.0)))
+	# Render at native resolution instead of rebuilding a 2x viewport.
+	map_viewport.size = Vector2i(maxi(1, roundi(map_size.x)), maxi(1, roundi(map_size.y)))
 	map_viewport.transparent_bg = false
 	map_viewport.disable_3d = true
 	map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -565,7 +566,7 @@ func _create_cached_map() -> void:
 	var renderer := Node2D.new()
 	renderer.set_script(MAP_RENDERER_SCRIPT)
 	renderer.set("map_size", map_size)
-	renderer.scale = Vector2(2.0, 2.0)
+	renderer.scale = Vector2.ONE
 	renderer.set("render_shapes", shapes_for_renderer)
 	renderer.set("map_metrics", country_metrics)
 	renderer.set("map_mode", map_mode)
@@ -677,7 +678,7 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 	var occupied_labels: Array[Rect2] = []
 	var capital_screen_points: Array[Vector2] = []
 
-	if zoom_level >= 1.35:
+	if zoom_level >= 1.8:
 		for capital in capital_points:
 			var point := _geographic_to_screen(
 				_number_or(capital.get("longitude", null), 0.0),
@@ -701,13 +702,13 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 	_draw_country_names(map_size, transform_origin, font, occupied_labels)
 	_draw_region_names(map_size, transform_origin, font, occupied_labels)
 
-	var minimum_city_population := 5000000
-	if zoom_level >= 3.2:
-		minimum_city_population = 2000000
-	if zoom_level >= 4.0:
-		minimum_city_population = 1000000
+	var minimum_city_population := 12000000
+	if zoom_level >= 3.8:
+		minimum_city_population = 4000000
+	if zoom_level >= 4.5:
+		minimum_city_population = 1500000
 
-	if zoom_level >= 2.5:
+	if zoom_level >= 3.2:
 		for city in city_points:
 			if roundi(_number_or(city.get("population", null), 0.0)) < minimum_city_population:
 				continue
@@ -735,7 +736,7 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 				occupied_labels.append(label_rect)
 
 func _draw_region_names(map_size: Vector2, transform_origin: Vector2, font: Font, occupied_labels: Array[Rect2]) -> void:
-	if zoom_level < 1.7 or region_features.is_empty():
+	if zoom_level < 2.8 or region_features.is_empty():
 		return
 	for feature_value in region_features:
 		if typeof(feature_value) != TYPE_DICTIONARY:
@@ -765,7 +766,7 @@ func _draw_region_names(map_size: Vector2, transform_origin: Vector2, font: Font
 		occupied_labels.append(label_rect)
 
 func _draw_country_names(map_size: Vector2, transform_origin: Vector2, font: Font, occupied_labels: Array[Rect2]) -> void:
-	if zoom_level < 0.85:
+	if zoom_level < 1.05:
 		return
 	# A country may contain many islands; place its label using the largest polygon,
 	# not whichever island happened to occur first in the source file.
@@ -799,7 +800,7 @@ func _draw_country_names(map_size: Vector2, transform_origin: Vector2, font: Fon
 		var shape: Dictionary = largest_shapes[country_name]
 		var polygon_width := (float(shape["max_x"]) - float(shape["min_x"])) / 360.0 * map_size.x * zoom_level
 		var polygon_height := (float(shape["max_y"]) - float(shape["min_y"])) / 180.0 * map_size.y * zoom_level
-		var minimum_width := 30.0 if zoom_level < 2.0 else (19.0 if zoom_level < 3.2 else 11.0)
+		var minimum_width := 42.0 if zoom_level < 2.0 else (28.0 if zoom_level < 3.2 else 16.0)
 		if polygon_width < minimum_width or polygon_height < 7.0:
 			continue
 		var center := Vector2(
@@ -809,7 +810,7 @@ func _draw_country_names(map_size: Vector2, transform_origin: Vector2, font: Fon
 		var position := _geographic_to_screen(center.x, center.y, map_size, transform_origin)
 		if not _point_is_visible(position):
 			continue
-		var base_size := 10 if zoom_level < 1.8 else (13 if zoom_level < 2.8 else (16 if zoom_level < 4.0 else 19))
+		var base_size := 9 if zoom_level < 1.8 else (11 if zoom_level < 2.8 else (13 if zoom_level < 4.0 else 15))
 		var label := str(country_name).to_upper()
 		var max_text_width := maxf(8.0, polygon_width * 1.12)
 		var estimated_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_CENTER, -1, base_size)
@@ -819,8 +820,7 @@ func _draw_country_names(map_size: Vector2, transform_origin: Vector2, font: Fon
 		var label_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_CENTER, -1, font_size)
 		var label_rect := Rect2(position - Vector2(label_size.x * 0.5, 8.0), Vector2(label_size.x + 5.0, 17.0))
 		if not _label_is_free(label_rect, occupied_labels):
-			if zoom_level < 2.4:
-				continue
+			continue
 		draw_string(font, position + Vector2(-label_size.x * 0.5 + 1.0, 1.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#101d24", 0.9))
 		var label_color := Color("#fff0b8") if label == selected_country.to_upper() else Color("#172a31")
 		draw_string(font, position + Vector2(-label_size.x * 0.5, 0.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, label_color)
