@@ -747,7 +747,9 @@ static func _elect_parliament(state: Dictionary) -> void:
 		"majority_seats":coalition_seats,
 		"opposition_seats":maxi(0, 100 - coalition_seats),
 		"last_election_turn":int(state.get("turn", 1)),
-		"government_name":_party_name(winner) + (" и коалиция" if coalition.size() > 1 else "")
+		"government_name":_party_name(winner) + (" и коалиция" if coalition.size() > 1 else ""),
+		"opposition_leader":_strongest_party_excluding(support, coalition),
+		"confidence":clampi(coalition_seats, 0, 100)
 	}
 	state["parliament"] = parliament
 	state["political_leader"] = _party_name(winner)
