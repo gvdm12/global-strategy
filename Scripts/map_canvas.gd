@@ -298,6 +298,7 @@ func _load_admin_regions(country_name: String) -> void:
 		return
 	var iso3 := str(country_iso3_by_map_name.get(country_name, ""))
 	if iso3.length() != 3:
+		_apply_fallback_admin_region(country_name)
 		return
 	region_borders.clear()
 	region_features.clear()
@@ -337,6 +338,7 @@ func _on_region_request_completed(result: int, response_code: int, _headers: Pac
 			_apply_admin_regions(requested_region_country_name, content)
 	else:
 		push_warning("Не удалось загрузить административные регионы: %s (HTTP %d)" % [requested_region_country_name, response_code])
+		_apply_fallback_admin_region(requested_region_country_name)
 	var next_country := queued_region_country_name
 	queued_region_country_name = ""
 	if not next_country.is_empty() and next_country != requested_region_country_name:
@@ -345,9 +347,11 @@ func _on_region_request_completed(result: int, response_code: int, _headers: Pac
 func _apply_admin_regions(country_name: String, json_text: String) -> void:
 	var parsed = JSON.parse_string(json_text)
 	if typeof(parsed) != TYPE_DICTIONARY:
+		_apply_fallback_admin_region(country_name)
 		return
 	var features_value = parsed.get("features", [])
 	if typeof(features_value) != TYPE_ARRAY:
+		_apply_fallback_admin_region(country_name)
 		return
 	region_features.clear()
 	region_borders.clear()
@@ -407,6 +411,47 @@ func _apply_admin_regions(country_name: String, json_text: String) -> void:
 			"name": region_name,
 			"type": str(properties.get("shapeType", "Административный регион")),
 			"polygons": geo_polygons,
+			"area_km2": 0.0
+		})
+	if map_viewport != null and map_viewport.get_child_count() > 0:
+		var renderer = map_viewport.get_child(0)
+		renderer.set("region_borders", region_borders)
+		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		renderer.queue_redraw()
+	if region_features.is_empty():
+		_apply_fallback_admin_region(country_name)
+		return
+	regions_loaded.emit(country_name, region_features)
+	queue_redraw()
+
+func _apply_fallback_admin_region(country_name: String) -> void:
+	region_features.clear()
+	region_borders.clear()
+	var map_size := _get_map_size()
+	var polygons: Array[PackedVector2Array] = []
+	for country in country_shapes:
+		if str(country.get("name", "")) != country_name:
+			continue
+		var points: PackedVector2Array = country.get("points", PackedVector2Array())
+		if points.size() < 3:
+			continue
+		polygons.append(points)
+		var border := PackedVector2Array()
+		for point in points:
+			border.append(Vector2(
+				(point.x + 180.0) / 360.0 * map_size.x,
+				(90.0 - point.y) / 180.0 * map_size.y
+			))
+		border.append(border[0])
+		region_borders.append(border)
+	if not polygons.is_empty():
+		var iso3 := str(country_iso3_by_map_name.get(country_name, ""))
+		region_features.append({
+			"id": iso3 + "::CORE",
+			"map_country": country_name,
+			"name": "Единая провинция",
+			"type": "Игровая территория",
+			"polygons": polygons,
 			"area_km2": 0.0
 		})
 	if map_viewport != null and map_viewport.get_child_count() > 0:
@@ -773,6 +818,7 @@ func _select_country_at(mouse_position: Vector2) -> void:
 	var transform_origin := size * 0.5 + map_offset - size * 0.5 * zoom_level
 	var local_point := (mouse_position - transform_origin) / zoom_level
 	if local_point.x < 0.0 or local_point.y < 0.0 or local_point.x > map_size.x or local_point.y > map_size.y:
+		empty_space_clicked.emit()
 		return
 	var geographic_point := Vector2(
 		local_point.x / map_size.x * 360.0 - 180.0,
