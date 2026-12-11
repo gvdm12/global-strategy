@@ -452,6 +452,44 @@ func _build_historical_4x() -> void:
 		spirit_button.disabled = not spirit_choices.is_empty()
 		spirit_button.pressed.connect(_choose_4x_spirit.bind(choice_id))
 		spirit.add_child(spirit_button)
+	var economy_controls := _card("ЭКОНОМИКА И ГОСУДАРСТВЕННЫЙ БЮДЖЕТ")
+	var last_economy: Dictionary = campaign.get("last_economy", {})
+	economy_controls.add_child(_label("Население: %.1f млн • регионов: %d" % [float(campaign.get("population", 0.0)), int(campaign.get("owned_provinces", 0))], 10, "#c7d0c8"))
+	economy_controls.add_child(_label("Доход: %.1f • расходы: %.1f • баланс: %+.1f" % [float(last_economy.get("income", 0.0)), float(last_economy.get("upkeep", 0.0)), float(last_economy.get("balance", 0.0))], 10, "#e4e9e1"))
+	economy_controls.add_child(_label("Налоги: %d%%" % roundi(float(campaign.get("tax_rate", 15.0))), 10, "#d9c58f"))
+	var tax_slider := HSlider.new()
+	tax_slider.min_value = 5
+	tax_slider.max_value = 35
+	tax_slider.step = 1
+	tax_slider.value = float(campaign.get("tax_rate", 15.0))
+	tax_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	economy_controls.add_child(tax_slider)
+	var tax_apply := _button("ПРИМЕНИТЬ НАЛОГОВУЮ СТАВКУ")
+	tax_apply.pressed.connect(func(): Historical4X.set_tax_rate(tax_slider.value))
+	economy_controls.add_child(tax_apply)
+	for budget in [
+		{"id":"education","name":"Образование"},
+		{"id":"healthcare","name":"Здравоохранение"},
+		{"id":"infrastructure","name":"Инфраструктура"},
+		{"id":"defense","name":"Оборона"},
+		{"id":"social","name":"Социальная политика"}
+	]:
+		var budget_id := str(budget["id"])
+		var budget_row := VBoxContainer.new()
+		budget_row.add_child(_label("%s • %.1f ед./мес." % [str(budget["name"]), float(campaign.get(budget_id + "_budget", 0.0))], 10, "#c7d0c8"))
+		var budget_slider := HSlider.new()
+		budget_slider.min_value = 0
+		budget_slider.max_value = 30
+		budget_slider.step = 1
+		budget_slider.value = float(campaign.get(budget_id + "_budget", 0.0))
+		budget_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		budget_row.add_child(budget_slider)
+		var budget_apply := _button("ИЗМЕНИТЬ ФИНАНСИРОВАНИЕ")
+		budget_apply.pressed.connect(func(): Historical4X.set_budget(budget_id, budget_slider.value))
+		budget_row.add_child(budget_apply)
+		economy_controls.add_child(budget_row)
+	economy_controls.add_child(_label("Производство за месяц: продовольствие %.1f • материалы %.1f • нефть %.1f • уголь %.1f" % [float(last_economy.get("food_produced", 0.0)), float(last_economy.get("materials_produced", 0.0)), float(last_economy.get("oil_produced", 0.0)), float(last_economy.get("coal_produced", 0.0))], 10, "#aebfbd"))
+	economy_controls.add_child(_label("Потребление продовольствия: %.1f • содержание армии: %.1f" % [float(last_economy.get("food_consumed", 0.0)), float(last_economy.get("army_upkeep", 0.0))], 10, "#aebfbd"))
 	var research := _card("ТЕХНОЛОГИИ")
 	var active_tech := str(campaign.get("active_technology", ""))
 	research.add_child(_label("Текущее исследование: %s  •  %.1f очков" % [active_tech if not active_tech.is_empty() else "не выбрано", float(campaign.get("research_progress", 0.0))], 10, "#c7d0c8"))
@@ -608,6 +646,9 @@ func _build_historical_4x() -> void:
 func _refresh_4x_page() -> void:
 	if current_page == "Историческая 4X":
 		_show_page(current_page)
+
+func _set_4x_budget(category: String, value: float) -> void:
+	Historical4X.set_budget(category, value)
 
 func _start_4x_research(technology_id: String) -> void:
 	Historical4X.start_research(technology_id)
