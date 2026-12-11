@@ -174,16 +174,15 @@ func _build_interface() -> void:
 	back_button.pressed.connect(func(): get_tree().change_scene_to_file("res://WorldMap.tscn"))
 	navigation.add_child(back_button)
 
-	# Context window overlays the map only when a menu is opened.
+	# AoH-style country/diplomacy drawer on the LEFT.
 	page_panel = PanelContainer.new()
-	page_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	var viewport_width := get_viewport_rect().size.x
-	var panel_width := clampf(viewport_width * 0.30, 320.0, 390.0)
-	page_panel.offset_left = -panel_width
-	page_panel.offset_top = 100
-	page_panel.offset_right = -14
-	page_panel.offset_bottom = -92
-	page_panel.custom_minimum_size.x = panel_width
+	page_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	var panel_width := clampf(get_viewport_rect().size.x * 0.235, 330.0, 380.0)
+	page_panel.offset_left = 194
+	page_panel.offset_top = 92
+	page_panel.offset_right = 194.0 + panel_width
+	page_panel.offset_bottom = -82
+	page_panel.custom_minimum_size = Vector2(panel_width, 0)
 	page_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(page_panel, "#172632", "#60727a")
 	add_child(page_panel)
@@ -211,7 +210,7 @@ func _build_interface() -> void:
 	page_body = VBoxContainer.new()
 	page_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page_body.add_theme_constant_override("separation", 6)
-	page_body.custom_minimum_size.x = maxf(0.0, panel_width - 34.0)
+	page_body.custom_minimum_size.x = maxf(0.0, panel_width - 28.0)
 	scroll.add_child(page_body)
 	page_panel.visible = true
 
@@ -220,7 +219,7 @@ func _build_interface() -> void:
 	event_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	event_bar.offset_left = 196
 	event_bar.offset_top = -84
-	event_bar.offset_right = -380
+	event_bar.offset_right = -14
 	event_bar.offset_bottom = -56
 	event_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_apply_panel_style(event_bar, "#172632", "#435b65")
@@ -234,7 +233,7 @@ func _build_interface() -> void:
 	modes_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	modes_panel.offset_left = 196
 	modes_panel.offset_top = -50
-	modes_panel.offset_right = -380
+	modes_panel.offset_right = -14
 	modes_panel.offset_bottom = -10
 	modes_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(modes_panel, "#172632", "#60727a")
@@ -263,9 +262,9 @@ func _build_interface() -> void:
 	# Zoom controls stay in the visible map strip, outside the country inspector.
 	var zoom_panel := PanelContainer.new()
 	zoom_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	zoom_panel.offset_left = -428
+	zoom_panel.offset_left = -62
 	zoom_panel.offset_top = -158
-	zoom_panel.offset_right = -370
+	zoom_panel.offset_right = -12
 	zoom_panel.offset_bottom = -58
 	zoom_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(zoom_panel, "#172632", "#60727a")
@@ -558,22 +557,36 @@ func _build_diplomacy() -> void:
 		var prefix := "СОСЕД • " if bool(relation.get("is_neighbor", false)) else ""
 		country_select.add_item(prefix + str(relation.get("name", "Государство")))
 	card.add_child(country_select)
-	var relation_info := _label("", 10, "#e4e9e1")
+	var selected_country_heading := _label("", 18, "#f0e5c8")
+	selected_country_heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(selected_country_heading)
+	var relation_info := _label("", 12, "#d5dfdc")
 	relation_info.custom_minimum_size.x = 0
 	relation_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	relation_info.add_theme_constant_override("line_spacing", 4)
 	card.add_child(relation_info)
+	var relation_meter := ProgressBar.new()
+	relation_meter.min_value = 0
+	relation_meter.max_value = 100
+	relation_meter.show_percentage = false
+	relation_meter.custom_minimum_size.y = 9
+	card.add_child(relation_meter)
+	card.add_child(_label("ДИПЛОМАТИЧЕСКИЕ ДЕЙСТВИЯ", 11, "#c8ad76"))
 	var trade_button := _button("ТОРГОВЛЯ")
 	var nap_button := _button("ПАКТ")
 	var alliance_button := _button("ЗАКЛЮЧИТЬ СОЮЗ")
 	var aid_button := _button("ГУМАНИТАРНАЯ ПОМОЩЬ")
 	var conflict_button := _button("ОБЪЯВИТЬ КОНФЛИКТ")
 	var peace_button := _button("ПРЕДЛОЖИТЬ МИР")
-	var actions := VBoxContainer.new()
-	actions.add_theme_constant_override("separation", 5)
+	var actions := GridContainer.new()
+	actions.columns = 2
+	actions.add_theme_constant_override("h_separation", 6)
+	actions.add_theme_constant_override("v_separation", 6)
 	for action_button in [trade_button, nap_button, alliance_button, aid_button, conflict_button, peace_button]:
 		action_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		action_button.custom_minimum_size.y = 34
+		action_button.custom_minimum_size = Vector2(0, 42)
 		action_button.add_theme_font_size_override("font_size", 10)
+		action_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		actions.add_child(action_button)
 	card.add_child(actions)
 	var selected_index := 0
@@ -606,17 +619,11 @@ func _build_diplomacy() -> void:
 		var leaders_text := state_title + ": " + (state_leader if not state_leader.is_empty() else "нет данных")
 		if not government_leader.is_empty() and government_leader != state_leader:
 			leaders_text += "  •  " + government_title + ": " + government_leader
-		relation_info.text = "%s\n%s\nОтношения %d/100  •  Развитие %s/100\nНаселение %s  •  Экономика %s\nТорговля %s  •  Пакт %s  •  Союз %s  •  Конфликт %s" % [
-			neighbor_status,
-			leaders_text,
-			roundi(_number_or(relation.get("relation", 50), 50.0)),
-			development_text,
-			population_text,
-			economy_text,
-			trade_status,
-			nap_status,
-			alliance_status,
-			conflict_status
+		selected_country_heading.text = str(relation.get("name", "Государство"))
+		relation_meter.value = clampf(_number_or(relation.get("relation", 50), 50.0), 0.0, 100.0)
+		relation_info.text = "%s\n\n%s\n\nРазвитие: %s/100\nНаселение: %s\nЭкономика: %s\n\nТорговля: %s\nПакт о ненападении: %s\nСоюз: %s\nКонфликт: %s" % [
+			neighbor_status, leaders_text, development_text, population_text, economy_text,
+			trade_status, nap_status, alliance_status, conflict_status
 		]
 		trade_button.disabled = bool(relation.get("trade", false))
 		nap_button.disabled = bool(relation.get("non_aggression", false))
@@ -635,9 +642,10 @@ func _build_diplomacy() -> void:
 	update_selection.call(selected_index)
 
 func _on_map_empty_space_clicked() -> void:
-	if page_panel != null and page_panel.visible:
+	if page_panel != null:
 		page_panel.visible = false
 		current_page = "Карта"
+	selected_diplomacy_id = ""
 
 func _on_campaign_country_selected(country_name: String) -> void:
 	var own_country := str(GameState.country_profile.get("map_name", GameState.country_state.country_name))
@@ -649,6 +657,8 @@ func _on_campaign_country_selected(country_name: String) -> void:
 			selected_diplomacy_id = str(relation.get("id", ""))
 			_show_page("Дипломатия")
 			return
+	selected_diplomacy_id = ""
+	_show_page("Дипломатия")
 
 func _on_regions_loaded(country_name: String, regions: Array) -> void:
 	GameState.initialize_regions(country_name, regions, map_view.get("city_points"))
