@@ -69,7 +69,7 @@ static func process_month(state: Dictionary, data: Dictionary) -> void:
 			armies[army_index] = army
 			continue
 		var target_owner := str(target.get("owner", ""))
-		if target_owner != army_owner:
+		if target_owner != army_owner and str(target.get("occupied_by", "")) != army_owner:
 			if not _countries_at_war(state, army_owner, target_owner):
 				army["destination"] = ""
 				army["movement_progress"] = 0
@@ -116,7 +116,7 @@ static func _resolve_province_battle(state: Dictionary, army: Dictionary, target
 	army["strength"] = maxf(0.0, float(army.get("strength", 100.0)) * (1.0 - float(battle.get("attacker_losses", 0.1))))
 	if str(battle.get("winner", "defender")) == "attacker":
 		var army_owner := str(army.get("owner", state.get("player_id", "")))
-		target["owner"] = army_owner
+		target["occupied_by"] = army_owner
 		target["garrison"] = maxf(18.0, float(target.get("garrison", 70.0)) * (1.0 - float(battle.get("defender_losses", 0.2))))
 		army["location"] = destination
 		army["destination"] = ""
@@ -166,7 +166,7 @@ static func _process_sieges(state: Dictionary, data: Dictionary) -> void:
 			var defense := {"defense":10.0,"strength":maxf(15.0, float(siege["garrison"])),"morale":55}
 			var battle := resolve_battle(attack, defense)
 			if str(battle.get("winner", "defender")) == "attacker":
-				target["owner"] = attacker_owner
+				target["occupied_by"] = attacker_owner
 				target["garrison"] = 25.0
 				army["location"] = province_id
 				army["destination"] = ""
@@ -240,7 +240,7 @@ static func order_move(state: Dictionary, army_id: int, destination_id: String) 
 		if target.is_empty():
 			return false
 		var target_owner := str(target.get("owner", ""))
-		if target_owner != str(state.get("player_id", "")) and not _countries_at_war(state, str(state.get("player_id", "")), target_owner):
+		if target_owner != str(state.get("player_id", "")) and str(target.get("occupied_by", "")) != str(state.get("player_id", "")) and not _countries_at_war(state, str(state.get("player_id", "")), target_owner):
 			return false
 		army["destination"] = destination_id
 		army["movement_progress"] = 0
