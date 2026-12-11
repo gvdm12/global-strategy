@@ -177,6 +177,9 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 			trust = maxi(0, trust - 1)
 		"agrarianism":
 			food_modifier += 0.08
+	state["government_trust"] = clampi(trust, 0, 100)
+	state["state_control"] = clampf(state_control + control_modifier, 0.0, 100.0)
+	state["stability"] = clampi(stability, -3, 3)
 	var cabinet_effects: Dictionary = state.get("cabinet_effects", {})
 	state["law_modifiers"] = {
 		"gold":gold_modifier + float(cabinet_effects.get("gold", 0.0)),"science":science_modifier + float(cabinet_effects.get("science", 0.0)),"food":food_modifier,
