@@ -7,6 +7,7 @@ const SCENARIO_PATH := "res://Data/4x/scenario_1936.json"
 const TECH_PATH := "res://Data/4x/technologies.json"
 const LAW_PATH := "res://Data/4x/laws.json"
 const EVENT_PATH := "res://Data/4x/events.json"
+const CONDITIONAL_EVENT_PATH := "res://Data/4x/conditional_events.json"
 const UNIT_PATH := "res://Data/4x/units.json"
 
 const TURN_SCRIPT = preload("res://Scripts/4x/turn_manager_4x.gd")
@@ -31,11 +32,14 @@ func _load_json(path: String) -> Dictionary:
 	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
 
 func _load_data() -> void:
+	var events: Array = _load_json(EVENT_PATH).get("events", [])
+	var conditional_events: Array = _load_json(CONDITIONAL_EVENT_PATH).get("events", [])
+	events.append_array(conditional_events)
 	data = {
 		"scenario": _load_json(SCENARIO_PATH),
 		"technologies": _load_json(TECH_PATH).get("technologies", []),
 		"laws": _load_json(LAW_PATH).get("laws", []),
-		"events": _load_json(EVENT_PATH).get("events", []),
+		"events": events,
 		"units": _load_json(UNIT_PATH).get("units", [])
 	}
 
