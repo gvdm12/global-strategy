@@ -18,6 +18,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 GameState="*res://Scripts/game_state.gd"
+WorldMapData="*res://Scripts/world_map_data.gd"
 
 [display]
 
