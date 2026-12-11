@@ -868,6 +868,11 @@ func zoom_out() -> void:
 	_clamp_map_offset()
 	queue_redraw()
 
+func reset_view() -> void:
+	zoom_level = 1.0
+	map_offset = Vector2.ZERO
+	queue_redraw()
+
 func _select_country_at(mouse_position: Vector2) -> void:
 	var map_size := _get_map_size()
 	var transform_origin := size * 0.5 + map_offset - size * 0.5 * zoom_level
