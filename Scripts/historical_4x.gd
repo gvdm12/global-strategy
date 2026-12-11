@@ -81,7 +81,12 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 				"ai_unrest": 35.0,
 				"ai_happiness": 65.0,
 				"ai_government_form": "parliamentary",
-				"ai_government_cooldown": 0
+				"ai_government_cooldown": 0,
+				"ai_factions": {"people":35.0,"merchants":30.0,"nobility":35.0},
+				"ai_ruling_faction": "people",
+				"ai_political_leader": "Народная коалиция",
+				"ai_months_to_election": 48,
+				"ai_political_crisis": false
 			})
 	var replaced_id := ""
 	if player.is_empty():
