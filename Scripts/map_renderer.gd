@@ -29,7 +29,11 @@ func _shape_color(shape: Dictionary) -> Color:
 	return middle.lerp(high, (value - 0.5) * 2.0)
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, map_size), Color("#183343"))
+	draw_rect(Rect2(Vector2.ZERO, map_size), Color("#173447"))
+	# Subtle sea shading keeps the map readable without competing with borders.
+	for latitude_band in range(0, 6):
+		var band_y := float(latitude_band) * map_size.y / 6.0
+		draw_line(Vector2(0, band_y), Vector2(map_size.x, band_y), Color("#6f91a0", 0.045), 1.0)
 
 	var grid_color := Color("#b7c9c7", 0.13)
 	for longitude in range(-150, 181, 30):
@@ -48,8 +52,9 @@ func _draw() -> void:
 			draw_colored_polygon(triangle, fill_color)
 	# Two-pass borders keep neighboring countries visually separated at every zoom.
 	for shape in render_shapes:
-		draw_polyline(shape["border"], Color("#263a40", 0.98), 2.2, true)
-		draw_polyline(shape["border"], Color("#e8dfc7", 0.78), 0.85, true)
+		draw_polyline(shape["border"], Color("#263a40", 0.98), 2.8, true)
+		draw_polyline(shape["border"], Color("#f0e5ca", 0.88), 1.0, true)
 	for region_border in region_borders:
 		if region_border is PackedVector2Array and region_border.size() >= 3:
-			draw_polyline(region_border, Color("#f4d58a", 0.95), 1.15, true)
+			draw_polyline(region_border, Color("#273c45", 0.98), 2.0, true)
+			draw_polyline(region_border, Color("#f5d58b", 0.95), 1.05, true)
