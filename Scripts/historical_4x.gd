@@ -1,0 +1,220 @@
+extends Node
+
+signal campaign_changed
+signal event_available(event_data: Dictionary)
+
+const SCENARIO_PATH := "res://Data/4x/scenario_1936.json"
+const TECH_PATH := "res://Data/4x/technologies.json"
+const LAW_PATH := "res://Data/4x/laws.json"
+const EVENT_PATH := "res://Data/4x/events.json"
+const UNIT_PATH := "res://Data/4x/units.json"
+
+const TURN_SCRIPT = preload("res://Scripts/4x/turn_manager_4x.gd")
+const RESEARCH_SCRIPT = preload("res://Scripts/4x/research_4x.gd")
+const POLITICS_SCRIPT = preload("res://Scripts/4x/politics_4x.gd")
+const DIPLOMACY_SCRIPT = preload("res://Scripts/4x/diplomacy_4x.gd")
+const MILITARY_SCRIPT = preload("res://Scripts/4x/military_4x.gd")
+const EVENT_SCRIPT = preload("res://Scripts/4x/event_system_4x.gd")
+
+var data: Dictionary = {}
+var state: Dictionary = {}
+var initialized := false
+
+func _ready() -> void:
+	_load_data()
+
+func _load_json(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		push_error("Historical4X: missing data file " + path)
+		return {}
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
+
+func _load_data() -> void:
+	data = {
+		"scenario": _load_json(SCENARIO_PATH),
+		"technologies": _load_json(TECH_PATH).get("technologies", []),
+		"laws": _load_json(LAW_PATH).get("laws", []),
+		"events": _load_json(EVENT_PATH).get("events", []),
+		"units": _load_json(UNIT_PATH).get("units", [])
+	}
+
+func start_campaign(player_id: String) -> void:
+	if data.is_empty():
+		_load_data()
+	var scenario: Dictionary = data.get("scenario", {})
+	var nations: Array = scenario.get("nations", [])
+	var player: Dictionary = {}
+	var relations: Array = []
+	for nation_value in nations:
+		if typeof(nation_value) != TYPE_DICTIONARY:
+			continue
+		var nation: Dictionary = nation_value
+		if str(nation.get("id", "")) == player_id:
+			player = nation
+		else:
+			relations.append({
+				"id": str(nation.get("id", "")),
+				"name": str(nation.get("name", "Государство")),
+				"status": "peace",
+				"trust": 50,
+				"personality": str(nation.get("personality", "cautious")),
+				"power": float(nation.get("power", 50)),
+				"benefit": 20.0,
+				"trade": false
+			})
+	if player.is_empty():
+		player = {"id": player_id, "name": player_id, "capital": "Столица", "personality": "cautious", "power": 35, "prestige": 20}
+	state = {
+		"version": 1,
+		"scenario_id": str(scenario.get("id", "world_1936")),
+		"player_id": player_id,
+		"player_name": str(player.get("name", player_id)),
+		"capital": str(player.get("capital", "Столица")),
+		"turn": 1,
+		"year": int(scenario.get("start_year", 1936)),
+		"month": int(scenario.get("starting_month", 1)),
+		"era": "industrial",
+		"resources": {"gold": 120.0, "food": 85.0, "materials": 65.0, "oil": 8.0},
+		"population": 5.0,
+		"science": 4.0,
+		"stability": 1,
+		"prestige": int(player.get("prestige", 30)),
+		"military_power": float(player.get("power", 45)),
+		"army_count": 2,
+		"building_upkeep": 0.0,
+		"provinces": scenario.get("provinces", []).duplicate(true),
+		"relations": relations,
+		"armies": [],
+		"next_army_id": 1,
+		"active_technology": "",
+		"research_progress": 0.0,
+		"completed_technologies": [],
+		"active_laws": [],
+		"factions": {"nobility": 35.0, "merchants": 30.0, "people": 35.0},
+		"national_spirit": "national_unity",
+		"national_spirit_choices": [],
+		"fired_events": [],
+		"pending_event": {},
+		"last_economy": {},
+		"last_unlock": "",
+		"bankruptcy_months": 0,
+		"outcome": ""
+	}
+	initialized = true
+	_sync_player_provinces()
+	campaign_changed.emit()
+
+func _sync_player_provinces() -> void:
+	var count := 0
+	for province in state.get("provinces", []):
+		if str(province.get("owner", "")) == str(state.get("player_id", "")):
+			count += 1
+	state["owned_provinces"] = count
+	state["population"] = float(count) * 1.0
+
+func advance_month() -> void:
+	if not initialized or not str(state.get("outcome", "")).is_empty():
+		return
+	TURN_SCRIPT.advance(state, data)
+	var scenario: Dictionary = data.get("scenario", {})
+	for era_value in scenario.get("eras", []):
+		if int(state.get("year", 1936)) >= int(era_value.get("from", 1936)) and int(state.get("year", 1936)) <= int(era_value.get("to", 1945)):
+			state["era"] = str(era_value.get("id", "industrial"))
+	_sync_player_provinces()
+	if float(state.get("resources", {}).get("gold", 0.0)) <= 0.0:
+		state["bankruptcy_months"] = int(state.get("bankruptcy_months", 0)) + 1
+	else:
+		state["bankruptcy_months"] = 0
+	_check_outcome()
+	var pending: Dictionary = state.get("pending_event", {})
+	if not pending.is_empty():
+		event_available.emit(pending)
+	campaign_changed.emit()
+
+func _check_outcome() -> void:
+	var victory: Dictionary = data.get("scenario", {}).get("victory", {})
+	if int(state.get("owned_provinces", 0)) >= int(victory.get("province_control", 24)) or int(state.get("prestige", 0)) >= int(victory.get("prestige", 180)):
+		state["outcome"] = "victory"
+	elif int(state.get("bankruptcy_months", 0)) >= int(victory.get("bankruptcy_months", 6)):
+		state["outcome"] = "defeat"
+	for relation in state.get("relations", []):
+		if str(relation.get("id", "")) == str(state.get("player_id", "")) and str(relation.get("status", "")) == "war":
+			pass
+
+func start_research(technology_id: String) -> bool:
+	var result := RESEARCH_SCRIPT.start_research(state, technology_id, data)
+	if result:
+		campaign_changed.emit()
+	return result
+
+func toggle_law(law_id: String) -> bool:
+	var result := POLITICS_SCRIPT.toggle_law(state, law_id, data)
+	if result:
+		campaign_changed.emit()
+	return result
+
+func diplomatic_action(target_id: String, action: String) -> bool:
+	var result := DIPLOMACY_SCRIPT.act(state, target_id, action)
+	if result:
+		campaign_changed.emit()
+	return result
+
+func recruit(unit_id: String) -> bool:
+	for unit in data.get("units", []):
+		if str(unit.get("id", "")) == unit_id and str(unit.get("era", "industrial")) == str(state.get("era", "industrial")):
+			var result := MILITARY_SCRIPT.recruit(state, unit)
+			if result:
+				campaign_changed.emit()
+			return result
+	return false
+
+func resolve_event(option_index: int) -> bool:
+	var result := EVENT_SCRIPT.resolve(state, option_index)
+	if result:
+		campaign_changed.emit()
+	return result
+
+func transfer_province(province_id: String, new_owner: String) -> bool:
+	var provinces: Array = state.get("provinces", [])
+	for province in provinces:
+		if str(province.get("id", "")) == province_id:
+			province["owner"] = new_owner
+			state["provinces"] = provinces
+			_sync_player_provinces()
+			campaign_changed.emit()
+			return true
+	return false
+
+func choose_national_spirit(choice_id: String) -> bool:
+	var choices: Array = state.get("national_spirit_choices", [])
+	if choices.has(choice_id):
+		return false
+	if not ["unity", "industrial_drive", "diplomatic_balance"].has(choice_id):
+		return false
+	choices.append(choice_id)
+	state["national_spirit_choices"] = choices
+	state["national_spirit"] = choice_id
+	match choice_id:
+		"unity":
+			state["stability"] = mini(3, int(state.get("stability", 0)) + 1)
+		"industrial_drive":
+			state["resources"]["materials"] = float(state["resources"].get("materials", 0.0)) + 12.0
+		"diplomatic_balance":
+			for relation in state.get("relations", []):
+				relation["trust"] = mini(100, int(relation.get("trust", 50)) + 8)
+	campaign_changed.emit()
+	return true
+
+func to_dictionary() -> Dictionary:
+	return {"initialized": initialized, "state": state.duplicate(true)}
+
+func from_dictionary(payload: Dictionary) -> void:
+	initialized = bool(payload.get("initialized", false))
+	var saved_state = payload.get("state", {})
+	state = saved_state.duplicate(true) if typeof(saved_state) == TYPE_DICTIONARY else {}
+	if initialized:
+		if data.is_empty():
+			_load_data()
+		_sync_player_provinces()
+		campaign_changed.emit()
