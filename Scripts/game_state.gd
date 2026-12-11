@@ -1448,9 +1448,9 @@ func advance_day() -> void:
 func advance_month() -> void:
 	if country_state == null:
 		return
-	current_turn += 1
-	current_day = 1
-	days_elapsed += 30
+	# This is the monthly simulation pass, called once by advance_day()
+	# after day 30. The daily clock already advanced the turn and elapsed-day
+	# counters, so do not increment them a second time here.
 	_process_diplomatic_ai()
 	_calculate_budget()
 	var balance: float = monthly_income - monthly_expenses
