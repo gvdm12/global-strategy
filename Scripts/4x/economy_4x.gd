@@ -3,6 +3,7 @@ class_name Economy4X
 
 # Monthly resource model. Values are abstract game units, not historical currency.
 static func process_month(state: Dictionary, _data: Dictionary) -> void:
+	_process_construction(state)
 	var resources: Dictionary = state.get("resources", {}).duplicate(true)
 	var player_id := str(state.get("player_id", ""))
 	var provinces: Array = state.get("provinces", [])
@@ -137,3 +138,101 @@ static func set_budget(state: Dictionary, category: String, value: float) -> boo
 		return false
 	state[category + "_budget"] = clampf(value, 0.0, 30.0)
 	return true
+
+static func _process_construction(state: Dictionary) -> void:
+	var queue: Array = state.get("construction_queue", [])
+	var remaining: Array = []
+	var provinces: Array = state.get("provinces", [])
+	for project_value in queue:
+		if typeof(project_value) != TYPE_DICTIONARY:
+			continue
+		var project: Dictionary = project_value
+		project["months_remaining"] = maxi(0, int(project.get("months_remaining", 1)) - 1)
+		if int(project["months_remaining"]) > 0:
+			remaining.append(project)
+			continue
+		var province_id := str(project.get("province_id", ""))
+		for index in range(provinces.size()):
+			if typeof(provinces[index]) != TYPE_DICTIONARY or str(provinces[index].get("id", "")) != province_id:
+				continue
+			var province: Dictionary = provinces[index]
+			var buildings: Array = province.get("buildings", [])
+			buildings.append({
+				"id":str(project.get("building_id", "")),
+				"name":str(project.get("name", "Объект")),
+				"upkeep":float(project.get("upkeep", 0.0))
+			})
+			province["buildings"] = buildings
+			match str(project.get("building_id", "")):
+				"farm":
+					province["food"] = float(province.get("food", 1.0)) + 1.5
+					province["agriculture"] = mini(100, int(province.get("agriculture", 40)) + 8)
+				"factory":
+					province["gold"] = float(province.get("gold", 1.0)) + 1.2
+					province["materials"] = float(province.get("materials", 1.0)) + 0.8
+					province["industry"] = mini(100, int(province.get("industry", 40)) + 10)
+				"road", "railway":
+					province["infrastructure"] = mini(100, int(province.get("infrastructure", 40)) + 15)
+				"port":
+					province["gold"] = float(province.get("gold", 1.0)) + 1.0
+					province["infrastructure"] = mini(100, int(province.get("infrastructure", 40)) + 8)
+				"university":
+					province["development"] = mini(100, int(province.get("development", 40)) + 12)
+					state["science"] = float(state.get("science", 4.0)) + 0.5
+				"fortification":
+					province["fort_level"] = mini(5, int(province.get("fort_level", 0)) + 1)
+				"barracks":
+					province["garrison"] = minf(150.0, float(province.get("garrison", 70.0)) + 15.0)
+			provinces[index] = province
+			state["last_construction_report"] = "Завершено строительство: %s — %s." % [str(province.get("name", province_id)), str(project.get("name", "объект"))]
+			break
+	state["provinces"] = provinces
+	state["construction_queue"] = remaining
+
+static func queue_construction(state: Dictionary, province_id: String, building_id: String) -> bool:
+	var catalog := {
+		"farm":{"name":"Агрокомплекс","gold":22.0,"materials":8.0,"months":2,"upkeep":0.4},
+		"factory":{"name":"Промышленный завод","gold":35.0,"materials":18.0,"months":3,"upkeep":0.8},
+		"road":{"name":"Дорожная сеть","gold":18.0,"materials":10.0,"months":2,"upkeep":0.3},
+		"railway":{"name":"Железнодорожный узел","gold":32.0,"materials":20.0,"months":3,"upkeep":0.6},
+		"port":{"name":"Морской порт","gold":38.0,"materials":24.0,"months":4,"upkeep":0.9},
+		"university":{"name":"Университет","gold":30.0,"materials":15.0,"months":3,"upkeep":0.7},
+		"fortification":{"name":"Укрепления","gold":26.0,"materials":18.0,"months":3,"upkeep":0.5},
+		"barracks":{"name":"Казармы","gold":24.0,"materials":16.0,"months":2,"upkeep":0.6}
+	}
+	if not catalog.has(building_id):
+		return false
+	var province_index := -1
+	var provinces: Array = state.get("provinces", [])
+	for index in range(provinces.size()):
+		if typeof(provinces[index]) == TYPE_DICTIONARY and str(provinces[index].get("id", "")) == province_id and str(provinces[index].get("owner", "")) == str(state.get("player_id", "")):
+			province_index = index
+			break
+	if province_index < 0:
+		return false
+	var province: Dictionary = provinces[province_index]
+	var buildings: Array = province.get("buildings", [])
+	var queue: Array = state.get("construction_queue", [])
+	var occupied := buildings.size()
+	for project_value in queue:
+		if typeof(project_value) == TYPE_DICTIONARY and str(project_value.get("province_id", "")) == province_id:
+			occupied += 1
+	if occupied >= 4:
+		return false
+	var resources: Dictionary = state.get("resources", {})
+	var spec: Dictionary = catalog[building_id]
+	if float(resources.get("gold", 0.0)) < float(spec["gold"]) or float(resources.get("materials", 0.0)) < float(spec["materials"]):
+		return false
+	resources["gold"] = float(resources.get("gold", 0.0)) - float(spec["gold"])
+	resources["materials"] = float(resources.get("materials", 0.0)) - float(spec["materials"])
+	state["resources"] = resources
+	queue.append({
+		"id":int(state.get("next_project_id", 1)),
+		"province_id":province_id,"building_id":building_id,
+		"name":str(spec["name"]),"months_remaining":int(spec["months"]),
+		"upkeep":float(spec["upkeep"])
+	})
+	state["next_project_id"] = int(state.get("next_project_id", 1)) + 1
+	state["construction_queue"] = queue
+	return true
+
