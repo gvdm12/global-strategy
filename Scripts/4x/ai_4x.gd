@@ -93,9 +93,10 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 				state["world_news"] = news
 		if personality == "aggressor" and status == "peace":
 			var earliest_year := int({"DEU":1939,"ITA":1940,"SOV":1939,"JPN":1937}.get(nation_id, 1936))
-			var aggression := (power_ratio * 38.0 + float(100 - trust) * 0.42) * (1.25 if str(state.get("difficulty", "normal")) == "hard" else (0.8 if str(state.get("difficulty", "normal")) == "easy" else 1.0))
+			var aggression := (power_ratio * 38.0 + float(100 - trust) * 0.42 + float(relation.get("tension", 0)) * 0.28) * (1.25 if str(state.get("difficulty", "normal")) == "hard" else (0.8 if str(state.get("difficulty", "normal")) == "easy" else 1.0))
 			if year >= earliest_year and aggression >= 58.0 and _deterministic_roll(nation_id, turn, "war") < clampi(roundi(aggression - 48.0), 3, 18):
 				relation["status"] = "war"
+				relation["war_started_turn"] = turn
 				relation["trust"] = maxi(0, trust - 35)
 				status = "war"
 				action = "Объявлена война"
