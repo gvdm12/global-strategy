@@ -237,4 +237,3 @@ static func queue_construction(state: Dictionary, province_id: String, building_
 	state["next_project_id"] = int(state.get("next_project_id", 1)) + 1
 	state["construction_queue"] = queue
 	return true
-
