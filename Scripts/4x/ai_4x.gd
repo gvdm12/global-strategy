@@ -300,6 +300,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 			action += " • обновлён кабинет министров"
 		treasury += float(ai_cabinet.get("economy", {}).get("skill", 0)) * 0.12
 		ai_unrest = maxf(0.0, ai_unrest - float(ai_cabinet.get("interior", {}).get("skill", 0)) * 0.08)
+		ai_happiness = clampf(100.0 - ai_unrest, 0.0, 100.0)
 		science += float(ai_cabinet.get("foreign", {}).get("skill", 0)) * 0.025
 		power += float(ai_cabinet.get("defense", {}).get("skill", 0)) * 0.015
 		if ai_election_countdown == 0:
