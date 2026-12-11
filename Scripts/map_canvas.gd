@@ -64,6 +64,21 @@ func _number_or(value: Variant, fallback: float) -> float:
 			return text_value.to_float()
 	return fallback
 
+func _simplify_map_polyline(points: PackedVector2Array, tolerance: float) -> PackedVector2Array:
+	var result := PackedVector2Array()
+	if points.is_empty():
+		return result
+	result.append(points[0])
+	var last_kept: Vector2 = points[0]
+	for index in range(1, points.size() - 1):
+		var point: Vector2 = points[index]
+		if last_kept.distance_to(point) >= tolerance:
+			result.append(point)
+			last_kept = point
+	if points.size() > 1 and not result[result.size() - 1].is_equal_approx(points[points.size() - 1]):
+		result.append(points[points.size() - 1])
+	return result
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	region_request = HTTPRequest.new()
@@ -135,7 +150,7 @@ func _load_country_data() -> void:
 					min_y = minf(min_y, point.y)
 					max_y = maxf(max_y, point.y)
 				var bounds := Rect2(Vector2(min_x, min_y), Vector2(max_x - min_x, max_y - min_y))
-				var render_points := Geometry2D.simplify_polyline(points, 0.055)
+				var render_points := _simplify_map_polyline(points, 0.055)
 				if render_points.size() < 3:
 					render_points = points
 				country_shapes.append({
