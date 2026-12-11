@@ -114,20 +114,20 @@ func _build_interface() -> void:
 	date_label = _label("", 11, "#a9c1c3")
 	identity.add_child(date_label)
 	header_row.add_child(identity)
-	top_stats = _label("", 13, "#e0e7dc")
+	top_stats = _label("", 11, "#e0e7dc")
 	top_stats.autowrap_mode = TextServer.AUTOWRAP_OFF
 	top_stats.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	top_stats.custom_minimum_size = Vector2(520, 38)
+	top_stats.custom_minimum_size = Vector2(340, 38)
 	top_stats.size_flags_horizontal = Control.SIZE_SHRINK_END
 	top_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	top_stats.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header_row.add_child(top_stats)
 	var advance_button := _button("▶  Следующий день")
-	advance_button.custom_minimum_size = Vector2(142, 38)
+	advance_button.custom_minimum_size = Vector2(126, 38)
 	advance_button.pressed.connect(func(): GameState.advance_day())
 	header_row.add_child(advance_button)
 	auto_turn_button = _button("АВТО: ВЫКЛ")
-	auto_turn_button.custom_minimum_size = Vector2(104, 38)
+	auto_turn_button.custom_minimum_size = Vector2(82, 38)
 	auto_turn_button.pressed.connect(_toggle_auto_turns)
 	header_row.add_child(auto_turn_button)
 	speed_button = _button("x1")
