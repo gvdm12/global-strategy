@@ -27,6 +27,7 @@ var government_name: String = "Национальное правительств
 var political_course: String = "Сбалансированное развитие"
 var monthly_income: float = 0.0
 var monthly_expenses: float = 0.0
+var public_debt: float = 0.0
 var budget_breakdown: Dictionary = {}
 var education_budget: int = 12
 var healthcare_budget: int = 12
@@ -106,6 +107,7 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	political_course = "Сбалансированное развитие"
 	monthly_income = 0.0
 	monthly_expenses = 0.0
+	public_debt = 0.0
 	budget_breakdown.clear()
 	education_budget = 12
 	healthcare_budget = 12
@@ -509,11 +511,12 @@ func _calculate_budget() -> void:
 			var volume := _number_or(relation.get("trade_volume", 0.0), 0.0)
 			var tariff := clampf(float(relation.get("tariff_percent", 5)) / 100.0, 0.0, 0.5)
 			trade_income += volume * (1.0 - tariff)
+	var debt_interest := public_debt * 0.0025
 	var total_income := household_tax + corporate_tax + agriculture_income + resource_income + trade_income + building_income
-	var total_expenses := administration + education + healthcare + infrastructure + defense + building_upkeep + policy_expense_modifier
+	var total_expenses := administration + education + healthcare + infrastructure + defense + building_upkeep + policy_expense_modifier + debt_interest
 	budget_breakdown = {
 		"income": {"household_taxes":household_tax,"corporate_taxes":corporate_tax,"agriculture":agriculture_income,"resources":resource_income,"trade":trade_income,"buildings":building_income},
-		"expenses": {"administration":administration,"education":education,"healthcare":healthcare,"infrastructure":infrastructure,"defense":defense,"building_maintenance":building_upkeep,"policy":policy_expense_modifier}
+		"expenses": {"administration":administration,"education":education,"healthcare":healthcare,"infrastructure":infrastructure,"defense":defense,"building_maintenance":building_upkeep,"policy":policy_expense_modifier,"debt_interest":debt_interest}
 	}
 	monthly_income = maxf(0.0, total_income)
 	monthly_expenses = maxf(0.0, total_expenses)
@@ -1423,7 +1426,24 @@ func advance_month() -> void:
 	_process_diplomatic_ai()
 	_calculate_budget()
 	var balance: float = monthly_income - monthly_expenses
-	country_state.treasury = maxf(0.0, country_state.treasury + balance)
+	if balance >= 0.0:
+		var surplus := balance
+		if public_debt > 0.0:
+			var repayment := minf(public_debt, surplus * 0.35)
+			public_debt -= repayment
+			surplus -= repayment
+		country_state.treasury += surplus
+	else:
+		var deficit := -balance
+		var available_cash := minf(country_state.treasury, deficit)
+		country_state.treasury -= available_cash
+		public_debt += deficit - available_cash
+	if education_budget >= 18 and current_month % 3 == 0:
+		country_state.development = mini(100, country_state.development + 1)
+	if healthcare_budget >= 18 and current_month % 3 == 0:
+		happiness = mini(100, happiness + 1)
+	if infrastructure_budget >= 18 and current_month % 4 == 0:
+		country_state.infrastructure = mini(100, country_state.infrastructure + 1)
 	if balance >= 0.0:
 		government_trust = mini(100, government_trust + 1)
 	else:
@@ -1623,6 +1643,7 @@ func save_game() -> bool:
 		"political_course": political_course,
 		"monthly_income": monthly_income,
 		"monthly_expenses": monthly_expenses,
+		"public_debt": public_debt,
 		"budget_breakdown": budget_breakdown,
 		"education_budget": education_budget,
 		"healthcare_budget": healthcare_budget,
@@ -1715,6 +1736,7 @@ func load_game() -> bool:
 	political_course = str(parsed.get("political_course", "Сбалансированное развитие"))
 	monthly_income = _number_or(parsed.get("monthly_income", 0), 0.0)
 	monthly_expenses = _number_or(parsed.get("monthly_expenses", 0), 0.0)
+	public_debt = maxf(0.0, _number_or(parsed.get("public_debt", 0.0), 0.0))
 	var saved_budget = parsed.get("budget_breakdown", {})
 	budget_breakdown = saved_budget.duplicate(true) if typeof(saved_budget) == TYPE_DICTIONARY else {}
 	education_budget = clampi(roundi(_number_or(parsed.get("education_budget", 12), 12.0)), 1, 40)
