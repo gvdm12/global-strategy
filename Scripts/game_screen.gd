@@ -159,7 +159,7 @@ func _build_interface() -> void:
 	navigation.add_theme_constant_override("separation", 5)
 	navigation_panel.add_child(navigation)
 	navigation.add_child(_label("ГОСУДАРСТВО", 11, "#91b8bd"))
-	for page in ["Обзор", "Рейтинг", "Политика", "Экономика", "Города", "Регионы", "Строительство", "Армия", "Дипломатия", "Исследования"]:
+	for page in ["Обзор", "Рейтинг", "Политика", "Экономика", "Города", "Регионы", "Строительство", "Армия", "Дипломатия", "Исследования", "Сценарии"]:
 		var nav_button := _button(page)
 		nav_button.toggle_mode = true
 		nav_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -317,6 +317,8 @@ func _show_page(page: String) -> void:
 			_build_diplomacy()
 		"Исследования":
 			_build_research()
+		"Сценарии":
+			_build_scenarios()
 	_refresh_header()
 
 func _build_overview() -> void:
@@ -629,114 +631,83 @@ func _on_region_selected(region_id: String, _region_name: String) -> void:
 	_show_page("Регионы")
 
 func _build_regions() -> void:
-	var summary := _card("РЕГИОНЫ И ПРОВИНЦИИ")
-	summary.add_child(_label("Население — расчётное распределение по точкам городов; это не перепись населения.", 10, "#aebfbd"))
 	var owned_count := 0
-	var regional_population := 0
+	var owned_population := 0
 	for region_value in GameState.region_states.values():
 		if typeof(region_value) != TYPE_DICTIONARY:
 			continue
-		var region: Dictionary = region_value
-		if str(region.get("owner_id", GameState.country_state.country_id)) == GameState.country_state.country_id:
+		var province: Dictionary = region_value
+		if str(province.get("owner_id", "")) == GameState.country_state.country_id:
 			owned_count += 1
-			regional_population += roundi(_number_or(region.get("population", 0), 0.0))
-	summary.add_child(_label("Регионов: %d   •   В собственности: %d   •   Население: %s" % [GameState.region_states.size(), owned_count, _format_number(regional_population)], 12, "#d9e7d8"))
-	if GameState.region_states.is_empty():
-		summary.add_child(_label("Ожидается загрузка региональных границ. Выбери свою страну на карте и дождись загрузки ADM1.", 11, "#e4c98c"))
+			owned_population += roundi(_number_or(province.get("population", 0), 0.0))
+	var summary := _card("ПРОВИНЦИИ МИРА")
+	summary.add_child(_label("Загружено провинций: %d  •  Под вашим контролем: %d  •  Население: %s" % [GameState.region_states.size(), owned_count, _format_number(owned_population)], 11, "#d9e7d8"))
+	summary.add_child(_label("Границы загружаются по мере открытия стран. Используются реальные административные регионы ADM1; в странах без доступного деления остаётся единая территория.", 10, "#aebfbd"))
+	var region: Dictionary = GameState.region_states.get(selected_region_id, {})
+	if region.is_empty():
+		summary.add_child(_label("Выбери провинцию на карте, чтобы открыть её управление.", 12, "#e4c98c"))
 		return
-	var ordered_regions: Array = GameState.region_states.values()
-	ordered_regions.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return str(a.get("name", "")) < str(b.get("name", ""))
+	var owner_id := str(region.get("owner_id", ""))
+	var is_owned := owner_id == GameState.country_state.country_id
+	var province_card := _card(str(region.get("name", "Провинция")).to_upper())
+	province_card.add_child(_label("Страна происхождения: %s" % str(region.get("map_country", "неизвестно")), 10, "#aebfbd"))
+	province_card.add_child(_label("Текущий владелец: %s" % str(region.get("owner_name", "неизвестно")), 12, "#d9c58f"))
+	province_card.add_child(_label("Население: %s  •  Города в базе: %d" % [_format_number(roundi(_number_or(region.get("population", 0), 0.0))), roundi(_number_or(region.get("city_count", 0), 0.0))], 11, "#e4e9e1"))
+	province_card.add_child(_label("Развитие %d  •  Промышленность %d  •  Инфраструктура %d" % [
+		roundi(_number_or(region.get("development", 0), 0.0)),
+		roundi(_number_or(region.get("industry", 0), 0.0)),
+		roundi(_number_or(region.get("infrastructure", 0), 0.0))
+	], 10, "#b8c8c6"))
+	var province_buildings: Array = region.get("buildings", [])
+	province_card.add_child(_label("Застройка: %d/%d слота" % [province_buildings.size(), GameState.get_region_building_slots(selected_region_id)], 10, "#d9e7d8"))
+	for built_object in province_buildings:
+		province_card.add_child(_label("• %s  •  доход +%.1f / мес." % [str(built_object.get("name", "Объект")), _number_or(built_object.get("income", 0.0), 0.0)], 10, "#9fb3b3"))
+	if not is_owned:
+		province_card.add_child(_label("Для управления этой провинцией необходимо получить контроль над ней в ходе кампании и закрепить его мирным договором.", 10, "#e4c98c"))
+		return
+	var tax_row := HBoxContainer.new()
+	var tax_rate_value := roundi(_number_or(region.get("tax_rate", GameState.tax_rate), float(GameState.tax_rate)))
+	var tax_label := _label("Налог: %d%%" % tax_rate_value, 10, "#d9e7d8")
+	tax_label.custom_minimum_size.x = 76
+	tax_row.add_child(tax_label)
+	var tax_slider := HSlider.new()
+	tax_slider.min_value = 5
+	tax_slider.max_value = 35
+	tax_slider.step = 1
+	tax_slider.value = tax_rate_value
+	tax_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tax_slider.value_changed.connect(func(value: float): tax_label.text = "Налог: %d%%" % roundi(value))
+	tax_row.add_child(tax_slider)
+	var tax_apply := _button("OK")
+	tax_apply.custom_minimum_size = Vector2(36, 27)
+	tax_apply.pressed.connect(func(): GameState.set_region_tax_rate(selected_region_id, roundi(tax_slider.value)))
+	tax_row.add_child(tax_apply)
+	province_card.add_child(tax_row)
+	var investment_row := HBoxContainer.new()
+	for action in [
+		{"label":"ДОРОГИ", "type":"infrastructure"},
+		{"label":"ОБУЧЕНИЕ", "type":"education"},
+		{"label":"ПРОМЫШЛ.", "type":"industry"}
+	]:
+		var investment_button := _button(str(action["label"]))
+		investment_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		investment_button.custom_minimum_size.y = 28
+		investment_button.add_theme_font_size_override("font_size", 9)
+		investment_button.pressed.connect(GameState.invest_in_region.bind(selected_region_id, str(action["type"])))
+		investment_row.add_child(investment_button)
+	province_card.add_child(investment_row)
+	var build_select := OptionButton.new()
+	build_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for building_option in BUILDING_OPTIONS:
+		build_select.add_item("%s • %.0f млн" % [str(building_option.get("name", "Объект")), _number_or(building_option.get("cost", 0), 0.0)])
+	province_card.add_child(build_select)
+	var build_button := _button("ПОСТРОИТЬ В ПРОВИНЦИИ")
+	build_button.disabled = province_buildings.size() >= GameState.get_region_building_slots(selected_region_id)
+	build_button.pressed.connect(func():
+		if build_select.selected >= 0:
+			GameState.build_in_region(selected_region_id, BUILDING_OPTIONS[build_select.selected])
 	)
-	for region_value in ordered_regions:
-		var region: Dictionary = region_value
-		var region_id := str(region.get("id", ""))
-		var owner_id := str(region.get("owner_id", GameState.country_state.country_id))
-		var is_owned := owner_id == GameState.country_state.country_id
-		var heading := str(region.get("name", "Регион")).to_upper()
-		if region_id == selected_region_id:
-			heading += "  •  ВЫБРАН"
-		var region_card := _card(heading)
-		region_card.add_child(_label("Владелец: %s" % str(region.get("owner_name", GameState.country_state.country_name)), 11, "#d9c58f"))
-		var population := roundi(_number_or(region.get("population", 0), 0.0))
-		var city_count := roundi(_number_or(region.get("city_count", 0), 0.0))
-		region_card.add_child(_label("Население: %s   •   Городов в базе: %d" % [_format_number(population), city_count], 11, "#e4e9e1"))
-		region_card.add_child(_label("Развитие %d  •  Промышленность %d  •  Инфраструктура %d" % [
-			roundi(_number_or(region.get("development", 0), 0.0)),
-			roundi(_number_or(region.get("industry", 0), 0.0)),
-			roundi(_number_or(region.get("infrastructure", 0), 0.0))
-		], 10, "#b8c8c6"))
-		if is_owned:
-			var tax_row := HBoxContainer.new()
-			var tax_rate_value := roundi(_number_or(region.get("tax_rate", GameState.tax_rate), float(GameState.tax_rate)))
-			var tax_label := _label("Налог: %d%%" % tax_rate_value, 10, "#d9e7d8")
-			tax_label.custom_minimum_size.x = 76
-			tax_row.add_child(tax_label)
-			var tax_slider := HSlider.new()
-			tax_slider.min_value = 5
-			tax_slider.max_value = 35
-			tax_slider.step = 1
-			tax_slider.value = tax_rate_value
-			tax_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			tax_slider.custom_minimum_size.x = 90
-			tax_slider.value_changed.connect(func(value: float): tax_label.text = "Налог: %d%%" % roundi(value))
-			tax_row.add_child(tax_slider)
-			var tax_apply := _button("OK")
-			tax_apply.custom_minimum_size = Vector2(36, 27)
-			tax_apply.pressed.connect(func(): GameState.set_region_tax_rate(region_id, roundi(tax_slider.value)))
-			tax_row.add_child(tax_apply)
-			region_card.add_child(tax_row)
-			var investment_row := HBoxContainer.new()
-			for action in [
-				{"label":"ДОРОГИ", "type":"infrastructure"},
-				{"label":"ОБУЧЕНИЕ", "type":"education"},
-				{"label":"ПРОМЫШЛ.", "type":"industry"}
-			]:
-				var investment_button := _button(str(action["label"]))
-				investment_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				investment_button.custom_minimum_size.y = 28
-				investment_button.add_theme_font_size_override("font_size", 9)
-				investment_button.pressed.connect(GameState.invest_in_region.bind(region_id, str(action["type"])))
-				investment_row.add_child(investment_button)
-			region_card.add_child(investment_row)
-			var region_buildings: Array = region.get("buildings", [])
-			var slots_used := region_buildings.size()
-			region_card.add_child(_label("Строительные слоты: %d/%d" % [slots_used, GameState.get_region_building_slots(region_id)], 10, "#d9e7d8"))
-			for built_object in region_buildings:
-				region_card.add_child(_label("• %s  (+%.1f млн/мес.)" % [str(built_object.get("name", "Объект")), _number_or(built_object.get("income", 0), 0.0)], 10, "#9fb3b3"))
-			var region_build_select := OptionButton.new()
-			for building_option in BUILDING_OPTIONS:
-				region_build_select.add_item("%s • %.0f млн" % [str(building_option.get("name", "Объект")), _number_or(building_option.get("cost", 0), 0.0)])
-			region_card.add_child(region_build_select)
-			var region_build_button := _button("ПОСТРОИТЬ В РЕГИОНЕ")
-			region_build_button.disabled = slots_used >= GameState.get_region_building_slots(region_id)
-			region_build_button.pressed.connect(func():
-				if region_build_select.selected >= 0:
-					GameState.build_in_region(region_id, BUILDING_OPTIONS[region_build_select.selected])
-			)
-			region_card.add_child(region_build_button)
-		var transfer_row := HBoxContainer.new()
-		var transfer_select := OptionButton.new()
-		transfer_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var target_ids: Array[String] = []
-		transfer_select.add_item(GameState.country_state.country_name)
-		target_ids.append(GameState.country_state.country_id)
-		for relation in GameState.relations:
-			transfer_select.add_item(str(relation.get("name", "Государство")))
-			target_ids.append(str(relation.get("id", "")))
-		var current_target_index := target_ids.find(owner_id)
-		transfer_select.select(maxi(0, current_target_index))
-		transfer_row.add_child(transfer_select)
-		var transfer_button := _button("ПЕРЕДАТЬ")
-		transfer_button.custom_minimum_size = Vector2(78, 28)
-		transfer_button.pressed.connect(func():
-			var target_index := transfer_select.selected
-			if target_index >= 0 and target_index < target_ids.size():
-				GameState.transfer_region_ownership(region_id, target_ids[target_index])
-		)
-		transfer_row.add_child(transfer_button)
-		region_card.add_child(transfer_row)
-		region_card.add_child(_label("Инвестиций: %d" % roundi(_number_or(region.get("investments", 0), 0.0)), 9, "#9fb3b3"))
+	province_card.add_child(build_button)
 
 
 func _build_army() -> void:
@@ -808,6 +779,60 @@ func _cycle_turn_speed() -> void:
 	speed_button.text = "x%d" % turn_speed
 	if turn_timer != null:
 		turn_timer.wait_time = 1.0 / float(turn_speed)
+
+
+func _build_scenarios() -> void:
+	var editor := _card("РЕДАКТОР СЦЕНАРИЕВ")
+	editor.add_child(_label("Сохраняй текущую кампанию как отдельный сценарий: государство, провинции, экономика, дипломатия, армии и дата будут записаны в файл.", 11, "#aebfbd"))
+	var name_input := LineEdit.new()
+	name_input.placeholder_text = "Название сценария"
+	name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	editor.add_child(name_input)
+	var date_row := HBoxContainer.new()
+	var year_input := SpinBox.new()
+	year_input.min_value = 1
+	year_input.max_value = 9999
+	year_input.value = GameState.current_year
+	year_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var month_input := SpinBox.new()
+	month_input.min_value = 1
+	month_input.max_value = 12
+	month_input.value = GameState.current_month
+	month_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var day_input := SpinBox.new()
+	day_input.min_value = 1
+	day_input.max_value = 30
+	day_input.value = GameState.current_day
+	day_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	date_row.add_child(year_input)
+	date_row.add_child(month_input)
+	date_row.add_child(day_input)
+	editor.add_child(date_row)
+	var save_button := _button("СОХРАНИТЬ СЦЕНАРИЙ")
+	save_button.pressed.connect(func():
+		if GameState.save_scenario(name_input.text, roundi(year_input.value), roundi(month_input.value), roundi(day_input.value)):
+			_show_page("Сценарии")
+	)
+	editor.add_child(save_button)
+	var saved := _card("СОХРАНЁННЫЕ СЦЕНАРИИ")
+	var scenario_files := GameState.list_scenarios()
+	if scenario_files.is_empty():
+		saved.add_child(_label("Пока нет пользовательских сценариев.", 11, "#aebfbd"))
+	else:
+		for file_name in scenario_files:
+			var row := HBoxContainer.new()
+			var scenario_title := _label(file_name.trim_suffix(".json").replace("_", " "), 11, "#e4e9e1")
+			scenario_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(scenario_title)
+			var load_button := _button("ЗАГРУЗИТЬ")
+			load_button.custom_minimum_size.x = 86
+			load_button.pressed.connect(func():
+				if GameState.load_scenario(file_name):
+					_show_page("Обзор")
+			)
+			row.add_child(load_button)
+			saved.add_child(row)
+	saved.add_child(_label("Примечание: редактор сохраняет игровые снимки и дату начала. Исторические значения населения, экономики и границ для прошлых эпох ещё требуют отдельной базы данных.", 10, "#e4c98c"))
 
 func _build_research() -> void:
 	var card := _card("ТЕХНОЛОГИИ И ИССЛЕДОВАНИЯ")
