@@ -804,7 +804,8 @@ func _build_historical_4x() -> void:
 	var parliament: Dictionary = campaign.get("parliament", {})
 	var party_support: Dictionary = parliament.get("party_support", {})
 	var party_seats: Dictionary = parliament.get("seats", {})
-	factions_card.add_child(_label("ПАРЛАМЕНТ • 100 МЕСТ • ПРАВЯЩАЯ КОАЛИЦИЯ: %d • ОПОЗИЦИЯ: %d" % [int(parliament.get("majority_seats", 0)), int(parliament.get("opposition_seats", 0))], 10, "#d9c58f"))
+	var parliament_status := "ПАРЛАМЕНТ" if str(campaign.get("government_form", "parliamentary")) == "parliamentary" else "ПАРТИЙНАЯ ПОДДЕРЖКА • ПАРЛАМЕНТ ПРИОСТАНОВЛЕН"
+	factions_card.add_child(_label("%s • 100 МЕСТ • ПРАВЯЩАЯ КОАЛИЦИЯ: %d • ОПОЗИЦИЯ: %d" % [parliament_status, int(parliament.get("majority_seats", 0)), int(parliament.get("opposition_seats", 0))], 10, "#d9c58f"))
 	for party in Politics4X._party_definitions():
 		var party_id := str(party["id"])
 		factions_card.add_child(_label("%s (%s): %.0f%% • %d мест" % [str(party["name"]), str(party["ideology"]), float(party_support.get(party_id, 0.0)), int(party_seats.get(party_id, 0))], 9, "#b8c8c6"))
