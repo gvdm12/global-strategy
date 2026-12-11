@@ -315,6 +315,10 @@ func set_government_form(value: String) -> bool:
 	var previous := str(state.get("government_form", "parliamentary"))
 	state["government_form"] = value
 	state["government_change_cooldown"] = 6
+	state["regime_change_count"] = int(state.get("regime_change_count", 0)) + 1
+	var legitimacy_shift := 4.0 if value == "parliamentary" else (-5.0 if value == "authoritarian" else 2.0)
+	state["political_legitimacy"] = clampf(float(state.get("political_legitimacy", 52.3)) + legitimacy_shift, 0.0, 100.0)
+	state["government_ideology"] = "social_democracy" if value == "parliamentary" else ("conservatism" if value == "authoritarian" else "liberalism")
 	var new_ruling_faction := "people" if value == "parliamentary" else ("merchants" if value == "technocratic" else "nobility")
 	state["ruling_faction"] = new_ruling_faction
 	state["political_leader"] = POLITICS_SCRIPT._faction_leader_title(new_ruling_faction)
