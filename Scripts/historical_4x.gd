@@ -295,6 +295,9 @@ func set_government_form(value: String) -> bool:
 	var previous := str(state.get("government_form", "parliamentary"))
 	state["government_form"] = value
 	state["government_change_cooldown"] = 6
+	var new_ruling_faction := "people" if value == "parliamentary" else ("merchants" if value == "technocratic" else "nobility")
+	state["ruling_faction"] = new_ruling_faction
+	state["political_leader"] = POLITICS_SCRIPT._faction_leader_title(new_ruling_faction)
 	var factions: Dictionary = state.get("factions", {}).duplicate(true)
 	match value:
 		"parliamentary":
