@@ -89,6 +89,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 				"ai_political_leader": "Народная коалиция",
 				"ai_months_to_election": 48,
 				"ai_political_crisis": false,
+				"ai_military_influence": 28.0,
 				"ai_party_support": {"social_democrats":30.0,"liberals":22.0,"conservatives":22.0,"nationalists":16.0,"agrarians":10.0},
 				"ai_parliament": {},
 				"ai_ruling_party": "social_democrats",
@@ -160,6 +161,9 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		"political_leader": "Народная коалиция",
 		"months_to_election": 48,
 		"political_crisis": {},
+		"political_legitimacy": 52.3,
+		"military_influence": 30.0,
+		"regime_change_count": 0,
 		"parliament": {"party_support":{"social_democrats":30.0,"liberals":22.0,"conservatives":22.0,"nationalists":16.0,"agrarians":10.0},"seats":{"social_democrats":30,"liberals":22,"conservatives":22,"nationalists":16,"agrarians":10},"total_seats":100,"ruling_party":"social_democrats","coalition":["social_democrats","liberals"],"majority_seats":52,"opposition_seats":48},
 		"cabinet": {},
 		"cabinet_effects": {},
@@ -311,6 +315,10 @@ func set_government_form(value: String) -> bool:
 	var previous := str(state.get("government_form", "parliamentary"))
 	state["government_form"] = value
 	state["government_change_cooldown"] = 6
+	state["regime_change_count"] = int(state.get("regime_change_count", 0)) + 1
+	var legitimacy_shift := 4.0 if value == "parliamentary" else (-5.0 if value == "authoritarian" else 2.0)
+	state["political_legitimacy"] = clampf(float(state.get("political_legitimacy", 52.3)) + legitimacy_shift, 0.0, 100.0)
+	state["government_ideology"] = "social_democracy" if value == "parliamentary" else ("conservatism" if value == "authoritarian" else "liberalism")
 	var new_ruling_faction := "people" if value == "parliamentary" else ("merchants" if value == "technocratic" else "nobility")
 	state["ruling_faction"] = new_ruling_faction
 	state["political_leader"] = POLITICS_SCRIPT._faction_leader_title(new_ruling_faction)
@@ -353,6 +361,14 @@ func resolve_political_event(choice: String) -> bool:
 	if not initialized:
 		return false
 	var result := POLITICS_SCRIPT.resolve_political_event(state, choice)
+	if result:
+		campaign_changed.emit()
+	return result
+
+func call_vote_of_no_confidence() -> bool:
+	if not initialized:
+		return false
+	var result := POLITICS_SCRIPT.call_vote_of_no_confidence(state)
 	if result:
 		campaign_changed.emit()
 	return result
@@ -497,6 +513,9 @@ func from_dictionary(payload: Dictionary) -> void:
 	if initialized:
 		if data.is_empty():
 			_load_data()
+		state["political_legitimacy"] = float(state.get("political_legitimacy", 52.3))
+		state["military_influence"] = float(state.get("military_influence", 30.0))
+		state["regime_change_count"] = int(state.get("regime_change_count", 0))
 		if state.get("armies", []).is_empty():
 			MILITARY_SCRIPT.initialize_armies(state)
 		_sync_player_provinces()
