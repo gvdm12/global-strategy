@@ -585,7 +585,7 @@ static func resolve_political_event(state: Dictionary, choice: String) -> bool:
 		"employers":{"cost":5.0,"happiness":-2,"trust":-1,"people":-2.0,"merchants":3.0,"unrest":2.0,"body":"Кабинет поддержал предпринимателей, вызвав недовольство части работников."},
 		"audit":{"cost":8.0,"happiness":1,"trust":5,"people":1.0,"merchants":0.0,"unrest":-2.0,"body":"Независимая проверка бюджета укрепила доверие к государственным учреждениям."},
 		"dismiss":{"cost":4.0,"happiness":0,"trust":2,"people":0.5,"merchants":0.0,"unrest":-1.0,"body":"Несколько чиновников отправлены в отставку после парламентского скандала."},
-		"schools":{"cost":12.0,"happiness":3,"trust":3,"people":2.0,"merchants":1.0,"unrest":-1.0,"body":"Парламент принял компромиссную программу развития образования."},
+		"schools":{"cost":12.0,"happiness":3,"trust":3,"people":2.0,"merchants":1.0,"unrest":-1.0,"science":0.8,"body":"Парламент принял компромиссную программу развития образования."},
 		"delay":{"cost":0.0,"happiness":-1,"trust":-1,"people":-1.0,"merchants":0.0,"unrest":1.0,"body":"Парламент отложил обсуждение законопроекта об образовании."}
 	}
 	if not effects.has(choice):
@@ -599,6 +599,7 @@ static func resolve_political_event(state: Dictionary, choice: String) -> bool:
 	state["happiness"] = clampi(int(state.get("happiness", 55)) + int(effect["happiness"]), 0, 100)
 	state["government_trust"] = clampi(int(state.get("government_trust", 50)) + int(effect["trust"]), 0, 100)
 	state["national_unrest"] = clampf(float(state.get("national_unrest", 0.0)) + float(effect["unrest"]), 0.0, 100.0)
+	state["science"] = float(state.get("science", 0.0)) + float(effect.get("science", 0.0))
 	var factions: Dictionary = state.get("factions", {})
 	factions["people"] = maxf(0.0, float(factions.get("people", 35.0)) + float(effect["people"]))
 	factions["merchants"] = maxf(0.0, float(factions.get("merchants", 30.0)) + float(effect["merchants"]))
