@@ -1,0 +1,100 @@
+{
+  "events": [
+    {
+      "id": "context_low_treasury",
+      "name": "Бюджетный кризис",
+      "description": "Сокращение доходов вынуждает правительство выбирать между экономией и новыми займами.",
+      "conditional": true,
+      "chance": 100,
+      "conditions": {"max_gold": 18},
+      "options": [
+        {"text": "Ввести временную экономию", "effects": {"gold": 12, "stability": -1, "factions": {"people": -2}}},
+        {"text": "Поддержать расходы из резервов", "effects": {"gold": -6, "stability": 1, "prestige": 2}}
+      ]
+    },
+    {
+      "id": "context_unrest",
+      "name": "Общественное недовольство",
+      "description": "Слабая стабильность усиливает давление на кабинет министров.",
+      "conditional": true,
+      "chance": 100,
+      "conditions": {"max_stability": -1},
+      "options": [
+        {"text": "Начать социальные реформы", "effects": {"gold": -10, "stability": 2, "factions": {"people": 5}}},
+        {"text": "Усилить административный контроль", "effects": {"gold": -3, "stability": 1, "factions": {"nobility": 3, "people": -4}}}
+      ]
+    },
+    {
+      "id": "context_war_economy",
+      "name": "Мобилизация экономики",
+      "description": "Военное положение требует перераспределить промышленность и государственные ресурсы.",
+      "conditional": true,
+      "chance": 100,
+      "conditions": {"at_war": true, "min_materials": 8},
+      "options": [
+        {"text": "Перевести заводы на военные заказы", "effects": {"materials": -8, "prestige": 4, "factions": {"merchants": -2}}},
+        {"text": "Сохранить гражданское производство", "effects": {"gold": 5, "stability": 1, "prestige": -2}}
+      ]
+    },
+    {
+      "id": "context_food_shortage",
+      "name": "Продовольственный дефицит",
+      "description": "Недостаток продовольствия создаёт риск социальных волнений.",
+      "conditional": true,
+      "chance": 100,
+      "conditions": {"max_food": 14},
+      "options": [
+        {"text": "Закупить продовольствие", "effects": {"gold": -12, "food": 24, "stability": 1}},
+        {"text": "Ввести нормированное распределение", "effects": {"food": 10, "stability": -1, "factions": {"people": -3}}}
+      ]
+    },
+    {
+      "id": "context_industrial_growth",
+      "name": "Промышленный подъём",
+      "description": "Инвестиции и технологические улучшения открывают возможности ускоренного роста.",
+      "conditional": true,
+      "chance": 35,
+      "conditions": {"era": "industrial", "min_gold": 65, "min_materials": 12},
+      "options": [
+        {"text": "Инвестировать в новые мощности", "effects": {"gold": -18, "materials": -6, "science": 4, "prestige": 3}},
+        {"text": "Сохранить финансовую устойчивость", "effects": {"gold": 8, "stability": 1}}
+      ]
+    },
+    {
+      "id": "context_diplomatic_summit",
+      "name": "Международная конференция",
+      "description": "Отсутствие открытых конфликтов и высокий престиж позволяют укрепить дипломатические позиции.",
+      "conditional": true,
+      "chance": 30,
+      "conditions": {"at_war": false, "min_prestige": 65},
+      "options": [
+        {"text": "Предложить соглашения о сотрудничестве", "effects": {"gold": -5, "prestige": 6, "relation_trust": 5}},
+        {"text": "Сосредоточиться на внутренних задачах", "effects": {"science": 3, "stability": 1}}
+      ]
+    },
+    {
+      "id": "context_expansion",
+      "name": "Интеграция новых территорий",
+      "description": "Расширение государства требует административной интеграции и инвестиций.",
+      "conditional": true,
+      "chance": 100,
+      "conditions": {"min_owned_provinces": 8},
+      "options": [
+        {"text": "Инвестировать в интеграцию", "effects": {"gold": -12, "stability": 1, "prestige": 5}},
+        {"text": "Сохранить местное самоуправление", "effects": {"gold": -3, "factions": {"people": 3, "nobility": -1}}}
+      ]
+    },
+    {
+      "id": "context_research_breakthrough",
+      "name": "Научный прорыв",
+      "description": "Накопленные научные знания позволяют сделать заметный шаг вперёд.",
+      "conditional": true,
+      "chance": 25,
+      "conditions": {"min_science": 12},
+      "options": [
+        {"text": "Направить ресурсы на лаборатории", "effects": {"gold": -8, "science": 6, "prestige": 4}},
+        {"text": "Передать разработку промышленности", "effects": {"materials": 5, "science": 2, "factions": {"merchants": 3}}}
+      ]
+    }
+  ]
+}

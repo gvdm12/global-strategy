@@ -7,6 +7,7 @@ const SCENARIO_PATH := "res://Data/4x/scenario_1936.json"
 const TECH_PATH := "res://Data/4x/technologies.json"
 const LAW_PATH := "res://Data/4x/laws.json"
 const EVENT_PATH := "res://Data/4x/events.json"
+const CONDITIONAL_EVENT_PATH := "res://Data/4x/conditional_events.json"
 const UNIT_PATH := "res://Data/4x/units.json"
 
 const TURN_SCRIPT = preload("res://Scripts/4x/turn_manager_4x.gd")
@@ -31,11 +32,14 @@ func _load_json(path: String) -> Dictionary:
 	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
 
 func _load_data() -> void:
+	var events: Array = _load_json(EVENT_PATH).get("events", [])
+	var conditional_events: Array = _load_json(CONDITIONAL_EVENT_PATH).get("events", [])
+	events.append_array(conditional_events)
 	data = {
 		"scenario": _load_json(SCENARIO_PATH),
 		"technologies": _load_json(TECH_PATH).get("technologies", []),
 		"laws": _load_json(LAW_PATH).get("laws", []),
-		"events": _load_json(EVENT_PATH).get("events", []),
+		"events": events,
 		"units": _load_json(UNIT_PATH).get("units", [])
 	}
 
@@ -125,6 +129,13 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 			var province: Dictionary = province_value
 			province["province_of"] = str(province.get("owner", ""))
 			province["original_owner"] = str(province.get("owner", ""))
+	state["player_capital_id"] = ""
+	for province_value in state.get("provinces", []):
+		if typeof(province_value) == TYPE_DICTIONARY:
+			var province: Dictionary = province_value
+			if str(province.get("owner", "")) == player_id and bool(province.get("capital", false)):
+				state["player_capital_id"] = str(province.get("id", ""))
+				break
 	initialized = true
 	MILITARY_SCRIPT.initialize_armies(state)
 	_sync_player_provinces()
@@ -167,10 +178,12 @@ func _check_outcome() -> void:
 	if int(state.get("bankruptcy_months", 0)) >= int(victory.get("bankruptcy_months", 6)):
 		state["outcome"] = "defeat"
 		return
-	for province in state.get("provinces", []):
-		if bool(province.get("capital", false)) and str(province.get("owner", "")) != str(state.get("player_id", "")):
-			state["outcome"] = "defeat"
-			return
+	var player_capital_id := str(state.get("player_capital_id", ""))
+	if not player_capital_id.is_empty():
+		for province in state.get("provinces", []):
+			if str(province.get("id", "")) == player_capital_id and str(province.get("owner", "")) != str(state.get("player_id", "")):
+				state["outcome"] = "defeat"
+				return
 
 func start_research(technology_id: String) -> bool:
 	var result := RESEARCH_SCRIPT.start_research(state, technology_id, data)
