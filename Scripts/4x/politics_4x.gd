@@ -414,6 +414,12 @@ static func ideology_definitions() -> Array:
 		{"id":"monarchism","name":"Монархизм","description":"Сохранение или восстановление наследственной монархии.","color":"#a28ab5"}
 	]
 
+static func ideology_name(ideology_id: String) -> String:
+	for ideology in ideology_definitions():
+		if str(ideology["id"]) == ideology_id:
+			return str(ideology["name"])
+	return "Неизвестное течение"
+
 static func _process_ideological_movements(state: Dictionary) -> void:
 	var support: Dictionary = state.get("ideology_support", {})
 	if support.is_empty():
@@ -501,12 +507,19 @@ static func _party_definitions() -> Array:
 		{"id":"agrarians","name":"Аграрная партия","ideology":"Аграризм","people":0.58,"merchants":0.08,"nobility":0.42}
 	]
 
-static func _calculate_party_support(factions: Dictionary) -> Dictionary:
+static func _calculate_party_support(factions: Dictionary, ideology_support: Dictionary = {}) -> Dictionary:
 	var raw: Dictionary = {}
 	var total := 0.0
 	for party in _party_definitions():
 		var score := float(factions.get("people", 35.0)) * float(party["people"]) + float(factions.get("merchants", 30.0)) * float(party["merchants"]) + float(factions.get("nobility", 35.0)) * float(party["nobility"])
-		raw[str(party["id"])] = maxf(0.1, score)
+		var party_id := str(party["id"])
+		var ideology_bonus := 0.0
+		for ideology_id in ideology_support.keys():
+			var mapped_party := "social_democrats" if str(ideology_id) in ["communism", "socialism", "social_democracy"] else ("liberals" if str(ideology_id) == "liberalism" else ("conservatives" if str(ideology_id) in ["conservatism", "monarchism"] else ("nationalists" if str(ideology_id) in ["nationalism", "fascism"] else "agrarians")))
+			if mapped_party == party_id:
+				ideology_bonus += float(ideology_support[ideology_id]) * 0.35
+		score += ideology_bonus
+		raw[party_id] = maxf(0.1, score)
 		total += maxf(0.1, score)
 	for party_id in raw.keys():
 		raw[party_id] = roundf(float(raw[party_id]) * 100.0 / maxf(1.0, total))
@@ -521,7 +534,7 @@ static func _party_name(party_id: String) -> String:
 static func _process_parliament(state: Dictionary) -> void:
 	var factions: Dictionary = state.get("factions", {"people":35.0,"merchants":30.0,"nobility":35.0})
 	var parliament: Dictionary = state.get("parliament", {})
-	var support := _calculate_party_support(factions)
+	var support := _calculate_party_support(factions, state.get("ideology_support", {}))
 	var seats: Dictionary = {}
 	var total_seats := 0
 	for party_id in support.keys():
@@ -580,7 +593,7 @@ static func _strongest_party_excluding(support: Dictionary, excluded: Array) -> 
 
 static func _elect_parliament(state: Dictionary) -> void:
 	var factions: Dictionary = state.get("factions", {})
-	var support := _calculate_party_support(factions)
+	var support := _calculate_party_support(factions, state.get("ideology_support", {}))
 	var winner := _strongest_party(support)
 	var coalition: Array = [winner]
 	var seats := roundi(float(support.get(winner, 0.0)))
