@@ -882,6 +882,29 @@ func _draw_historical_province_overlay(map_size: Vector2, map_scale: float) -> v
 			var border := screen_points.duplicate()
 			border.append(border[0])
 			draw_polyline(border, outline, 1.25 / maxf(0.5, map_scale), true)
+		if zoom_level >= 1.65:
+			var province_id := str(feature.get("id", ""))
+			if HISTORICAL_PROVINCE_CENTERS.has(province_id):
+				var center: Vector2 = HISTORICAL_PROVINCE_CENTERS[province_id]
+				var label_point := Vector2((center.x + 180.0) / 360.0 * map_size.x, (90.0 - center.y) / 180.0 * map_size.y)
+				var label_text := str(feature.get("name", province_id))
+				var font_size := 9.0 / maxf(0.5, map_scale)
+				var label_size := ThemeDB.fallback_font.get_string_size(label_text, HORIZONTAL_ALIGNMENT_CENTER, -1, roundi(font_size))
+				draw_string(ThemeDB.fallback_font, label_point - Vector2(label_size.x * 0.5, -3.0 / maxf(0.5, map_scale)), label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(font_size), Color("#fff1d2"))
+	var armies: Array = Historical4X.state.get("armies", [])
+	for army_value in armies:
+		if typeof(army_value) != TYPE_DICTIONARY:
+			continue
+		var army: Dictionary = army_value
+		var province_id := str(army.get("location", ""))
+		if not HISTORICAL_PROVINCE_CENTERS.has(province_id):
+			continue
+		var center: Vector2 = HISTORICAL_PROVINCE_CENTERS[province_id]
+		var point := Vector2((center.x + 180.0) / 360.0 * map_size.x, (90.0 - center.y) / 180.0 * map_size.y)
+		var marker_color := Color("#f0c66f") if str(army.get("owner", "")) == player_id else Color("#d87568")
+		draw_circle(point, 5.0 / maxf(0.5, map_scale), Color("#172a31"))
+		draw_circle(point, 3.2 / maxf(0.5, map_scale), marker_color)
+		draw_string(ThemeDB.fallback_font, point + Vector2(6.0 / maxf(0.5, map_scale), -4.0 / maxf(0.5, map_scale)), "A" + str(army.get("id", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(9.0 / maxf(0.5, map_scale)), Color("#fff1d2"))
 
 func _draw_army_markers(map_size: Vector2, transform_origin: Vector2) -> void:
 	if game_state == null or game_state.country_state == null:
