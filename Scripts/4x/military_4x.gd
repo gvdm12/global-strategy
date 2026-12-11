@@ -2,17 +2,14 @@ extends RefCounted
 class_name Military4X
 
 const ADJACENCY := {
-	"P01":["P02","P04"], "P02":["P01","P03"], "P03":["P02","P04","P05","P07"],
-	"P04":["P01","P03","P05","P22"], "P05":["P03","P04","P22"],
-	"P06":["P07","P10"], "P07":["P06","P08","P09","P03"], "P08":["P07","P09"],
-	"P09":["P07","P08","P10"], "P10":["P06","P09","P17"],
-	"P11":["P12"], "P12":["P11","P13"], "P13":["P12","P14"], "P14":["P13","P15"], "P15":["P14"],
-	"P16":["P17","P19"], "P17":["P16","P18","P19","P10"], "P18":["P17","P19"], "P19":["P16","P17","P18","P20"], "P20":["P19"],
-	"P21":["P22","P23"], "P22":["P21","P23","P24","P25","P04","P05"], "P23":["P21","P22","P24"],
-	"P24":["P22","P23","P25","P29"], "P25":["P22","P24","P29"],
-	"P26":["P27","P29"], "P27":["P26","P28","P29"], "P28":["P27","P29","P30"], "P29":["P26","P27","P28","P30","P24","P25"], "P30":["P28","P29"],
-	"P31":["P32","P35"], "P32":["P31","P33","P34","P35"], "P33":["P32","P34"], "P34":["P32","P33","P35"], "P35":["P31","P32","P34"],
-	"P36":["P37","P38"], "P37":["P36","P38","P39"], "P38":["P36","P37","P40"], "P39":["P37","P40"], "P40":["P38","P39"]
+	"P01":["P02","P05"], "P02":["P01","P05"], "P05":["P01","P02","P21"],
+	"P06":["P07","P10"], "P07":["P06","P10"], "P10":["P06","P07","P17"],
+	"P11":["P12"], "P12":["P11","P15"], "P15":["P12"],
+	"P16":["P17","P20"], "P17":["P16","P20","P10"], "P20":["P16","P17"],
+	"P21":["P23","P25","P05"], "P23":["P21","P25","P28"], "P25":["P21","P23","P28"],
+	"P26":["P28","P30"], "P28":["P26","P30","P23"], "P30":["P26","P28"],
+	"P31":["P33","P35"], "P33":["P31","P35"], "P35":["P31","P33"],
+	"P36":["P38"], "P38":["P36","P40"], "P40":["P38"]
 }
 
 static func initialize_armies(state: Dictionary) -> void:
@@ -69,7 +66,7 @@ static func process_month(state: Dictionary, data: Dictionary) -> void:
 			armies[army_index] = army
 			continue
 		var target_owner := str(target.get("owner", ""))
-		if target_owner != army_owner:
+		if target_owner != army_owner and str(target.get("occupied_by", "")) != army_owner:
 			if not _countries_at_war(state, army_owner, target_owner):
 				army["destination"] = ""
 				army["movement_progress"] = 0
@@ -116,7 +113,7 @@ static func _resolve_province_battle(state: Dictionary, army: Dictionary, target
 	army["strength"] = maxf(0.0, float(army.get("strength", 100.0)) * (1.0 - float(battle.get("attacker_losses", 0.1))))
 	if str(battle.get("winner", "defender")) == "attacker":
 		var army_owner := str(army.get("owner", state.get("player_id", "")))
-		target["owner"] = army_owner
+		target["occupied_by"] = army_owner
 		target["garrison"] = maxf(18.0, float(target.get("garrison", 70.0)) * (1.0 - float(battle.get("defender_losses", 0.2))))
 		army["location"] = destination
 		army["destination"] = ""
@@ -166,7 +163,7 @@ static func _process_sieges(state: Dictionary, data: Dictionary) -> void:
 			var defense := {"defense":10.0,"strength":maxf(15.0, float(siege["garrison"])),"morale":55}
 			var battle := resolve_battle(attack, defense)
 			if str(battle.get("winner", "defender")) == "attacker":
-				target["owner"] = attacker_owner
+				target["occupied_by"] = attacker_owner
 				target["garrison"] = 25.0
 				army["location"] = province_id
 				army["destination"] = ""
@@ -208,7 +205,9 @@ static func _has_supply(state: Dictionary, army: Dictionary) -> bool:
 		provinces[province_id] = province
 		if str(province.get("owner", "")) == owner and bool(province.get("capital", false)):
 			capital_id = province_id
-	if capital_id.is_empty() or not provinces.has(start) or str(provinces[start].get("owner", "")) != owner:
+	if capital_id.is_empty() or not provinces.has(start):
+		return false
+	if str(provinces[start].get("owner", "")) != owner and str(provinces[start].get("occupied_by", "")) != owner:
 		return false
 	var queue: Array[String] = [start]
 	var visited: Dictionary = {start:true}
@@ -219,7 +218,7 @@ static func _has_supply(state: Dictionary, army: Dictionary) -> bool:
 		for neighbor in ADJACENCY.get(current, []):
 			if visited.has(neighbor) or not provinces.has(neighbor):
 				continue
-			if str(provinces[neighbor].get("owner", "")) != owner:
+			if str(provinces[neighbor].get("owner", "")) != owner and str(provinces[neighbor].get("occupied_by", "")) != owner:
 				continue
 			visited[neighbor] = true
 			queue.append(str(neighbor))
@@ -240,7 +239,7 @@ static func order_move(state: Dictionary, army_id: int, destination_id: String) 
 		if target.is_empty():
 			return false
 		var target_owner := str(target.get("owner", ""))
-		if target_owner != str(state.get("player_id", "")) and not _countries_at_war(state, str(state.get("player_id", "")), target_owner):
+		if target_owner != str(state.get("player_id", "")) and str(target.get("occupied_by", "")) != str(state.get("player_id", "")) and not _countries_at_war(state, str(state.get("player_id", "")), target_owner):
 			return false
 		army["destination"] = destination_id
 		army["movement_progress"] = 0
@@ -266,6 +265,13 @@ static func _write_province(state: Dictionary, updated: Dictionary) -> void:
 	state["provinces"] = provinces
 
 static func _countries_at_war(state: Dictionary, first_id: String, second_id: String) -> bool:
+	for relation_value in state.get("relations", []):
+		if typeof(relation_value) == TYPE_DICTIONARY:
+			var relation: Dictionary = relation_value
+			var relation_id := str(relation.get("id", ""))
+			var joined_target := str(relation.get("joined_war_target", ""))
+			if (relation_id == first_id and joined_target == second_id) or (relation_id == second_id and joined_target == first_id):
+				return true
 	var player_id := str(state.get("player_id", ""))
 	var other_id := second_id if first_id == player_id else first_id
 	if first_id != player_id and second_id != player_id:

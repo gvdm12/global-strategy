@@ -17,6 +17,8 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		var personality := str(relation.get("personality", "cautious"))
 		var trust := int(relation.get("trust", 50))
 		var status := str(relation.get("status", "peace"))
+		if not str(relation.get("joined_war_target", "")).is_empty():
+			status = "war"
 		var power := maxf(1.0, float(relation.get("power", 40.0)))
 		var owned_count := 0
 		var capital_id := ""
@@ -132,19 +134,24 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 			continue
 		var at_war := false
 		for relation_value in relations:
-			if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("id", "")) == owner and str(relation_value.get("status", "peace")) == "war":
+			if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("id", "")) == owner and (str(relation_value.get("status", "peace")) == "war" or not str(relation_value.get("joined_war_target", "")).is_empty()):
 				at_war = true
 				break
 		if not at_war:
 			continue
 		var current := str(army.get("location", ""))
+		var war_target := player_id
+		for relation_value in relations:
+			if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("id", "")) == owner and not str(relation_value.get("joined_war_target", "")).is_empty():
+				war_target = str(relation_value.get("joined_war_target", ""))
+				break
 		var candidates: Array = []
 		for next_id in Military4X.ADJACENCY.get(current, []):
 			for province_value in provinces:
 				if typeof(province_value) != TYPE_DICTIONARY:
 					continue
 				var province: Dictionary = province_value
-				if str(province.get("id", "")) == str(next_id) and str(province.get("owner", "")) == player_id:
+				if str(province.get("id", "")) == str(next_id) and str(province.get("owner", "")) == war_target:
 					candidates.append(str(next_id))
 					break
 		if not candidates.is_empty():
