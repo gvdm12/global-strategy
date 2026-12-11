@@ -13,6 +13,10 @@ const BUILDING_OPTIONS: Array[Dictionary] = [
 	{"id":"power", "name":"Энергетический объект", "category":"Инфраструктура", "cost":240.0, "income":2.8, "upkeep":0.8, "description":"Укрепляет энергетическую инфраструктуру."},
 	{"id":"research", "name":"Научный центр", "category":"Наука", "cost":230.0, "income":0.3, "upkeep":0.9, "description":"Поддерживает научные исследования."},
 	{"id":"civil_protection", "name":"Центр гражданской защиты", "category":"Безопасность населения", "cost":210.0, "income":0.0, "upkeep":0.5, "description":"Поддерживает готовность служб помощи и защиту жителей."}
+	{"id":"farm", "name":"Агрокомплекс", "category":"Сельское хозяйство", "cost":200.0, "income":3.2, "upkeep":0.6, "description":"Повышает продовольственное производство и даёт доход."},
+	{"id":"port", "name":"Морской порт", "category":"Торговля и логистика", "cost":350.0, "income":4.5, "upkeep":1.3, "description":"Развивает торговлю и логистику прибрежных регионов."},
+	{"id":"fortification", "name":"Оборонительное сооружение", "category":"Защита региона", "cost":240.0, "income":0.0, "upkeep":1.0, "description":"Повышает условный оборонительный рейтинг региона."},
+	{"id":"barracks", "name":"Военный городок", "category":"Военная инфраструктура", "cost":300.0, "income":0.0, "upkeep":1.1, "description":"Снижает стоимость формирования армий в городе."}
 ]
 
 var page_title: Label
