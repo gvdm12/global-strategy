@@ -70,9 +70,16 @@ func _ready() -> void:
 	add_child(region_request)
 	region_request.request_completed.connect(_on_region_request_completed)
 	game_state = get_node_or_null("/root/GameState")
-	_load_country_data()
-	_load_city_data()
-	_load_capital_data()
+	WorldMapData.ensure_loaded()
+	country_shapes = WorldMapData.country_shapes
+	country_spatial_grid = WorldMapData.country_spatial_grid
+	country_label_data = WorldMapData.country_label_data
+	city_points = WorldMapData.city_points
+	capital_points = WorldMapData.capital_points
+	capital_lookup = WorldMapData.capital_lookup
+	country_iso3_by_map_name = WorldMapData.country_iso3_by_map_name
+	country_area_by_map_name = WorldMapData.country_area_by_map_name
+	map_loaded = WorldMapData.map_loaded
 	_load_profile_metrics()
 	if game_state != null and not game_state.state_changed.is_connected(_refresh_map_metrics):
 		game_state.state_changed.connect(_refresh_map_metrics)
@@ -610,42 +617,10 @@ func _create_cached_map() -> void:
 		queue_redraw()
 		return
 	var map_size := _get_map_size()
-	var shapes_for_renderer: Array[Dictionary] = []
-	for country in country_shapes:
-		var screen_points := PackedVector2Array()
-		var render_points: PackedVector2Array = country.get("render_points", country["points"])
-		for point in render_points:
-			var px: float = (point.x + 180.0) / 360.0 * map_size.x
-			var py: float = (90.0 - point.y) / 180.0 * map_size.y
-			screen_points.append(Vector2(px, py))
-		var indices := Geometry2D.triangulate_polygon(screen_points)
-		var triangles: Array[PackedVector2Array] = []
-		if indices.size() >= 3:
-			for i in range(0, indices.size(), 3):
-				if i + 2 >= indices.size():
-					break
-				triangles.append(PackedVector2Array([
-					screen_points[indices[i]],
-					screen_points[indices[i + 1]],
-					screen_points[indices[i + 2]]
-				]))
-		else:
-			# Fallback for geometries rejected by the triangulator.
-			for i in range(1, screen_points.size() - 1):
-				triangles.append(PackedVector2Array([screen_points[0], screen_points[i], screen_points[i + 1]]))
-		var border := screen_points.duplicate()
-		border.append(border[0])
-		shapes_for_renderer.append({
-			"name": str(country.get("name", "")),
-			"triangles": triangles,
-			"border": border,
-			"color": country["color"]
-		})
+	var shapes_for_renderer: Array[Dictionary] = WorldMapData.get_render_shapes(map_size)
 
 	map_viewport = SubViewport.new()
-	# Fixed 2:1 atlas texture: viewport resizes no longer rebuild and triangulate
-	# every country polygon on the main thread.
-	map_viewport.size = Vector2i(roundi(MAP_TEXTURE_SIZE.x), roundi(MAP_TEXTURE_SIZE.y))
+	map_viewport.size = Vector2i(roundi(map_size.x), roundi(map_size.y))
 	map_viewport.transparent_bg = false
 	map_viewport.disable_3d = true
 	map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -654,15 +629,16 @@ func _create_cached_map() -> void:
 	var renderer := Node2D.new()
 	renderer.set_script(MAP_RENDERER_SCRIPT)
 	renderer.set("map_size", map_size)
-	renderer.scale = Vector2.ONE
 	renderer.set("render_shapes", shapes_for_renderer)
 	renderer.set("map_metrics", country_metrics)
 	renderer.set("map_mode", map_mode)
 	map_viewport.add_child(renderer)
 	map_texture = map_viewport.get_texture()
 	queue_redraw()
-	if not selected_country.is_empty():
-		_load_admin_regions(selected_country)
+	if not selected_country.is_empty() and game_state != null and game_state.country_state != null:
+		var own_name := str(game_state.country_profile.get("map_name", game_state.country_state.country_name))
+		if selected_country == own_name:
+			_load_admin_regions(selected_country)
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#183343"))
