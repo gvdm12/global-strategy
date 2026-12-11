@@ -186,7 +186,7 @@ func _build_country_label_cache() -> void:
 		var country_name := str(shape.get("name", ""))
 		var bounds: Rect2 = shape.get("bounds", Rect2())
 		var area := bounds.size.x * bounds.size.y
-		if not largest.has(country_name) or area > float(largest[country_name].get("area", 0.0)):
+		if not largest.has(country_name) or area > _number_or(largest[country_name].get("area", 0.0), 0.0):
 			largest[country_name] = {"area": area, "bounds": bounds}
 	for country_name in largest.keys():
 		var bounds: Rect2 = largest[country_name]["bounds"]
@@ -309,7 +309,7 @@ func _refresh_map_metrics() -> void:
 			relation_metrics["diplomacy"] = _number_or(relation.get("relation", 50), 50.0)
 			country_metrics[relation_map_name] = relation_metrics
 	var own_name := str(game_state.country_profile.get("map_name", game_state.country_state.country_name))
-	var own_population := float(game_state.country_state.population)
+	var own_population := _number_or(game_state.country_state.population, 0.0)
 	var max_population := maxf(1.0, own_population)
 	for metrics_value in country_metrics.values():
 		if typeof(metrics_value) == TYPE_DICTIONARY:
@@ -322,8 +322,8 @@ func _refresh_map_metrics() -> void:
 	var own_metrics: Dictionary = country_metrics.get(own_name, {})
 	own_metrics["population_raw"] = own_population
 	own_metrics["population"] = clampf(log(own_population + 1.0) / log(max_population + 1.0) * 100.0, 0.0, 100.0)
-	own_metrics["development"] = float(game_state.country_state.development)
-	own_metrics["economy"] = float(game_state.country_state.development) * 0.45 + float(game_state.country_state.industry) * 0.55
+	own_metrics["development"] = _number_or(game_state.country_state.development, 0.0)
+	own_metrics["economy"] = _number_or(game_state.country_state.development, 0.0) * 0.45 + _number_or(game_state.country_state.industry, 0.0) * 0.55
 	own_metrics["diplomacy"] = 100.0
 	country_metrics[own_name] = own_metrics
 	if map_viewport != null and map_viewport.get_child_count() > 0:
@@ -352,7 +352,7 @@ func _refresh_region_ownership() -> void:
 		var original_owner_id := str(state_value.get("province_of", state_value.get("original_owner_id", owner_id)))
 		if owner_id == original_owner_id:
 			continue
-		var hue := float(posmod(hash(owner_id), 360)) / 360.0
+		var hue := posmod(hash(owner_id), 360) * 1.0 / 360.0
 		var owner_color := Color.from_hsv(hue, 0.48, 0.92, 0.42)
 		for polygon_value in feature.get("polygons", []):
 			if not polygon_value is PackedVector2Array:
@@ -518,8 +518,8 @@ func _apply_admin_regions(country_name: String, json_text: String) -> void:
 			for coordinate in outer_ring:
 				if typeof(coordinate) != TYPE_ARRAY or coordinate.size() < 2:
 					continue
-				var longitude := float(coordinate[0])
-				var latitude := float(coordinate[1])
+				var longitude := _number_or(coordinate[0], 0.0)
+				var latitude := _number_or(coordinate[1], 0.0)
 				geo_points.append(Vector2(longitude, latitude))
 				screen_border.append(Vector2(
 					(longitude + 180.0) / 360.0 * map_size.x,
@@ -553,7 +553,7 @@ func _apply_admin_regions(country_name: String, json_text: String) -> void:
 		if not geo_polygons.is_empty() and geo_polygons[0].size() >= 3:
 			for label_point in geo_polygons[0]:
 				label_position += label_point
-			label_position /= float(geo_polygons[0].size())
+			label_position /= geo_polygons[0].size() * 1.0
 		region_features.append({
 			"id": region_id if not region_id.is_empty() else region_name,
 			"map_country": country_name,
@@ -760,7 +760,7 @@ func _draw_army_markers(map_size: Vector2, transform_origin: Vector2) -> void:
 			continue
 		draw_circle(screen_position, 5.5, Color("#162a36"), true)
 		draw_circle(screen_position, 3.5, Color("#76a8c4"), true)
-		var strength_label := "%dk" % maxi(1, roundi(float(strength) / 1000.0))
+		var strength_label := "%dk" % maxi(1, roundi(strength * 1.0 / 1000.0))
 		draw_string(font, screen_position + Vector2(7, -5), strength_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#dcecf4"))
 	for army in game_state.armies:
 		var location := str(army.get("location", ""))
@@ -895,11 +895,11 @@ func _draw_cached_country_names(map_size: Vector2, transform_origin: Vector2, fo
 		return
 	var base_scale := _get_base_map_scale()
 	for country in country_label_data:
-		var polygon_width := float(country["width"]) / 360.0 * map_size.x * base_scale * zoom_level
-		var polygon_height := float(country["height"]) / 180.0 * map_size.y * base_scale * zoom_level
+		var polygon_width := _number_or(country["width"], 0.0) / 360.0 * map_size.x * base_scale * zoom_level
+		var polygon_height := _number_or(country["height"], 0.0) / 180.0 * map_size.y * base_scale * zoom_level
 		if polygon_width < 38.0 or polygon_height < 7.0:
 			continue
-		var position := _geographic_to_screen(float(country["longitude"]), float(country["latitude"]), map_size, transform_origin)
+		var position := _geographic_to_screen(_number_or(country["longitude"], 0.0), _number_or(country["latitude"], 0.0), map_size, transform_origin)
 		if not _point_is_visible(position):
 			continue
 		var base_size := 9 if zoom_level < 1.8 else (11 if zoom_level < 2.8 else (13 if zoom_level < 4.0 else 15))
@@ -908,7 +908,7 @@ func _draw_cached_country_names(map_size: Vector2, transform_origin: Vector2, fo
 		var estimated_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_CENTER, -1, base_size)
 		var font_size := base_size
 		if estimated_size.x > max_text_width:
-			font_size = maxi(7, roundi(float(base_size) * max_text_width / estimated_size.x))
+			font_size = maxi(7, roundi(base_size * 1.0 * max_text_width / estimated_size.x))
 		var label_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_CENTER, -1, font_size)
 		var label_rect := Rect2(position - Vector2(label_size.x * 0.5, 8.0), Vector2(label_size.x + 5.0, 17.0))
 		if not _label_is_free(label_rect, occupied_labels):
