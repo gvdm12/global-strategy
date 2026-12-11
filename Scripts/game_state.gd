@@ -10,7 +10,7 @@ var country_state: CountryState
 var country_profile: Dictionary = {}
 var country_profiles: Array = []
 var current_turn: int = 1
-var current_year: int = 2026
+var current_year: int = 1936
 var current_month: int = 1
 var current_day: int = 1
 var days_elapsed: int = 0
@@ -1831,6 +1831,13 @@ func load_game() -> bool:
 	var saved_campaign = parsed.get("campaign_4x", {})
 	if typeof(saved_campaign) == TYPE_DICTIONARY and not saved_campaign.is_empty():
 		Historical4X.from_dictionary(saved_campaign)
+	else:
+		Historical4X.start_campaign(country_state.country_id)
+		if roundi(_number_or(parsed.get("version", 1), 1.0)) < 2:
+			current_year = 1936
+			current_month = 1
+			current_day = 1
+			current_turn = 1
 	state_changed.emit()
 	return true
 
