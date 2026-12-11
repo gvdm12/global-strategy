@@ -10,6 +10,24 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		if not bool(army.get("supplied", true)):
 			army["strength"] = maxf(0.0, float(army.get("strength", 100.0)) * 0.9)
 	state["armies"] = armies
+	var sieges: Array = state.get("sieges", [])
+	for siege_value in sieges:
+		if typeof(siege_value) != TYPE_DICTIONARY:
+			continue
+		var siege: Dictionary = siege_value
+		siege["months"] = int(siege.get("months", 0)) + 1
+		if int(siege["months"]) >= int(siege.get("duration", 4)):
+			siege["status"] = "completed"
+	state["sieges"] = sieges
+
+static func start_siege(state: Dictionary, province_id: String) -> bool:
+	var sieges: Array = state.get("sieges", [])
+	for siege in sieges:
+		if str(siege.get("province_id", "")) == province_id and str(siege.get("status", "active")) == "active":
+			return false
+	sieges.append({"province_id": province_id, "months": 0, "duration": 3 + (absi(hash(province_id)) % 4), "status": "active", "garrison": 100.0})
+	state["sieges"] = sieges
+	return true
 
 static func recruit(state: Dictionary, unit: Dictionary) -> bool:
 	var cost := float(unit.get("cost", 20.0))
@@ -30,4 +48,6 @@ static func resolve_battle(attacker: Dictionary, defender: Dictionary) -> Dictio
 	var defense_power := float(defender.get("defense", 10.0)) * float(defender.get("strength", 100.0)) * (1.0 + float(defender.get("morale", 50)) / 100.0)
 	var winner := "attacker" if attack_power >= defense_power else "defender"
 	var ratio := minf(1.0, minf(attack_power, defense_power) / maxf(1.0, maxf(attack_power, defense_power)))
-	return {"winner": winner, "attacker_losses": 0.08 + ratio * 0.22, "defender_losses": 0.08 + ratio * 0.22}
+	var minor_losses := 0.05 + ratio * 0.12
+	var major_losses := 0.16 + ratio * 0.30
+	return {"winner": winner, "attacker_losses": major_losses if winner == "defender" else minor_losses, "defender_losses": major_losses if winner == "attacker" else minor_losses}
