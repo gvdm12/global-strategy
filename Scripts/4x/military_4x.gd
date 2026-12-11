@@ -212,7 +212,7 @@ static func _has_supply(state: Dictionary, army: Dictionary) -> bool:
 	var queue: Array[String] = [start]
 	var visited: Dictionary = {start:true}
 	while not queue.is_empty():
-		var current := queue.pop_front()
+		var current: String = queue.pop_front()
 		if current == capital_id:
 			return true
 		for neighbor in ADJACENCY.get(current, []):
