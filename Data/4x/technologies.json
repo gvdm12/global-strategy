@@ -1,0 +1,328 @@
+{
+  "technologies": [
+    {
+      "id": "military_1",
+      "name": "Военная организация",
+      "branch": "military",
+      "era": "industrial",
+      "cost": 80,
+      "unlock": "unit",
+      "description": "Развитие направления: военная организация."
+    },
+    {
+      "id": "military_2",
+      "name": "Полевые учения",
+      "branch": "military",
+      "era": "industrial",
+      "cost": 98,
+      "unlock": "building",
+      "description": "Развитие направления: полевые учения."
+    },
+    {
+      "id": "military_3",
+      "name": "Моторизация",
+      "branch": "military",
+      "era": "industrial",
+      "cost": 116,
+      "unlock": "law",
+      "description": "Развитие направления: моторизация."
+    },
+    {
+      "id": "military_4",
+      "name": "Радиосвязь",
+      "branch": "military",
+      "era": "industrial",
+      "cost": 134,
+      "unlock": "unit",
+      "description": "Развитие направления: радиосвязь."
+    },
+    {
+      "id": "military_5",
+      "name": "Современная артиллерия",
+      "branch": "military",
+      "era": "atomic",
+      "cost": 152,
+      "unlock": "building",
+      "description": "Развитие направления: современная артиллерия."
+    },
+    {
+      "id": "military_6",
+      "name": "Военная логистика",
+      "branch": "military",
+      "era": "atomic",
+      "cost": 170,
+      "unlock": "law",
+      "description": "Развитие направления: военная логистика."
+    },
+    {
+      "id": "military_7",
+      "name": "Авиационная доктрина",
+      "branch": "military",
+      "era": "atomic",
+      "cost": 188,
+      "unlock": "unit",
+      "description": "Развитие направления: авиационная доктрина."
+    },
+    {
+      "id": "military_8",
+      "name": "Механизированные части",
+      "branch": "military",
+      "era": "atomic",
+      "cost": 206,
+      "unlock": "building",
+      "description": "Развитие направления: механизированные части."
+    },
+    {
+      "id": "military_9",
+      "name": "Радарные системы",
+      "branch": "military",
+      "era": "modern",
+      "cost": 224,
+      "unlock": "law",
+      "description": "Развитие направления: радарные системы."
+    },
+    {
+      "id": "military_10",
+      "name": "Реактивная авиация",
+      "branch": "military",
+      "era": "modern",
+      "cost": 242,
+      "unlock": "unit",
+      "description": "Развитие направления: реактивная авиация."
+    },
+    {
+      "id": "military_11",
+      "name": "Ракетные исследования",
+      "branch": "military",
+      "era": "modern",
+      "cost": 260,
+      "unlock": "building",
+      "description": "Развитие направления: ракетные исследования."
+    },
+    {
+      "id": "military_12",
+      "name": "Комплексная оборона",
+      "branch": "military",
+      "era": "modern",
+      "cost": 278,
+      "unlock": "law",
+      "description": "Развитие направления: комплексная оборона."
+    },
+    {
+      "id": "economy_1",
+      "name": "Севооборот",
+      "branch": "economy",
+      "era": "industrial",
+      "cost": 90,
+      "unlock": "unit",
+      "description": "Развитие направления: севооборот."
+    },
+    {
+      "id": "economy_2",
+      "name": "Механизация сельского хозяйства",
+      "branch": "economy",
+      "era": "industrial",
+      "cost": 108,
+      "unlock": "building",
+      "description": "Развитие направления: механизация сельского хозяйства."
+    },
+    {
+      "id": "economy_3",
+      "name": "Электрификация",
+      "branch": "economy",
+      "era": "industrial",
+      "cost": 126,
+      "unlock": "law",
+      "description": "Развитие направления: электрификация."
+    },
+    {
+      "id": "economy_4",
+      "name": "Массовое производство",
+      "branch": "economy",
+      "era": "industrial",
+      "cost": 144,
+      "unlock": "unit",
+      "description": "Развитие направления: массовое производство."
+    },
+    {
+      "id": "economy_5",
+      "name": "Химическая промышленность",
+      "branch": "economy",
+      "era": "atomic",
+      "cost": 162,
+      "unlock": "building",
+      "description": "Развитие направления: химическая промышленность."
+    },
+    {
+      "id": "economy_6",
+      "name": "Нефтепереработка",
+      "branch": "economy",
+      "era": "atomic",
+      "cost": 180,
+      "unlock": "law",
+      "description": "Развитие направления: нефтепереработка."
+    },
+    {
+      "id": "economy_7",
+      "name": "Торговые сети",
+      "branch": "economy",
+      "era": "atomic",
+      "cost": 198,
+      "unlock": "unit",
+      "description": "Развитие направления: торговые сети."
+    },
+    {
+      "id": "economy_8",
+      "name": "Энергетическая инфраструктура",
+      "branch": "economy",
+      "era": "atomic",
+      "cost": 216,
+      "unlock": "building",
+      "description": "Развитие направления: энергетическая инфраструктура."
+    },
+    {
+      "id": "economy_9",
+      "name": "Автоматизация",
+      "branch": "economy",
+      "era": "modern",
+      "cost": 234,
+      "unlock": "law",
+      "description": "Развитие направления: автоматизация."
+    },
+    {
+      "id": "economy_10",
+      "name": "Ядерная энергетика",
+      "branch": "economy",
+      "era": "modern",
+      "cost": 252,
+      "unlock": "unit",
+      "description": "Развитие направления: ядерная энергетика."
+    },
+    {
+      "id": "economy_11",
+      "name": "Контейнерные перевозки",
+      "branch": "economy",
+      "era": "modern",
+      "cost": 270,
+      "unlock": "building",
+      "description": "Развитие направления: контейнерные перевозки."
+    },
+    {
+      "id": "economy_12",
+      "name": "Компьютеризированное производство",
+      "branch": "economy",
+      "era": "modern",
+      "cost": 288,
+      "unlock": "law",
+      "description": "Развитие направления: компьютеризированное производство."
+    },
+    {
+      "id": "administration_1",
+      "name": "Государственный аппарат",
+      "branch": "administration",
+      "era": "industrial",
+      "cost": 100,
+      "unlock": "unit",
+      "description": "Развитие направления: государственный аппарат."
+    },
+    {
+      "id": "administration_2",
+      "name": "Перепись населения",
+      "branch": "administration",
+      "era": "industrial",
+      "cost": 118,
+      "unlock": "building",
+      "description": "Развитие направления: перепись населения."
+    },
+    {
+      "id": "administration_3",
+      "name": "Гражданская служба",
+      "branch": "administration",
+      "era": "industrial",
+      "cost": 136,
+      "unlock": "law",
+      "description": "Развитие направления: гражданская служба."
+    },
+    {
+      "id": "administration_4",
+      "name": "Налоговая реформа",
+      "branch": "administration",
+      "era": "industrial",
+      "cost": 154,
+      "unlock": "unit",
+      "description": "Развитие направления: налоговая реформа."
+    },
+    {
+      "id": "administration_5",
+      "name": "Общественное образование",
+      "branch": "administration",
+      "era": "atomic",
+      "cost": 172,
+      "unlock": "building",
+      "description": "Развитие направления: общественное образование."
+    },
+    {
+      "id": "administration_6",
+      "name": "Центральное планирование",
+      "branch": "administration",
+      "era": "atomic",
+      "cost": 190,
+      "unlock": "law",
+      "description": "Развитие направления: центральное планирование."
+    },
+    {
+      "id": "administration_7",
+      "name": "Социальное страхование",
+      "branch": "administration",
+      "era": "atomic",
+      "cost": 208,
+      "unlock": "unit",
+      "description": "Развитие направления: социальное страхование."
+    },
+    {
+      "id": "administration_8",
+      "name": "Дипломатическая служба",
+      "branch": "administration",
+      "era": "atomic",
+      "cost": 226,
+      "unlock": "building",
+      "description": "Развитие направления: дипломатическая служба."
+    },
+    {
+      "id": "administration_9",
+      "name": "Региональное управление",
+      "branch": "administration",
+      "era": "modern",
+      "cost": 244,
+      "unlock": "law",
+      "description": "Развитие направления: региональное управление."
+    },
+    {
+      "id": "administration_10",
+      "name": "Международные институты",
+      "branch": "administration",
+      "era": "modern",
+      "cost": 262,
+      "unlock": "unit",
+      "description": "Развитие направления: международные институты."
+    },
+    {
+      "id": "administration_11",
+      "name": "Массовые коммуникации",
+      "branch": "administration",
+      "era": "modern",
+      "cost": 280,
+      "unlock": "building",
+      "description": "Развитие направления: массовые коммуникации."
+    },
+    {
+      "id": "administration_12",
+      "name": "Цифровое управление",
+      "branch": "administration",
+      "era": "modern",
+      "cost": 298,
+      "unlock": "law",
+      "description": "Развитие направления: цифровое управление."
+    }
+  ]
+}

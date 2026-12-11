@@ -1,0 +1,172 @@
+{
+  "laws": [
+    {
+      "id": "land_reform",
+      "name": "Земельная реформа",
+      "faction": "people",
+      "cost": 15,
+      "effect": "Поддержка фракции «people» и изменение государственного курса."
+    },
+    {
+      "id": "public_works",
+      "name": "Общественные работы",
+      "faction": "people",
+      "cost": 18,
+      "effect": "Поддержка фракции «people» и изменение государственного курса."
+    },
+    {
+      "id": "conscription",
+      "name": "Всеобщая воинская обязанность",
+      "faction": "nobility",
+      "cost": 25,
+      "effect": "Поддержка фракции «nobility» и изменение государственного курса."
+    },
+    {
+      "id": "professional_army",
+      "name": "Профессиональная армия",
+      "faction": "nobility",
+      "cost": 30,
+      "effect": "Поддержка фракции «nobility» и изменение государственного курса."
+    },
+    {
+      "id": "free_trade",
+      "name": "Свободная торговля",
+      "faction": "merchants",
+      "cost": 20,
+      "effect": "Поддержка фракции «merchants» и изменение государственного курса."
+    },
+    {
+      "id": "tariffs",
+      "name": "Таможенные тарифы",
+      "faction": "merchants",
+      "cost": 10,
+      "effect": "Поддержка фракции «merchants» и изменение государственного курса."
+    },
+    {
+      "id": "public_education",
+      "name": "Общее образование",
+      "faction": "people",
+      "cost": 20,
+      "effect": "Поддержка фракции «people» и изменение государственного курса."
+    },
+    {
+      "id": "censorship",
+      "name": "Государственная цензура",
+      "faction": "nobility",
+      "cost": 8,
+      "effect": "Поддержка фракции «nobility» и изменение государственного курса."
+    },
+    {
+      "id": "press_freedom",
+      "name": "Свобода прессы",
+      "faction": "people",
+      "cost": 16,
+      "effect": "Поддержка фракции «people» и изменение государственного курса."
+    },
+    {
+      "id": "industrial_subsidies",
+      "name": "Промышленные субсидии",
+      "faction": "merchants",
+      "cost": 22,
+      "effect": "Поддержка фракции «merchants» и изменение государственного курса."
+    },
+    {
+      "id": "food_rationing",
+      "name": "Нормирование продовольствия",
+      "faction": "people",
+      "cost": 8,
+      "effect": "Поддержка фракции «people» и изменение государственного курса."
+    },
+    {
+      "id": "welfare",
+      "name": "Социальная поддержка",
+      "faction": "people",
+      "cost": 24,
+      "effect": "Поддержка фракции «people» и изменение государственного курса."
+    },
+    {
+      "id": "central_planning",
+      "name": "Центральное планирование",
+      "faction": "nobility",
+      "cost": 28,
+      "effect": "Поддержка фракции «nobility» и изменение государственного курса."
+    },
+    {
+      "id": "local_autonomy",
+      "name": "Местное самоуправление",
+      "faction": "people",
+      "cost": 18,
+      "effect": "Поддержка фракции «people» и изменение государственного курса."
+    },
+    {
+      "id": "research_grants",
+      "name": "Научные гранты",
+      "faction": "merchants",
+      "cost": 25,
+      "effect": "Поддержка фракции «merchants» и изменение государственного курса."
+    },
+    {
+      "id": "infrastructure_act",
+      "name": "Закон об инфраструктуре",
+      "faction": "merchants",
+      "cost": 20,
+      "effect": "Поддержка фракции «merchants» и изменение государственного курса."
+    },
+    {
+      "id": "labor_protection",
+      "name": "Охрана труда",
+      "faction": "people",
+      "cost": 18,
+      "effect": "Поддержка фракции «people» и изменение государственного курса."
+    },
+    {
+      "id": "corporate_tax",
+      "name": "Налог на корпорации",
+      "faction": "merchants",
+      "cost": 12,
+      "effect": "Поддержка фракции «merchants» и изменение государственного курса."
+    },
+    {
+      "id": "military_industry",
+      "name": "Военная промышленность",
+      "faction": "nobility",
+      "cost": 28,
+      "effect": "Поддержка фракции «nobility» и изменение государственного курса."
+    },
+    {
+      "id": "neutrality_act",
+      "name": "Закон о нейтралитете",
+      "faction": "people",
+      "cost": 10,
+      "effect": "Поддержка фракции «people» и изменение государственного курса."
+    },
+    {
+      "id": "civil_service",
+      "name": "Государственная служба",
+      "faction": "nobility",
+      "cost": 16,
+      "effect": "Поддержка фракции «nobility» и изменение государственного курса."
+    },
+    {
+      "id": "currency_control",
+      "name": "Валютный контроль",
+      "faction": "merchants",
+      "cost": 14,
+      "effect": "Поддержка фракции «merchants» и изменение государственного курса."
+    },
+    {
+      "id": "housing_program",
+      "name": "Жилищная программа",
+      "faction": "people",
+      "cost": 20,
+      "effect": "Поддержка фракции «people» и изменение государственного курса."
+    },
+    {
+      "id": "environmental_standards",
+      "name": "Экологические нормы",
+      "faction": "people",
+      "cost": 12,
+      "effect": "Поддержка фракции «people» и изменение государственного курса."
+    }
+  ]
+}
