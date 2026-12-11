@@ -124,6 +124,8 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		"next_army_id": 1,
 		"active_technology": "",
 		"research_progress": 0.0,
+		"technology_modifiers": {},
+		"technology_branch_count": {},
 		"completed_technologies": [],
 		"active_laws": [],
 		"factions": {"nobility": 35.0, "merchants": 30.0, "people": 35.0},
@@ -230,6 +232,9 @@ func set_budget(category: String, value: float) -> bool:
 		return false
 	campaign_changed.emit()
 	return true
+
+func is_technology_available(technology_id: String) -> bool:
+	return initialized and RESEARCH_SCRIPT.is_available(state, technology_id, data)
 
 func start_research(technology_id: String) -> bool:
 	var result := RESEARCH_SCRIPT.start_research(state, technology_id, data)
