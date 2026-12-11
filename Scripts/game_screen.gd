@@ -886,7 +886,11 @@ func _build_regions() -> void:
 		roundi(_number_or(region.get("infrastructure", 0), 0.0))
 	], 10, "#b8c8c6"))
 	var province_buildings: Array = region.get("buildings", [])
-	province_card.add_child(_label("Застройка: %d/%d слота" % [province_buildings.size(), GameState.get_region_building_slots(selected_region_id)], 10, "#d9e7d8"))
+	var pending_region_projects := GameState.get_region_pending_construction_count(selected_region_id)
+	province_card.add_child(_label("Застройка: %d готово + %d строится / %d слота" % [province_buildings.size(), pending_region_projects, GameState.get_region_building_slots(selected_region_id)], 10, "#d9e7d8"))
+	for project in GameState.construction_queue:
+		if str(project.get("target_type", "")) == "region" and str(project.get("region_id", "")) == selected_region_id:
+			province_card.add_child(_label("СТРОИТСЯ: %s • осталось %d дней" % [str(project.get("name", "Объект")), roundi(_number_or(project.get("days_remaining", 0), 0.0))], 10, "#d0bd8e"))
 	for built_object in province_buildings:
 		province_card.add_child(_label("• %s  •  доход +%.1f / мес." % [str(built_object.get("name", "Объект")), _number_or(built_object.get("income", 0.0), 0.0)], 10, "#9fb3b3"))
 	if not is_owned:
@@ -929,7 +933,7 @@ func _build_regions() -> void:
 		build_select.add_item("%s • %.0f млн" % [str(building_option.get("name", "Объект")), _number_or(building_option.get("cost", 0), 0.0)])
 	province_card.add_child(build_select)
 	var build_button := _button("ПОСТРОИТЬ В ПРОВИНЦИИ")
-	build_button.disabled = province_buildings.size() >= GameState.get_region_building_slots(selected_region_id)
+	build_button.disabled = province_buildings.size() + pending_region_projects >= GameState.get_region_building_slots(selected_region_id)
 	build_button.pressed.connect(func():
 		if build_select.selected >= 0:
 			GameState.build_in_region(selected_region_id, BUILDING_OPTIONS[build_select.selected])
