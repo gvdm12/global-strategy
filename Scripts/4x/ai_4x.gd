@@ -259,6 +259,22 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 			action += " • парламентские выборы: " + election_party
 		else:
 			var ai_coalition_current: Array = ai_parliament.get("coalition", [ai_ruling_party])
+			if ai_parliament.is_empty():
+				ai_ruling_party = "social_democrats"
+				for party_id in ai_party_support.keys():
+					if float(ai_party_support[party_id]) > float(ai_party_support.get(ai_ruling_party, 0.0)):
+						ai_ruling_party = str(party_id)
+				ai_coalition_current = [ai_ruling_party]
+				var initial_partner := ""
+				var initial_partner_support := -1.0
+				for party_id in ai_party_support.keys():
+					if ai_coalition_current.has(party_id):
+						continue
+					if float(ai_party_support[party_id]) > initial_partner_support:
+						initial_partner_support = float(ai_party_support[party_id])
+						initial_partner = str(party_id)
+				if not initial_partner.is_empty():
+					ai_coalition_current.append(initial_partner)
 			var ai_majority := 0
 			for party_id in ai_coalition_current:
 				ai_majority += int(ai_seats.get(str(party_id), 0))
