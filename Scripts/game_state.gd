@@ -301,7 +301,7 @@ func _calculate_budget() -> void:
 		if typeof(region_value) != TYPE_DICTIONARY:
 			continue
 		var region: Dictionary = region_value
-		if str(region.get("owner_id", country_state.country_id)) != country_state.country_id:
+		if str(region.get("owner_id", country_state.country_id)) != target_country_id:
 			continue
 		var region_population := maxi(0, roundi(_number_or(region.get("population", 0), 0.0)))
 		var region_tax := clampi(roundi(_number_or(region.get("tax_rate", tax_rate), float(tax_rate))), 5, 35)
@@ -330,21 +330,36 @@ func appoint_president(name: String) -> void:
 	state_changed.emit()
 
 func initialize_regions(country_map_name: String, regions: Array, cities: Array) -> void:
-	if country_state == null:
+	if country_state == null or country_map_name.is_empty():
 		return
 	var own_map_name := str(country_profile.get("map_name", country_state.country_name))
-	if country_map_name != own_map_name:
+	var owner_id := ""
+	var owner_name := country_map_name
+	var owner_population := 0
+	if country_map_name == own_map_name:
+		owner_id = country_state.country_id
+		owner_name = country_state.country_name
+		owner_population = country_state.population
+	else:
+		for profile_value in country_profiles:
+			if typeof(profile_value) != TYPE_DICTIONARY:
+				continue
+			var profile: Dictionary = profile_value
+			if str(profile.get("map_name", profile.get("name", ""))) == country_map_name:
+				owner_id = str(profile.get("id", ""))
+				owner_name = str(profile.get("name", country_map_name))
+				var foreign_state: Dictionary = world_states.get(owner_id, {})
+				owner_population = roundi(_number_or(foreign_state.get("population", profile.get("population", 0)), 0.0))
+				break
+	if owner_id.is_empty():
 		return
-	if region_country_id == country_state.country_id and not region_states.is_empty():
-		return
-	region_country_id = country_state.country_id
-	region_states.clear()
+	var added_count := 0
 	for region_value in regions:
 		if typeof(region_value) != TYPE_DICTIONARY:
 			continue
 		var region: Dictionary = region_value
-		var region_id := str(region.get("id", region.get("name", "")))
-		if region_id.is_empty():
+		var region_id := str(region.get("id", ""))
+		if region_id.is_empty() or region_states.has(region_id):
 			continue
 		var polygons_value = region.get("polygons", [])
 		var polygons: Array = polygons_value if typeof(polygons_value) == TYPE_ARRAY else []
@@ -355,7 +370,7 @@ func initialize_regions(country_map_name: String, regions: Array, cities: Array)
 				continue
 			var city: Dictionary = city_value
 			var city_country := str(city.get("country", ""))
-			if city_country != own_map_name and city_country != country_state.country_name:
+			if city_country != country_map_name and city_country != owner_name:
 				continue
 			var point := Vector2(
 				_number_or(city.get("longitude", null), 0.0),
@@ -370,30 +385,41 @@ func initialize_regions(country_map_name: String, regions: Array, cities: Array)
 					break
 		region_states[region_id] = {
 			"id": region_id,
-			"name": str(region.get("name", "Регион")),
-			"type": str(region.get("type", "Административный регион")),
+			"name": str(region.get("name", "Провинция")),
+			"type": str(region.get("type", "Административная провинция")),
 			"area_km2": _number_or(region.get("area_km2", 0), 0.0),
 			"population": 0,
 			"city_population": city_population,
 			"population_source": "Оценка по распределению городов",
 			"city_count": city_count,
-			"owner_id": country_state.country_id,
-			"owner_name": country_state.country_name,
+			"owner_id": owner_id,
+			"owner_name": owner_name,
+			"original_owner_id": owner_id,
+			"province_of": owner_id,
+			"map_country": country_map_name,
 			"tax_rate": tax_rate,
-			"development": country_state.development,
-			"industry": country_state.industry,
-			"infrastructure": country_state.infrastructure,
+			"development": 45,
+			"industry": 40,
+			"infrastructure": 40,
 			"investments": 0,
 			"buildings": []
 		}
-	_redistribute_region_population()
-	_add_log("Загружены административные регионы: %d. Население распределено по региональной модели." % region_states.size())
-	_calculate_budget()
-	state_changed.emit()
+		added_count += 1
+	if added_count > 0:
+		_redistribute_region_population(owner_id)
+		region_country_id = owner_id
+		_add_log("Загружены провинции государства %s: %d." % [owner_name, added_count])
+		_calculate_budget()
+		state_changed.emit()
 
-func _redistribute_region_population() -> void:
+func _redistribute_region_population(country_id: String = "") -> void:
 	if country_state == null or region_states.is_empty():
 		return
+	var target_country_id := country_state.country_id if country_id.is_empty() else country_id
+	var target_population := country_state.population
+	if target_country_id != country_state.country_id:
+		var target_state: Dictionary = world_states.get(target_country_id, {})
+		target_population = roundi(_number_or(target_state.get("population", 0), 0.0))
 	var region_ids: Array = []
 	var total_city_population := 0.0
 	var positive_city_regions := 0
@@ -421,12 +447,12 @@ func _redistribute_region_population() -> void:
 		total_weight = float(region_ids.size())
 		for region_id in region_ids:
 			weights[region_id] = 1.0
-	var remaining_population := maxi(0, country_state.population)
+	var remaining_population := maxi(0, target_population)
 	var remaining_weight := total_weight
 	for index in range(region_ids.size()):
 		var region_id: String = str(region_ids[index])
 		var region: Dictionary = region_states[region_id]
-		var share := remaining_population if index == region_ids.size() - 1 else roundi(float(country_state.population) * float(weights[region_id]) / total_weight)
+		var share := remaining_population if index == region_ids.size() - 1 else roundi(float(target_population) * float(weights[region_id]) / total_weight)
 		share = clampi(share, 0, remaining_population)
 		region["population"] = share
 		region["population_source"] = "Оценка по городам" if _number_or(region.get("city_population", 0), 0.0) > 0.0 else "Расчётная оценка"
@@ -447,7 +473,7 @@ func set_region_tax_rate(region_id: String, value: int) -> void:
 	_add_log("Налоговая ставка региона %s: %d%% → %d%%." % [str(region.get("name", "Регион")), previous_rate, int(region["tax_rate"])])
 	state_changed.emit()
 
-func transfer_region_ownership(region_id: String, target_country_id: String) -> void:
+func transfer_region_ownership(region_id: String, target_country_id: String, notify: bool = true) -> void:
 	if country_state == null or not region_states.has(region_id):
 		return
 	var region: Dictionary = region_states[region_id]
@@ -458,10 +484,14 @@ func transfer_region_ownership(region_id: String, target_country_id: String) -> 
 	if target_country_id == country_state.country_id:
 		target_name = country_state.country_name
 	else:
-		for relation in relations:
-			if str(relation.get("id", "")) == target_country_id:
-				target_name = str(relation.get("name", ""))
-				break
+		var target_state_value = world_states.get(target_country_id, {})
+		if typeof(target_state_value) == TYPE_DICTIONARY:
+			target_name = str(target_state_value.get("name", ""))
+		if target_name.is_empty():
+			for profile_value in country_profiles:
+				if typeof(profile_value) == TYPE_DICTIONARY and str(profile_value.get("id", "")) == target_country_id:
+					target_name = str(profile_value.get("name", ""))
+					break
 	if target_name.is_empty():
 		return
 	var region_population := maxi(0, roundi(_number_or(region.get("population", 0), 0.0)))
@@ -486,8 +516,9 @@ func transfer_region_ownership(region_id: String, target_country_id: String) -> 
 	region_states[region_id] = region
 	_sync_player_world_state()
 	_calculate_budget()
-	_add_log("Регион %s передан государству: %s." % [str(region.get("name", "Регион")), target_name])
-	state_changed.emit()
+	_add_log("Провинция %s перешла под контроль государства: %s." % [str(region.get("name", "Провинция")), target_name])
+	if notify:
+		state_changed.emit()
 
 
 func get_region_building_slots(region_id: String) -> int:
