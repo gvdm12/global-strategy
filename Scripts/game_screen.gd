@@ -526,6 +526,37 @@ func _build_historical_4x() -> void:
 		diplomacy.add_child(_label("%s  •  %s  •  доверие %d/100" % [relation_name, str(relation.get("status", "peace")), int(relation.get("trust", 50))], 10, "#c7d0c8"))
 		diplomacy.add_child(_label("Стратегия ИИ: %s • казна %.1f • промышленность %.0f • армий %d" % [str(relation.get("ai_strategy", "balanced")), float(relation.get("ai_treasury", 0.0)), float(relation.get("ai_industry", relation.get("power", 40.0))), int(relation.get("ai_armies", 0))], 9, "#aebfbd"))
 		diplomacy.add_child(_label("Последнее решение ИИ: " + str(relation.get("ai_last_action", "нет данных")), 9, "#d9c58f"))
+		diplomacy.add_child(_label("Напряжённость: %d/100  •  Давление у границ: %d  •  Риск войны: %s" % [int(relation.get("tension", 0)), int(relation.get("border_pressure", 0)), "ВЫСОКИЙ" if bool(relation.get("war_risk", false)) else "низкий"], 9, "#e4c98c"))
+		diplomacy.add_child(_label("Соперничество: %s  •  Территориальные претензии: %d" % ["да" if bool(relation.get("rivalry", false)) else "нет", relation.get("claims", []).size()], 9, "#aebfbd"))
+		var improve_button := _button("Улучшить отношения (5 золота): " + relation_name)
+		improve_button.disabled = str(relation.get("status", "peace")) == "war" or float(resources.get("gold", 0.0)) < 5.0
+		improve_button.pressed.connect(_improve_4x_relations.bind(target_id))
+		diplomacy.add_child(improve_button)
+		var insult_button := _button("Оскорбить государство: " + relation_name)
+		insult_button.disabled = str(relation.get("status", "peace")) == "war"
+		insult_button.pressed.connect(_insult_4x_country.bind(target_id))
+		diplomacy.add_child(insult_button)
+		var rivalry_button := _button("Объявить стратегическое соперничество: " + relation_name)
+		rivalry_button.disabled = bool(relation.get("rivalry", false)) or str(relation.get("status", "peace")) == "war"
+		rivalry_button.pressed.connect(_rival_4x_country.bind(target_id))
+		diplomacy.add_child(rivalry_button)
+		var claim_select := OptionButton.new()
+		claim_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var claim_count := 0
+		for province_value in campaign.get("provinces", []):
+			if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("owner", "")) == target_id:
+				claim_select.add_item(str(province_value.get("name", province_value.get("id", "Провинция"))))
+				claim_select.set_item_metadata(claim_count, str(province_value.get("id", "")))
+				claim_count += 1
+		claim_select.disabled = claim_count == 0
+		diplomacy.add_child(claim_select)
+		var claim_button := _button("Заявить территориальную претензию: " + relation_name)
+		claim_button.disabled = claim_count == 0 or str(relation.get("status", "peace")) == "war"
+		claim_button.pressed.connect(func():
+			if claim_select.item_count > 0:
+				_claim_4x_territory(target_id, str(claim_select.get_item_metadata(claim_select.selected)))
+		)
+		diplomacy.add_child(claim_button)
 		var target_id := str(relation.get("id", ""))
 		var trade_button := _button("Торговое соглашение: " + relation_name)
 		trade_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "trade"))
@@ -555,8 +586,18 @@ func _build_historical_4x() -> void:
 		diplomacy.add_child(war_button)
 		if str(relation.get("status", "peace")) == "war":
 			var peace_button := _button("Переговоры о мире и территориях: " + relation_name)
-			peace_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "peace"))
+			peace_button.pressed.connect(_offer_4x_peace.bind(target_id))
 			diplomacy.add_child(peace_button)
+	var news_card := _card("МИРОВЫЕ НОВОСТИ")
+	var world_news: Array = campaign.get("world_news", [])
+	if world_news.is_empty():
+		news_card.add_child(_label("Пока нет опубликованных дипломатических новостей. События будут появляться по мере развития отношений и конфликтов.", 10, "#aebfbd"))
+	else:
+		for news_value in world_news.slice(0, 8):
+			if typeof(news_value) != TYPE_DICTIONARY:
+				continue
+			news_card.add_child(_label("%02d.%02d.%d  •  %s" % [int(news_value.get("turn", 1)), int(news_value.get("month", 1)), int(news_value.get("year", 1936)), str(news_value.get("headline", "Новость"))], 10, "#e8d5a5"))
+			news_card.add_child(_label(str(news_value.get("body", "")), 9, "#c7d0c8"))
 	var army := _card("ВОЕННЫЕ СИЛЫ")
 	var unit_count := 0
 	for unit in Historical4X.data.get("units", []):
@@ -705,6 +746,30 @@ func _start_4x_research(technology_id: String) -> void:
 func _toggle_4x_law(law_id: String) -> void:
 	Historical4X.toggle_law(law_id)
 	_refresh_4x_page()
+
+func _improve_4x_relations(target_id: String) -> void:
+	Historical4X.improve_relations(target_id)
+	_refresh_4x_page()
+
+func _insult_4x_country(target_id: String) -> void:
+	Historical4X.insult_country(target_id)
+	_refresh_4x_page()
+
+func _rival_4x_country(target_id: String) -> void:
+	Historical4X.declare_rivalry(target_id)
+	_refresh_4x_page()
+
+func _claim_4x_territory(target_id: String, province_id: String) -> void:
+	Historical4X.file_territorial_claim(target_id, province_id)
+	_refresh_4x_page()
+
+func _offer_4x_peace(target_id: String) -> void:
+	var occupied_ids: Array = []
+	for province_value in Historical4X.state.get("provinces", []):
+		if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("owner", "")) == target_id and str(province_value.get("occupied_by", "")) == str(Historical4X.state.get("player_id", "")):
+			occupied_ids.append(str(province_value.get("id", "")))
+	if Historical4X.offer_peace(target_id, occupied_ids, 0.0):
+		_refresh_4x_page()
 
 func _diplomacy_4x_action(target_id: String, action: String) -> void:
 	Historical4X.diplomatic_action(target_id, action)
