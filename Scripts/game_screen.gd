@@ -568,6 +568,7 @@ func _build_economy() -> void:
 	card.add_child(_label("КАЗНА  •  %.1f млн игровых единиц" % GameState.country_state.treasury, 16, "#d9e7d8"))
 	card.add_child(_label("Доходы: +%.1f млн/мес.   Расходы: −%.1f млн/мес." % [GameState.monthly_income, GameState.monthly_expenses], 13, "#b8c8c6"))
 	card.add_child(_label("Чистый баланс: %+.1f млн/мес." % balance, 15, "#e4e9e1"))
+	card.add_child(_label("Государственный долг: %.1f млн" % GameState.public_debt, 12, "#d0bd8e"))
 	card.add_child(_label("Налоговая ставка: %d%%" % GameState.tax_rate, 12, "#d0bd8e"))
 	var tax_slider := HSlider.new()
 	tax_slider.min_value = 5
@@ -611,7 +612,8 @@ func _build_economy() -> void:
 		"infrastructure":"Инфраструктура",
 		"defense":"Государственная безопасность",
 		"building_maintenance":"Содержание объектов",
-		"policy":"Программы правительства"
+		"policy":"Программы правительства",
+		"debt_interest":"Обслуживание государственного долга"
 	}
 	for key in expense_labels.keys():
 		expense_card.add_child(_label("%s: −%.2f млн" % [expense_labels[key], _number_or(expense_map.get(key, 0.0), 0.0)], 11, "#c8d4c9"))
