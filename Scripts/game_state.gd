@@ -12,6 +12,10 @@ var country_profiles: Array = []
 var current_turn: int = 1
 var current_year: int = 2026
 var current_month: int = 1
+var current_day: int = 1
+var days_elapsed: int = 0
+var armies: Array[Dictionary] = []
+var next_army_id: int = 1
 var tax_rate: int = 15
 var happiness: int = 62
 var government_trust: int = 55
@@ -76,6 +80,10 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	current_turn = 1
 	current_year = 2026
 	current_month = 1
+	current_day = 1
+	days_elapsed = 0
+	armies.clear()
+	next_army_id = 1
 	tax_rate = 15
 	happiness = 62
 	government_trust = 55
@@ -253,8 +261,16 @@ func _calculate_budget() -> void:
 		regional_population += region_population
 		regional_tax_income += float(region_population) / 1000000.0 * float(region_tax) * 0.22
 	var tax_income := regional_tax_income if regional_population > 0 else population_millions * tax_rate * 0.22
-	monthly_income = 35.0 + tax_income + country_state.industry * 0.55 + trade_bonus
-	monthly_expenses = 42.0 + population_millions * 1.15 + country_state.infrastructure * 0.24 + buildings.size() * 1.8 + policy_expense_modifier
+	var building_income := 0.0
+	var building_upkeep := 0.0
+	for building in buildings:
+		building_income += _number_or(building.get("income", 0.0), 0.0)
+		building_upkeep += _number_or(building.get("upkeep", 0.0), 0.0)
+	var army_upkeep := 0.0
+	for army in armies:
+		army_upkeep += float(roundi(_number_or(army.get("soldiers", 0), 0.0))) / 1000.0 * 1.2
+	monthly_income = 35.0 + tax_income + country_state.industry * 0.55 + trade_bonus + building_income
+	monthly_expenses = 42.0 + population_millions * 1.15 + country_state.infrastructure * 0.24 + building_upkeep + army_upkeep + policy_expense_modifier
 	monthly_income = maxf(0.0, monthly_income)
 	monthly_expenses = maxf(0.0, monthly_expenses)
 
@@ -519,8 +535,17 @@ func apply_policy(policy: String) -> void:
 	_add_log("Правительство выбрало курс: %s." % policy)
 	state_changed.emit()
 
+	const CITY_BUILDING_SLOTS := 3
+func get_city_building_slots(city_name: String) -> int:
+	return CITY_BUILDING_SLOTS
+
 func build_in_city(city_name: String, building: Dictionary) -> bool:
 	if country_state == null:
+		return false
+	var existing: Array = city_buildings.get(city_name, [])
+	if existing.size() >= get_city_building_slots(city_name):
+		_add_log("В городе %s закончились строительные слоты (%d/%d)." % [city_name, existing.size(), get_city_building_slots(city_name)])
+		state_changed.emit()
 		return false
 	var cost: float = _number_or(building.get("cost", 0.0), 0.0)
 	if cost <= 0.0 or country_state.treasury < cost:
@@ -532,7 +557,10 @@ func build_in_city(city_name: String, building: Dictionary) -> bool:
 		"city": city_name,
 		"name": str(building.get("name", "Объект")),
 		"category": str(building.get("category", "Городское развитие")),
-		"cost": cost
+		"cost": cost,
+		"income": _number_or(building.get("income", 0.0), 0.0),
+		"upkeep": _number_or(building.get("upkeep", 0.0), 0.0),
+		"id": str(building.get("id", ""))
 	}
 	buildings.append(entry)
 	if not city_buildings.has(city_name):
@@ -563,6 +591,56 @@ func build_in_city(city_name: String, building: Dictionary) -> bool:
 	_add_log("В городе %s построено: %s." % [city_name, str(building.get("name", "объект"))])
 	state_changed.emit()
 	return true
+
+
+func recruit_army(city_name: String, soldiers: int) -> bool:
+	if country_state == null:
+		return false
+	var count := clampi(soldiers, 1000, 100000)
+	count = int(ceil(float(count) / 1000.0)) * 1000
+	var cost := float(count) / 1000.0 * 25.0
+	if country_state.treasury < cost:
+		_add_log("Недостаточно средств для формирования армии.")
+		state_changed.emit()
+		return false
+	country_state.treasury -= cost
+	var army_name := "Армия %d" % next_army_id
+	armies.append({
+		"id": next_army_id,
+		"name": army_name,
+		"location": city_name,
+		"destination": "",
+		"soldiers": count,
+		"morale": 70,
+		"movement_days": 0
+	})
+	next_army_id += 1
+	_calculate_budget()
+	_add_log("%s сформирована в городе %s: %s военнослужащих." % [army_name, city_name, str(count)])
+	state_changed.emit()
+	return true
+
+func move_army(army_id: int, destination: String) -> void:
+	for army in armies:
+		if int(army.get("id", -1)) != army_id:
+			continue
+		if destination.is_empty() or destination == str(army.get("location", "")):
+			return
+		army["destination"] = destination
+		army["movement_days"] = 3
+		_add_log("%s начала передислокацию: %s → %s (3 дня)." % [str(army.get("name", "Армия")), str(army.get("location", "")), destination])
+		state_changed.emit()
+		return
+
+func disband_army(army_id: int) -> void:
+	for index in range(armies.size()):
+		if int(armies[index].get("id", -1)) == army_id:
+			var army_name := str(armies[index].get("name", "Армия"))
+			armies.remove_at(index)
+			_calculate_budget()
+			_add_log("Расформирована %s." % army_name)
+			state_changed.emit()
+			return
 
 func establish_trade(country_id: String) -> void:
 	for relation in relations:
@@ -697,6 +775,28 @@ func start_research(technology_id: String) -> void:
 			state_changed.emit()
 			return
 
+	# One strategic turn represents one calendar day. Monthly systems settle every 30 days.
+func advance_day() -> void:
+	if country_state == null:
+		return
+	current_day += 1
+	days_elapsed += 1
+	current_turn += 1
+	for army in armies:
+		var remaining := roundi(_number_or(army.get("movement_days", 0), 0.0))
+		if remaining > 0:
+			remaining -= 1
+			army["movement_days"] = remaining
+			if remaining == 0 and str(army.get("destination", "")) != "":
+				army["location"] = str(army.get("destination", ""))
+				army["destination"] = ""
+				_add_log("Армия %s прибыла в %s." % [str(army.get("name", "")), str(army.get("location", ""))])
+	if current_day > 30:
+		current_day = 1
+		advance_month()
+	else:
+		state_changed.emit()
+
 func advance_month() -> void:
 	if country_state == null:
 		return
@@ -741,7 +841,6 @@ func advance_month() -> void:
 		if research_progress >= 100:
 			_complete_research()
 	current_month += 1
-	current_turn += 1
 	if current_month > 12:
 		current_month = 1
 		current_year += 1
@@ -812,6 +911,10 @@ func save_game() -> bool:
 		"current_turn": current_turn,
 		"current_year": current_year,
 		"current_month": current_month,
+		"current_day": current_day,
+		"days_elapsed": days_elapsed,
+		"armies": armies,
+		"next_army_id": next_army_id,
 		"tax_rate": tax_rate,
 		"happiness": happiness,
 		"government_trust": government_trust,
@@ -879,6 +982,13 @@ func load_game() -> bool:
 	current_turn = roundi(_number_or(parsed.get("current_turn", 1), 1.0))
 	current_year = roundi(_number_or(parsed.get("current_year", 2026), 2026.0))
 	current_month = clampi(roundi(_number_or(parsed.get("current_month", 1), 1.0)), 1, 12)
+	current_day = clampi(roundi(_number_or(parsed.get("current_day", 1), 1.0)), 1, 30)
+	days_elapsed = maxi(0, roundi(_number_or(parsed.get("days_elapsed", 0), 0.0)))
+	next_army_id = maxi(1, roundi(_number_or(parsed.get("next_army_id", 1), 1.0)))
+	armies.clear()
+	for army_value in parsed.get("armies", []):
+		if typeof(army_value) == TYPE_DICTIONARY:
+			armies.append(army_value.duplicate(true))
 	tax_rate = clampi(roundi(_number_or(parsed.get("tax_rate", 15), 15.0)), 5, 35)
 	happiness = clampi(roundi(_number_or(parsed.get("happiness", 62), 62.0)), 0, 100)
 	government_trust = clampi(roundi(_number_or(parsed.get("government_trust", 55), 55.0)), 0, 100)
