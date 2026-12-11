@@ -686,6 +686,22 @@ func _build_regions() -> void:
 				investment_button.pressed.connect(GameState.invest_in_region.bind(region_id, str(action["type"])))
 				investment_row.add_child(investment_button)
 			region_card.add_child(investment_row)
+			var region_buildings: Array = region.get("buildings", [])
+			var slots_used := region_buildings.size()
+			region_card.add_child(_label("Строительные слоты: %d/%d" % [slots_used, GameState.get_region_building_slots(region_id)], 10, "#d9e7d8"))
+			for built_object in region_buildings:
+				region_card.add_child(_label("• %s  (+%.1f млн/мес.)" % [str(built_object.get("name", "Объект")), _number_or(built_object.get("income", 0), 0.0)], 10, "#9fb3b3"))
+			var region_build_select := OptionButton.new()
+			for building_option in BUILDING_OPTIONS:
+				region_build_select.add_item("%s • %.0f млн" % [str(building_option.get("name", "Объект")), _number_or(building_option.get("cost", 0), 0.0)])
+			region_card.add_child(region_build_select)
+			var region_build_button := _button("ПОСТРОИТЬ В РЕГИОНЕ")
+			region_build_button.disabled = slots_used >= GameState.get_region_building_slots(region_id)
+			region_build_button.pressed.connect(func():
+				if region_build_select.selected >= 0:
+					GameState.build_in_region(region_id, BUILDING_OPTIONS[region_build_select.selected])
+			)
+			region_card.add_child(region_build_button)
 		var transfer_row := HBoxContainer.new()
 		var transfer_select := OptionButton.new()
 		transfer_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
