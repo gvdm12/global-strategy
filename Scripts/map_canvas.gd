@@ -935,7 +935,6 @@ func _select_country_at(mouse_position: Vector2) -> void:
 		local_point.x / map_size.x * 360.0 - 180.0,
 		90.0 - local_point.y / map_size.y * 180.0
 	)
-	var own_map_name := str(game_state.country_profile.get("map_name", game_state.country_state.country_name)) if game_state != null and game_state.country_state != null else ""
 	if not region_features.is_empty():
 		for region_value in region_features:
 			if typeof(region_value) != TYPE_DICTIONARY:
@@ -970,15 +969,16 @@ func _select_country_at(mouse_position: Vector2) -> void:
 		var polygon: PackedVector2Array = country["points"]
 		if Geometry2D.is_point_in_polygon(geographic_point, polygon):
 			var clicked_country := str(country["name"])
-			if clicked_country != selected_country:
-				selected_country = clicked_country
-				country_selected.emit(selected_country)
-				# Provinces are loaded for the campaign's own country only.
-				# Pre-game country picking and foreign diplomacy clicks stay lightweight.
-				if game_state != null and game_state.country_state != null:
-					var own_name := str(game_state.country_profile.get("map_name", game_state.country_state.country_name))
-					if clicked_country == own_name:
-						_load_admin_regions(own_name)
+			var selection_changed := clicked_country != selected_country
+			selected_country = clicked_country
+			# Always emit: clicking the already-selected country must reopen its
+			# inspector after the player dismissed it by clicking the ocean.
+			country_selected.emit(selected_country)
+			# Provinces are loaded only once for the campaign's own country.
+			if selection_changed and game_state != null and game_state.country_state != null:
+				var own_name := str(game_state.country_profile.get("map_name", game_state.country_state.country_name))
+				if clicked_country == own_name:
+					_load_admin_regions(own_name)
 			queue_redraw()
 			return
 	empty_space_clicked.emit()
