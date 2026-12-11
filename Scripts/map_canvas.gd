@@ -12,11 +12,14 @@ const CAPITALS_PATH := "res://Data/current_capitals.json"
 const PROFILES_PATH := "res://Data/world_country_profiles.json"
 const MAP_RENDERER_SCRIPT = preload("res://Scripts/map_renderer.gd")
 const LAND_PALETTE: Array[Color] = [
-	Color("#d9bd8f"), Color("#b7c99d"), Color("#d8a98f"), Color("#a9c1d0"),
-	Color("#d6c69a"), Color("#c2b0a2"), Color("#c5c58f"), Color("#a9c5ad"),
-	Color("#d7b58d"), Color("#aebbd0"), Color("#c9b89a"), Color("#b4c4a4"),
-	Color("#d0a99b"), Color("#b4c6bd"), Color("#d6c1a7"), Color("#b9a9bd"),
-	Color("#c8b18b"), Color("#a9c0a0"), Color("#d4b28f"), Color("#a9b9c5")
+	Color("#9fbd8b"), Color("#c9a477"), Color("#8faec4"), Color("#c58c78"),
+	Color("#b7a0c9"), Color("#d0bd78"), Color("#78aaa0"), Color("#c58d9b"),
+	Color("#a6b9d1"), Color("#b5a16f"), Color("#7fa58a"), Color("#c49d72"),
+	Color("#8da8a0"), Color("#bd8c70"), Color("#a5ad78"), Color("#b99bb1"),
+	Color("#8fa6c0"), Color("#c7b08b"), Color("#86a88e"), Color("#c58b83"),
+	Color("#9bb6a9"), Color("#d0a76e"), Color("#879db5"), Color("#b2a07c"),
+	Color("#91ad78"), Color("#c28c9a"), Color("#7fa7b4"), Color("#c0a184"),
+	Color("#9caa85"), Color("#b18ca8"), Color("#d0b77e"), Color("#819e8d")
 ]
 
 var zoom_level: float = 1.0
@@ -888,13 +891,13 @@ func _draw_historical_province_overlay(map_size: Vector2, map_scale: float) -> v
 			border.append(border[0])
 			draw_polyline(border, outline, 2.2 / maxf(0.5, map_scale), true)
 			draw_polyline(border, Color("#f4ead2", 0.92), 0.85 / maxf(0.5, map_scale), true)
-		if zoom_level >= 1.65:
+		if zoom_level >= 2.65:
 			var province_id := str(feature.get("id", ""))
 			if HISTORICAL_PROVINCE_CENTERS.has(province_id):
 				var center: Vector2 = HISTORICAL_PROVINCE_CENTERS[province_id]
 				var label_point := Vector2((center.x + 180.0) / 360.0 * map_size.x, (90.0 - center.y) / 180.0 * map_size.y)
 				var label_text := str(feature.get("name", province_id))
-				var font_size := 9.0 / maxf(0.5, map_scale)
+				var font_size := 8.0 / maxf(0.75, map_scale)
 				var label_size := ThemeDB.fallback_font.get_string_size(label_text, HORIZONTAL_ALIGNMENT_CENTER, -1, roundi(font_size))
 				draw_string(ThemeDB.fallback_font, label_point - Vector2(label_size.x * 0.5, -3.0 / maxf(0.5, map_scale)), label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(font_size), Color("#fff1d2"))
 	var armies: Array = Historical4X.state.get("armies", [])
