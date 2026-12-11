@@ -5,11 +5,18 @@ const CITIES_PATH := "res://Data/world_cities.json"
 const CAPITALS_PATH := "res://Data/current_capitals.json"
 const PROFILES_PATH := "res://Data/world_country_profiles.json"
 const LAND_PALETTE: Array[Color] = [
-	Color("#d9bd8f"), Color("#b7c99d"), Color("#d8a98f"), Color("#a9c1d0"),
-	Color("#d6c69a"), Color("#c2b0a2"), Color("#c5c58f"), Color("#a9c5ad"),
-	Color("#d7b58d"), Color("#aebbd0"), Color("#c9b89a"), Color("#b4c4a4"),
-	Color("#d0a99b"), Color("#b4c6bd"), Color("#d6c1a7"), Color("#b9a9bd"),
-	Color("#c8b18b"), Color("#a9c0a0"), Color("#d4b28f"), Color("#a9b9c5")
+	Color("#8fbf72"), Color("#d6a35c"), Color("#78a9cf"), Color("#d47b6d"),
+	Color("#b08acb"), Color("#d7c36a"), Color("#64ad9b"), Color("#d28ba5"),
+	Color("#9bb7df"), Color("#b5a16b"), Color("#75a77b"), Color("#c58c5d"),
+	Color("#6ea8b0"), Color("#c97882"), Color("#a3b96f"), Color("#a68ac0"),
+	Color("#7e9fc9"), Color("#d0ae7d"), Color("#6fa58b"), Color("#c47e63"),
+	Color("#9ebfae"), Color("#d4a64e"), Color("#7d91bd"), Color("#b59a72"),
+	Color("#82b35e"), Color("#ca7e9a"), Color("#5d9bb8"), Color("#c49a81"),
+	Color("#a1b77f"), Color("#a77db1"), Color("#dfbd63"), Color("#679c80"),
+	Color("#d18f55"), Color("#779bc0"), Color("#bd7770"), Color("#8da95d"),
+	Color("#a88bc7"), Color("#d4b28d"), Color("#5fa99e"), Color("#d18aa9"),
+	Color("#8daed6"), Color("#b89b58"), Color("#82a879"), Color("#c47e75"),
+	Color("#9c86bd"), Color("#d0b85e"), Color("#6e9db0"), Color("#c68d65")
 ]
 const GRID_COLUMNS := 36
 const GRID_ROWS := 18
@@ -26,6 +33,7 @@ var country_iso3_by_map_name: Dictionary = {}
 var country_area_by_map_name: Dictionary = {}
 var render_shapes_cache: Array[Dictionary] = []
 var render_cache_size := Vector2.ZERO
+var country_color_by_name: Dictionary = {}
 
 func _number_or(value: Variant, fallback: float = 0.0) -> float:
 	var value_type := typeof(value)
@@ -61,6 +69,14 @@ func ensure_loaded() -> void:
 	_load_profile_index()
 	loaded = true
 
+func _get_country_color(country_name: String) -> Color:
+	if country_color_by_name.has(country_name):
+		return country_color_by_name[country_name]
+	var color_index := country_color_by_name.size()
+	var country_color: Color = LAND_PALETTE[posmod(color_index, LAND_PALETTE.size())]
+	country_color_by_name[country_name] = country_color
+	return country_color
+
 func _load_country_shapes() -> void:
 	if not FileAccess.file_exists(DATA_PATH):
 		push_error("Не найден файл границ стран: " + DATA_PATH)
@@ -87,7 +103,7 @@ func _load_country_shapes() -> void:
 			polygons = coordinates
 		else:
 			continue
-		var country_color: Color = LAND_PALETTE[posmod(country_name.hash(), LAND_PALETTE.size())]
+		var country_color: Color = _get_country_color(country_name)
 		for polygon in polygons:
 			if typeof(polygon) != TYPE_ARRAY or polygon.is_empty():
 				continue
