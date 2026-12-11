@@ -19,6 +19,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	var unrest_reduction := 0.0
 	var trade_modifier := 0.0
 	var recurring_cost := 0.0
+	var military_quality_modifier := 0.0
 	var control_modifier := 0.0
 	var state_control := clampf(float(state.get("state_control", 45.0)), 0.0, 100.0)
 	var cooldown := maxi(0, int(state.get("government_change_cooldown", 0)))
@@ -63,6 +64,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 				gold_modifier -= 0.6
 				if str(law_id) == "military_industry":
 					defense_modifier += 1.0
+					military_quality_modifier += 0.025
 			"food_rationing":
 				food_modifier += 0.2
 				happiness = maxi(0, happiness - 1)
@@ -73,9 +75,11 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 				recurring_cost += 0.25
 			"conscription":
 				defense_modifier += 1.5
+				military_quality_modifier += 0.015
 				happiness = maxi(0, happiness - 1)
 			"professional_army":
 				defense_modifier -= 1.0
+				military_quality_modifier += 0.04
 				gold_modifier -= 0.8
 			"free_trade":
 				gold_modifier += 0.6
@@ -86,6 +90,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 				support["merchants"] = maxf(0.0, float(support.get("merchants", 0.0)) - 0.8)
 			"neutrality_act":
 				defense_modifier -= 0.5
+				military_quality_modifier -= 0.01
 				trust = mini(100, trust + 1)
 			"central_planning":
 				gold_modifier -= 0.3
@@ -143,7 +148,8 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		"defense":defense_modifier,"social":social_modifier,
 		"tax_efficiency":tax_efficiency_modifier,"production":production_modifier,
 		"population_growth":population_growth_modifier,"happiness":happiness_modifier,
-		"unrest_reduction":unrest_reduction,"trade":trade_modifier,"recurring_cost":recurring_cost
+		"unrest_reduction":unrest_reduction,"trade":trade_modifier,"recurring_cost":recurring_cost,
+		"military_quality":military_quality_modifier
 	}
 
 static func toggle_law(state: Dictionary, law_id: String, data: Dictionary) -> bool:
