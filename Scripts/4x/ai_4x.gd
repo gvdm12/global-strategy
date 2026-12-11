@@ -25,6 +25,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		var gold_output := 0.0
 		var food_output := 0.0
 		var population := 0.0
+		var player_occupied_count := 0
 		for province_value in provinces:
 			if typeof(province_value) != TYPE_DICTIONARY:
 				continue
@@ -38,8 +39,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 			if bool(province.get("capital", false)):
 				capital_id = str(province.get("id", ""))
 			if str(province.get("occupied_by", "")) == player_id:
-				var player_occupied_count := int(relation.get("player_occupied_count", 0)) + 1
-				relation["player_occupied_count"] = player_occupied_count
+				player_occupied_count += 1
 
 		var nation_armies := 0
 		for army_value in armies:
@@ -61,7 +61,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		var action := "Экономика и управление обновлены"
 		var peace_offer: Dictionary = relation.get("peace_offer", {})
 		if not peace_offer.is_empty() and str(peace_offer.get("from", "")) == player_id and status == "war":
-			var occupied_count_for_peace := int(relation.get("player_occupied_count", 0))
+			var occupied_count_for_peace := player_occupied_count
 			var war_age := turn - int(relation.get("war_started_turn", turn))
 			if occupied_count_for_peace > 0 or war_age >= 4:
 				var requested_provinces: Array = peace_offer.get("province_ids", [])
