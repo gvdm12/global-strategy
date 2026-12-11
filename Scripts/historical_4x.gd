@@ -16,6 +16,7 @@ const POLITICS_SCRIPT = preload("res://Scripts/4x/politics_4x.gd")
 const DIPLOMACY_SCRIPT = preload("res://Scripts/4x/diplomacy_4x.gd")
 const MILITARY_SCRIPT = preload("res://Scripts/4x/military_4x.gd")
 const EVENT_SCRIPT = preload("res://Scripts/4x/event_system_4x.gd")
+const ECONOMY_SCRIPT = preload("res://Scripts/4x/economy_4x.gd")
 
 var data: Dictionary = {}
 var state: Dictionary = {}
@@ -92,6 +93,14 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		"month": int(scenario.get("starting_month", 1)),
 		"era": "industrial",
 		"resources": {"gold": 120.0, "food": 85.0, "materials": 65.0, "oil": 8.0, "coal": 4.0},
+		"tax_rate": 15.0,
+		"education_budget": 8.0,
+		"healthcare_budget": 7.0,
+		"infrastructure_budget": 6.0,
+		"defense_budget": 8.0,
+		"social_budget": 4.0,
+		"happiness": 55,
+		"government_trust": 50,
 		"population": 5.0,
 		"science": 4.0,
 		"stability": 1,
@@ -143,11 +152,16 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 
 func _sync_player_provinces() -> void:
 	var count := 0
-	for province in state.get("provinces", []):
+	var total_population := 0.0
+	for province_value in state.get("provinces", []):
+		if typeof(province_value) != TYPE_DICTIONARY:
+			continue
+		var province: Dictionary = province_value
 		if str(province.get("owner", "")) == str(state.get("player_id", "")):
 			count += 1
+			total_population += maxf(0.0, float(province.get("population", 1.0)))
 	state["owned_provinces"] = count
-	state["population"] = float(count) * 1.0
+	state["population"] = total_population
 
 func advance_month() -> void:
 	if not initialized or not str(state.get("outcome", "")).is_empty():
@@ -184,6 +198,19 @@ func _check_outcome() -> void:
 			if str(province.get("id", "")) == player_capital_id and str(province.get("owner", "")) != str(state.get("player_id", "")):
 				state["outcome"] = "defeat"
 				return
+
+func set_tax_rate(value: float) -> bool:
+	if not initialized:
+		return false
+	ECONOMY_SCRIPT.set_tax_rate(state, value)
+	campaign_changed.emit()
+	return true
+
+func set_budget(category: String, value: float) -> bool:
+	if not initialized or not ECONOMY_SCRIPT.set_budget(state, category, value):
+		return false
+	campaign_changed.emit()
+	return true
 
 func start_research(technology_id: String) -> bool:
 	var result := RESEARCH_SCRIPT.start_research(state, technology_id, data)
