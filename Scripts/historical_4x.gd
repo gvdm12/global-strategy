@@ -139,6 +139,10 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		"national_spirit": "national_unity",
 		"government_form": "parliamentary",
 		"government_change_cooldown": 0,
+		"ruling_faction": "people",
+		"political_leader": "Народная коалиция",
+		"months_to_election": 48,
+		"political_crisis": {},
 		"state_control": 45.0,
 		"national_spirit_choices": [],
 		"fired_events": [],
@@ -304,6 +308,14 @@ func set_government_form(value: String) -> bool:
 	state["world_news"] = news.slice(0, 60)
 	campaign_changed.emit()
 	return true
+
+func resolve_political_crisis(action: String) -> bool:
+	if not initialized:
+		return false
+	var result := POLITICS_SCRIPT.resolve_political_crisis(state, action)
+	if result:
+		campaign_changed.emit()
+	return result
 
 func resolve_social_tension(action: String) -> bool:
 	if not initialized:
