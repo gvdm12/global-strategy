@@ -20,19 +20,20 @@ static func initialize_armies(state: Dictionary) -> void:
 	if not armies.is_empty():
 		return
 	var player_id := str(state.get("player_id", ""))
-	var capital_id := ""
-	for province_value in state.get("provinces", []):
-		if typeof(province_value) == TYPE_DICTIONARY:
-			var province: Dictionary = province_value
-			if str(province.get("owner", "")) == player_id and bool(province.get("capital", false)):
-				capital_id = str(province.get("id", ""))
-				break
-	if capital_id.is_empty():
-		return
-	armies.append({"id":1,"unit_id":"infantry","name":"1-я армия","owner":player_id,"strength":100.0,"morale":72,"supplied":true,"location":capital_id,"destination":"","movement_progress":0})
-	armies.append({"id":2,"unit_id":"infantry","name":"2-я армия","owner":player_id,"strength":85.0,"morale":68,"supplied":true,"location":capital_id,"destination":"","movement_progress":0})
+	for nation_value in state.get("provinces", []):
+		if typeof(nation_value) != TYPE_DICTIONARY:
+			continue
+		var province: Dictionary = nation_value
+		var owner := str(province.get("owner", ""))
+		if owner.is_empty() or not bool(province.get("capital", false)):
+			continue
+		var count := 2 if owner == player_id else 1
+		for unit_index in range(count):
+			var army_id := int(state.get("next_army_id", 1))
+			var strength := 100.0 if unit_index == 0 else 82.0
+			armies.append({"id":army_id,"unit_id":"infantry","name":("1-я армия" if unit_index == 0 else "2-я армия") if owner == player_id else "Армия обороны","owner":owner,"strength":strength,"morale":72 if owner == player_id else 64,"supplied":true,"location":str(province.get("id", "")),"destination":"","movement_progress":0})
+			state["next_army_id"] = army_id + 1
 	state["armies"] = armies
-	state["next_army_id"] = 3
 	state["army_count"] = armies.size()
 
 static func process_month(state: Dictionary, _data: Dictionary) -> void:
@@ -46,6 +47,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		var destination := str(army.get("destination", ""))
 		if destination.is_empty() or float(army.get("strength", 0.0)) <= 0.0:
 			continue
+		var army_owner := str(army.get("owner", state.get("player_id", "")))
 		var current := str(army.get("location", ""))
 		if not _are_adjacent(current, destination):
 			army["destination"] = ""
@@ -58,9 +60,8 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 			army["destination"] = ""
 			continue
 		var owner := str(target.get("owner", ""))
-		var player_id := str(state.get("player_id", ""))
-		if owner != player_id:
-			if not _is_at_war(state, owner):
+		if owner != army_owner:
+			if not _countries_at_war(state, army_owner, owner):
 				army["destination"] = ""
 				army["movement_progress"] = 0
 				continue
@@ -69,12 +70,15 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 			var battle := resolve_battle(attack, defense)
 			army["strength"] = maxf(0.0, float(army["strength"]) * (1.0 - float(battle.get("attacker_losses", 0.1))))
 			if str(battle.get("winner", "defender")) == "attacker":
-				target["owner"] = player_id
+				target["owner"] = army_owner
 				target["garrison"] = maxf(20.0, float(target.get("garrison", 70.0)) * (1.0 - float(battle.get("defender_losses", 0.2))))
 				army["location"] = destination
 				army["destination"] = ""
-				state["prestige"] = int(state.get("prestige", 0)) + 3
-				state["last_military_report"] = "Захвачена провинция: %s." % str(target.get("name", destination))
+				if army_owner == str(state.get("player_id", "")):
+					state["prestige"] = int(state.get("prestige", 0)) + 3
+					state["last_military_report"] = "Захвачена провинция: %s." % str(target.get("name", destination))
+				else:
+					state["last_military_report"] = "Противник захватил провинцию: %s." % str(target.get("name", destination))
 			else:
 				army["destination"] = ""
 				state["last_military_report"] = "Атака на провинцию %s отбита." % str(target.get("name", destination))
@@ -134,11 +138,15 @@ static func _write_province(state: Dictionary, updated: Dictionary) -> void:
 			break
 	state["provinces"] = provinces
 
-static func _is_at_war(state: Dictionary, target_id: String) -> bool:
+static func _countries_at_war(state: Dictionary, first_id: String, second_id: String) -> bool:
+	var player_id := str(state.get("player_id", ""))
+	var other_id := second_id if first_id == player_id else first_id
+	if first_id != player_id and second_id != player_id:
+		return false
 	for relation_value in state.get("relations", []):
 		if typeof(relation_value) == TYPE_DICTIONARY:
 			var relation: Dictionary = relation_value
-			if str(relation.get("id", "")) == target_id:
+			if str(relation.get("id", "")) == other_id:
 				return str(relation.get("status", "peace")) == "war"
 	return false
 
