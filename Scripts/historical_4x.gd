@@ -227,6 +227,30 @@ func move_army(army_id: int, destination_province_id: String) -> bool:
 		campaign_changed.emit()
 	return result
 
+func movement_targets(army_id: int) -> Array:
+	var army: Dictionary = {}
+	for army_value in state.get("armies", []):
+		if typeof(army_value) == TYPE_DICTIONARY and int(army_value.get("id", -1)) == army_id:
+			army = army_value
+			break
+	if army.is_empty():
+		return []
+	var current := str(army.get("location", ""))
+	var result: Array = []
+	for target_id in MILITARY_SCRIPT.ADJACENCY.get(current, []):
+		for province_value in state.get("provinces", []):
+			if typeof(province_value) != TYPE_DICTIONARY or str(province_value.get("id", "")) != str(target_id):
+				continue
+			var owner := str(province_value.get("owner", ""))
+			var allowed := owner == str(state.get("player_id", ""))
+			for relation in state.get("relations", []):
+				if str(relation.get("id", "")) == owner and str(relation.get("status", "peace")) == "war":
+					allowed = true
+			if allowed:
+				result.append(province_value)
+			break
+	return result
+
 func start_siege(province_id: String) -> bool:
 	var result := MILITARY_SCRIPT.start_siege(state, province_id)
 	if result:
