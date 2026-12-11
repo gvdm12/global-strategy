@@ -132,6 +132,8 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		"factions": {"nobility": 35.0, "merchants": 30.0, "people": 35.0},
 		"national_spirit": "national_unity",
 		"government_form": "parliamentary",
+		"government_change_cooldown": 0,
+		"state_control": 45.0,
 		"national_spirit_choices": [],
 		"fired_events": [],
 		"pending_event": {},
@@ -271,18 +273,39 @@ func resolve_event(option_index: int) -> bool:
 	return result
 
 func set_government_form(value: String) -> bool:
-	if not ["parliamentary", "authoritarian", "technocratic"].has(value):
+	if not initialized or not ["parliamentary", "authoritarian", "technocratic"].has(value):
 		return false
+	if str(state.get("government_form", "parliamentary")) == value or int(state.get("government_change_cooldown", 0)) > 0:
+		return false
+	var previous := str(state.get("government_form", "parliamentary"))
 	state["government_form"] = value
+	state["government_change_cooldown"] = 6
+	var factions: Dictionary = state.get("factions", {}).duplicate(true)
 	match value:
 		"parliamentary":
-			state["factions"]["people"] = float(state["factions"].get("people", 35.0)) + 5.0
+			factions["people"] = float(factions.get("people", 35.0)) + 5.0
+			state["government_trust"] = mini(100, int(state.get("government_trust", 50)) + 3)
 		"authoritarian":
-			state["factions"]["nobility"] = float(state["factions"].get("nobility", 35.0)) + 5.0
+			factions["nobility"] = float(factions.get("nobility", 35.0)) + 5.0
+			state["state_control"] = clampf(float(state.get("state_control", 45.0)) + 12.0, 0.0, 100.0)
+			state["happiness"] = maxi(0, int(state.get("happiness", 55)) - 3)
 		"technocratic":
+			factions["merchants"] = float(factions.get("merchants", 30.0)) + 5.0
 			state["science"] = float(state.get("science", 4.0)) + 1.0
+	state["factions"] = factions
+	var news: Array = state.get("world_news", [])
+	news.push_front({"turn":int(state.get("turn", 1)),"year":int(state.get("year", 1936)),"month":int(state.get("month", 1)),"category":"politics","headline":"Изменено государственное устройство","body":"Форма правления изменена: %s → %s. Следующая смена возможна через шесть месяцев." % [previous, value]})
+	state["world_news"] = news.slice(0, 60)
 	campaign_changed.emit()
 	return true
+
+func resolve_social_tension(action: String) -> bool:
+	if not initialized:
+		return false
+	var result := POLITICS_SCRIPT.resolve_social_tension(state, action)
+	if result:
+		campaign_changed.emit()
+	return result
 
 func set_difficulty(value: String) -> bool:
 	if not ["easy", "normal", "hard"].has(value):

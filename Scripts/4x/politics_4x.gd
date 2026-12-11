@@ -12,6 +12,15 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	var food_modifier := 0.0
 	var defense_modifier := 0.0
 	var social_modifier := 0.0
+	var state_control := clampf(float(state.get("state_control", 45.0)), 0.0, 100.0)
+	var cooldown := maxi(0, int(state.get("government_change_cooldown", 0)))
+	if cooldown > 0:
+		state["government_change_cooldown"] = cooldown - 1
+	if state_control >= 75.0:
+		stability = mini(3, stability + 1)
+		happiness = maxi(0, happiness - 1)
+	elif state_control <= 20.0:
+		trust = maxi(0, trust - 1)
 
 	# Laws have persistent monthly effects and political trade-offs.
 	for law_id in laws:
@@ -94,6 +103,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	state["stability"] = clampi(stability, -3, 3)
 	state["happiness"] = clampi(happiness, 0, 100)
 	state["government_trust"] = clampi(trust, 0, 100)
+	state["state_control"] = state_control
 	state["law_modifiers"] = {
 		"gold":gold_modifier,"science":science_modifier,"food":food_modifier,
 		"defense":defense_modifier,"social":social_modifier
@@ -123,4 +133,41 @@ static func toggle_law(state: Dictionary, law_id: String, data: Dictionary) -> b
 		factions[faction] = minf(100.0, float(factions.get(faction, 0.0)) + 3.0)
 		state["factions"] = factions
 	state["active_laws"] = active
+	return true
+
+
+static func resolve_social_tension(state: Dictionary, action: String) -> bool:
+	var specs := {
+		"dialogue": {"cost":8.0,"unrest":8.0,"happiness":3,"trust":4,"stability":0,"control":-3.0,"headline":"Начат общественный диалог","body":"Правительство открыло переговоры с представителями регионов."},
+		"social_package": {"cost":18.0,"unrest":14.0,"happiness":5,"trust":2,"stability":1,"control":0.0,"headline":"Принят социальный пакет","body":"Дополнительные средства направлены на поддержку населения и снижение напряжённости."},
+		"administrative_reform": {"cost":12.0,"unrest":5.0,"happiness":1,"trust":6,"stability":1,"control":4.0,"headline":"Проведена административная реформа","body":"Государственные учреждения обновлены, а управление регионами стало эффективнее."}
+	}
+	if not specs.has(action):
+		return false
+	var spec: Dictionary = specs[action]
+	var resources: Dictionary = state.get("resources", {})
+	if float(resources.get("gold", 0.0)) < float(spec["cost"]):
+		return false
+	resources["gold"] = float(resources.get("gold", 0.0)) - float(spec["cost"])
+	state["resources"] = resources
+	state["happiness"] = clampi(int(state.get("happiness", 55)) + int(spec["happiness"]), 0, 100)
+	state["government_trust"] = clampi(int(state.get("government_trust", 50)) + int(spec["trust"]), 0, 100)
+	state["stability"] = clampi(int(state.get("stability", 0)) + int(spec["stability"]), -3, 3)
+	state["state_control"] = clampf(float(state.get("state_control", 45.0)) + float(spec["control"]), 0.0, 100.0)
+	var provinces: Array = state.get("provinces", [])
+	var player_id := str(state.get("player_id", ""))
+	for index in range(provinces.size()):
+		if typeof(provinces[index]) != TYPE_DICTIONARY:
+			continue
+		var province: Dictionary = provinces[index]
+		if str(province.get("owner", "")) != player_id:
+			continue
+		var current_unrest := float(province.get("unrest", 100.0 - float(province.get("happiness", state.get("happiness", 55)))))
+		province["unrest"] = clampf(current_unrest - float(spec["unrest"]), 0.0, 100.0)
+		province["happiness"] = clampf(float(province.get("happiness", state["happiness"])) + float(spec["happiness"]) * 0.5, 0.0, 100.0)
+		provinces[index] = province
+	state["provinces"] = provinces
+	var news: Array = state.get("world_news", [])
+	news.push_front({"turn":int(state.get("turn", 1)),"year":int(state.get("year", 1936)),"month":int(state.get("month", 1)),"category":"politics","headline":str(spec["headline"]),"body":str(spec["body"])})
+	state["world_news"] = news.slice(0, 60)
 	return true
