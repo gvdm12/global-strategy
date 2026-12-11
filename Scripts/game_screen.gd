@@ -503,8 +503,6 @@ func _build_historical_4x() -> void:
 		tech_button.pressed.connect(_start_4x_research.bind(str(tech.get("id", ""))))
 		research.add_child(tech_button)
 		tech_count += 1
-		if tech_count >= 4:
-			break
 	var politics := _card("ЗАКОНЫ И ФРАКЦИИ")
 	var factions: Dictionary = campaign.get("factions", {})
 	politics.add_child(_label("Знать: %.0f%%  •  Купцы: %.0f%%  •  Народ: %.0f%%" % [float(factions.get("nobility", 0.0)), float(factions.get("merchants", 0.0)), float(factions.get("people", 0.0))], 10, "#c7d0c8"))
@@ -516,8 +514,6 @@ func _build_historical_4x() -> void:
 		law_button.pressed.connect(_toggle_4x_law.bind(law_id))
 		politics.add_child(law_button)
 		law_count += 1
-		if law_count >= 5:
-			break
 	var diplomacy := _card("ДИПЛОМАТИЯ")
 	for relation in campaign.get("relations", []):
 		if typeof(relation) != TYPE_DICTIONARY:
@@ -564,8 +560,6 @@ func _build_historical_4x() -> void:
 		unit_button.pressed.connect(_recruit_4x_unit.bind(str(unit.get("id", ""))))
 		army.add_child(unit_button)
 		unit_count += 1
-		if unit_count >= 4:
-			break
 	var movement := _card("ПЕРЕДВИЖЕНИЕ АРМИЙ ПО ПРОВИНЦИЯМ")
 	movement.add_child(_label("Армии перемещаются только в соседние провинции. Для входа на чужую территорию требуется состояние войны. Бой и смена владельца разрешаются при завершении месячного хода.", 10, "#aebfbd"))
 	var campaign_armies: Array = campaign.get("armies", [])
