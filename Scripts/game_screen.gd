@@ -590,6 +590,38 @@ func _build_historical_4x() -> void:
 			var peace_button := _button("Переговоры о мире и территориях: " + relation_name)
 			peace_button.pressed.connect(_offer_4x_peace.bind(target_id))
 			diplomacy.add_child(peace_button)
+	var society := _card("НАСЕЛЕНИЕ И ВНУТРЕННЯЯ СТАБИЛЬНОСТЬ")
+	var average_happiness := float(campaign.get("happiness", 55.0))
+	var national_unrest := float(campaign.get("national_unrest", 45.0))
+	society.add_child(_label("Население: %.2f млн • счастье: %.1f/100 • недовольство: %.1f/100" % [float(campaign.get("population", 0.0)), average_happiness, national_unrest], 10, "#e4e9e1"))
+	society.add_child(_label("Протесты: %d • беспорядки: %d • повстанческие провинции: %d" % [int(campaign.get("active_protests", 0)), int(campaign.get("active_riots", 0)), int(campaign.get("rebel_provinces", 0))], 10, "#e5c98d"))
+	society.add_child(_label(str(campaign.get("last_social_report", "Социальная статистика появится после первого месячного хода.")), 9, "#aebfbd"))
+	var emergent_states: Array = campaign.get("emergent_states", [])
+	if not emergent_states.is_empty():
+		society.add_child(_label("НОВЫЕ НЕЗАВИСИМЫЕ ГОСУДАРСТВА", 10, "#e8d5a5"))
+		for emergent_value in emergent_states:
+			if typeof(emergent_value) == TYPE_DICTIONARY:
+				var emergent: Dictionary = emergent_value
+				society.add_child(_label("• %s — %s" % [str(emergent.get("name", emergent.get("id", "Новое государство"))), str(emergent.get("government", "Республика"))], 9, "#c7d0c8"))
+	var province_society_count := 0
+	for province_value in campaign.get("provinces", []):
+		if typeof(province_value) != TYPE_DICTIONARY:
+			continue
+		var social_province: Dictionary = province_value
+		if str(social_province.get("owner", "")) != str(campaign.get("player_id", "")):
+			continue
+		var civil_state := str(social_province.get("civil_unrest_state", "calm"))
+		var civil_label := "Спокойно"
+		if civil_state == "protest":
+			civil_label = "Протесты"
+		elif civil_state == "riot":
+			civil_label = "Беспорядки"
+		elif civil_state == "rebellion":
+			civil_label = "Восстание"
+		society.add_child(_label("%s • счастье %.0f • недовольство %.0f • %s" % [str(social_province.get("name", social_province.get("id", "Провинция"))), float(social_province.get("happiness", average_happiness)), float(social_province.get("unrest", 0.0)), civil_label], 9, "#c7d0c8"))
+		province_society_count += 1
+		if province_society_count >= 8:
+			break
 	var news_card := _card("МИРОВЫЕ НОВОСТИ")
 	var world_news: Array = campaign.get("world_news", [])
 	if world_news.is_empty():
