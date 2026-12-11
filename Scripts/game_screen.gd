@@ -478,9 +478,21 @@ func _build_historical_4x() -> void:
 			continue
 		var relation_name := str(relation.get("name", ""))
 		diplomacy.add_child(_label("%s  •  %s  •  доверие %d" % [relation_name, str(relation.get("status", "peace")), int(relation.get("trust", 50))], 10, "#c7d0c8"))
+		var target_id := str(relation.get("id", ""))
 		var trade_button := _button("Торговое соглашение: " + relation_name)
-		trade_button.pressed.connect(_diplomacy_4x_action.bind(str(relation.get("id", "")), "trade"))
+		trade_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "trade"))
 		diplomacy.add_child(trade_button)
+		var alliance_button := _button("Предложить союз: " + relation_name)
+		alliance_button.disabled = int(relation.get("trust", 50)) < 60 or str(relation.get("status", "peace")) != "peace"
+		alliance_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "alliance"))
+		diplomacy.add_child(alliance_button)
+		var war_button := _button("Объявить войну: " + relation_name)
+		war_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "war"))
+		diplomacy.add_child(war_button)
+		if str(relation.get("status", "peace")) == "war":
+			var peace_button := _button("Предложить мир: " + relation_name)
+			peace_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "peace"))
+			diplomacy.add_child(peace_button)
 	var army := _card("ВОЕННЫЕ СИЛЫ")
 	var unit_count := 0
 	for unit in Historical4X.data.get("units", []):
