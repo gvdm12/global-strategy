@@ -140,12 +140,12 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		for key in support.keys():
 			support[key] = roundf(float(support[key]) * 100.0 / total)
 	state["factions"] = support
-	_process_faction_politics(state, support)
 	state["stability"] = clampi(stability, -3, 3)
 	state["happiness"] = clampi(happiness, 0, 100)
 	state["government_trust"] = clampi(trust, 0, 100)
 	state_control = clampf(state_control + control_modifier, 0.0, 100.0)
 	state["state_control"] = state_control
+	_process_faction_politics(state, support)
 	state["law_modifiers"] = {
 		"gold":gold_modifier,"science":science_modifier,"food":food_modifier,
 		"defense":defense_modifier,"social":social_modifier,
