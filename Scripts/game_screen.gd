@@ -678,7 +678,7 @@ func _build_regions() -> void:
 	var province_card := _card(str(region.get("name", "Провинция")).to_upper())
 	province_card.add_child(_label("Страна происхождения: %s" % str(region.get("map_country", "неизвестно")), 10, "#aebfbd"))
 	province_card.add_child(_label("Текущий владелец: %s" % str(region.get("owner_name", "неизвестно")), 12, "#d9c58f"))
-	province_card.add_child(_label("Население: %s  •  Города в базе: %d" % [_format_number(roundi(_number_or(region.get("population", 0), 0.0))), roundi(_number_or(region.get("city_count", 0), 0.0))], 11, "#e4e9e1"))
+	province_card.add_child(_label("Площадь: %.0f км²  •  Население: %s  •  Городов: %d" % [_number_or(region.get("area_km2", 0), 0.0), _format_number(roundi(_number_or(region.get("population", 0), 0.0))), roundi(_number_or(region.get("city_count", 0), 0.0))], 10, "#e4e9e1"))
 	province_card.add_child(_label("Развитие %d  •  Промышленность %d  •  Инфраструктура %d" % [
 		roundi(_number_or(region.get("development", 0), 0.0)),
 		roundi(_number_or(region.get("industry", 0), 0.0)),
