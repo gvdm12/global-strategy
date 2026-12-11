@@ -121,6 +121,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 			if str(province.get("owner", "")) == replaced_id:
 				province["owner"] = player_id
 	initialized = true
+	MILITARY_SCRIPT.initialize_armies(state)
 	_sync_player_provinces()
 	campaign_changed.emit()
 
@@ -220,6 +221,12 @@ func set_difficulty(value: String) -> bool:
 	campaign_changed.emit()
 	return true
 
+func move_army(army_id: int, destination_province_id: String) -> bool:
+	var result := MILITARY_SCRIPT.order_move(state, army_id, destination_province_id)
+	if result:
+		campaign_changed.emit()
+	return result
+
 func start_siege(province_id: String) -> bool:
 	var result := MILITARY_SCRIPT.start_siege(state, province_id)
 	if result:
@@ -267,5 +274,7 @@ func from_dictionary(payload: Dictionary) -> void:
 	if initialized:
 		if data.is_empty():
 			_load_data()
+		if state.get("armies", []).is_empty():
+			MILITARY_SCRIPT.initialize_armies(state)
 		_sync_player_provinces()
 		campaign_changed.emit()
