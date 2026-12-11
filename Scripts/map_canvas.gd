@@ -4,6 +4,7 @@ signal country_selected(country_name: String)
 signal regions_loaded(country_name: String, regions: Array)
 signal region_selected(region_id: String, region_name: String)
 signal empty_space_clicked
+signal historical_province_selected(province_id: String, province_name: String)
 
 const DATA_PATH := "res://Data/world_countries.txt"
 const CITIES_PATH := "res://Data/world_cities.json"
@@ -53,6 +54,20 @@ var region_features: Array = []
 var region_borders: Array = []
 var province_fill_shapes: Array[Dictionary] = []
 var game_state: Node
+var historical_province_shapes: Array[Dictionary] = []
+var selected_historical_province_id := ""
+
+const HISTORICAL_ISO3 := {"DEU":"DEU","FRA":"FRA","GBR":"GBR","ITA":"ITA","POL":"POL","SOV":"RUS","USA":"USA","JPN":"JPN"}
+const HISTORICAL_PROVINCE_CENTERS := {
+	"P01":Vector2(13.4,52.5), "P02":Vector2(11.5,48.8), "P03":Vector2(7.5,50.0), "P04":Vector2(13.3,51.0), "P05":Vector2(21.0,54.5),
+	"P06":Vector2(2.35,48.85), "P07":Vector2(0.0,49.0), "P08":Vector2(-3.0,48.0), "P09":Vector2(0.0,44.0), "P10":Vector2(6.0,43.5),
+	"P11":Vector2(-0.1,51.5), "P12":Vector2(-4.2,56.0), "P13":Vector2(-3.5,52.5), "P14":Vector2(-1.5,52.5), "P15":Vector2(-2.5,54.5),
+	"P16":Vector2(12.5,41.9), "P17":Vector2(9.5,45.5), "P18":Vector2(12.3,45.4), "P19":Vector2(11.0,43.0), "P20":Vector2(14.0,37.5),
+	"P21":Vector2(21.0,52.2), "P22":Vector2(16.9,52.4), "P23":Vector2(19.9,50.0), "P24":Vector2(22.6,51.2), "P25":Vector2(18.0,54.0),
+	"P26":Vector2(37.6,55.7), "P27":Vector2(30.3,59.9), "P28":Vector2(31.0,49.0), "P29":Vector2(28.0,53.0), "P30":Vector2(44.0,43.0),
+	"P31":Vector2(-77.0,38.9), "P32":Vector2(-74.0,40.7), "P33":Vector2(-120.0,37.0), "P34":Vector2(-99.0,31.0), "P35":Vector2(-89.0,40.0),
+	"P36":Vector2(139.7,35.7), "P37":Vector2(135.5,34.7), "P38":Vector2(142.5,43.0), "P39":Vector2(130.7,32.5), "P40":Vector2(133.0,34.5)
+}
 
 func _number_or(value: Variant, fallback: float) -> float:
 	var value_type := typeof(value)
@@ -99,7 +114,10 @@ func _ready() -> void:
 	_load_profile_metrics()
 	if game_state != null and not game_state.state_changed.is_connected(_refresh_map_metrics):
 		game_state.state_changed.connect(_refresh_map_metrics)
+	if not Historical4X.campaign_changed.is_connected(_refresh_historical_province_shapes):
+		Historical4X.campaign_changed.connect(_refresh_historical_province_shapes)
 	call_deferred("_create_cached_map")
+	call_deferred("_refresh_historical_province_shapes")
 
 func _load_country_data() -> void:
 	if not FileAccess.file_exists(DATA_PATH):
@@ -716,6 +734,7 @@ func _draw() -> void:
 	draw_texture_rect(map_texture, Rect2(transform_origin, transformed_size), false)
 
 	draw_set_transform(transform_origin, 0.0, Vector2.ONE * map_scale)
+	_draw_historical_province_overlay(map_size, map_scale)
 	if selected_country != "":
 		var selected_shape = _get_country_shape(selected_country)
 		if not selected_shape.is_empty():
@@ -732,6 +751,137 @@ func _draw() -> void:
 	_draw_place_labels(map_size, transform_origin)
 	_draw_army_markers(map_size, transform_origin)
 
+
+
+func _refresh_historical_province_shapes() -> void:
+	historical_province_shapes.clear()
+	if not Historical4X.initialized:
+		queue_redraw()
+		return
+	var scenario_provinces: Array = Historical4X.state.get("provinces", [])
+	var by_owner: Dictionary = {}
+	for province_value in scenario_provinces:
+		if typeof(province_value) != TYPE_DICTIONARY:
+			continue
+		var province: Dictionary = province_value
+		var owner := str(province.get("owner", ""))
+		if not by_owner.has(owner):
+			by_owner[owner] = []
+		by_owner[owner].append(province)
+	for owner_id in by_owner.keys():
+		var iso3 := str(HISTORICAL_ISO3.get(str(owner_id), ""))
+		if iso3.is_empty():
+			continue
+		var map_country := ""
+		for map_name in country_iso3_by_map_name.keys():
+			if str(country_iso3_by_map_name[map_name]) == iso3:
+				map_country = str(map_name)
+				break
+		if map_country.is_empty():
+			continue
+		var country_polygons: Array[PackedVector2Array] = []
+		var country_bounds := Rect2()
+		var has_bounds := false
+		for country_shape in country_shapes:
+			if str(country_shape.get("name", "")) != map_country:
+				continue
+			var points: PackedVector2Array = country_shape.get("points", PackedVector2Array())
+			if points.size() < 3:
+				continue
+			country_polygons.append(points)
+			var bounds: Rect2 = country_shape.get("bounds", Rect2())
+			if not has_bounds:
+				country_bounds = bounds
+				has_bounds = true
+			else:
+				country_bounds = country_bounds.merge(bounds)
+		if country_polygons.is_empty() or not has_bounds:
+			continue
+		var country_provinces: Array = by_owner[owner_id]
+		for province_value in country_provinces:
+			var province: Dictionary = province_value
+			var province_id := str(province.get("id", ""))
+			if not HISTORICAL_PROVINCE_CENTERS.has(province_id):
+				continue
+			var center: Vector2 = HISTORICAL_PROVINCE_CENTERS[province_id]
+			var cell := PackedVector2Array([
+				Vector2(country_bounds.position.x - 2.0, country_bounds.position.y - 2.0),
+				Vector2(country_bounds.end.x + 2.0, country_bounds.position.y - 2.0),
+				Vector2(country_bounds.end.x + 2.0, country_bounds.end.y + 2.0),
+				Vector2(country_bounds.position.x - 2.0, country_bounds.end.y + 2.0)
+			])
+			for other_value in country_provinces:
+				var other: Dictionary = other_value
+				var other_id := str(other.get("id", ""))
+				if other_id == province_id or not HISTORICAL_PROVINCE_CENTERS.has(other_id):
+					continue
+				var other_center: Vector2 = HISTORICAL_PROVINCE_CENTERS[other_id]
+				var normal := other_center - center
+				var midpoint := (center + other_center) * 0.5
+				cell = _clip_polygon_to_half_plane(cell, midpoint, normal)
+				if cell.size() < 3:
+					break
+			if cell.size() < 3:
+				continue
+			var clipped_polygons: Array[PackedVector2Array] = []
+			for country_polygon in country_polygons:
+				var intersections := Geometry2D.intersect_polygons(country_polygon, cell)
+				for intersection in intersections:
+					if intersection.size() >= 3:
+						clipped_polygons.append(intersection)
+			if not clipped_polygons.is_empty():
+				historical_province_shapes.append({
+					"id":province_id,
+					"name":str(province.get("name", province_id)),
+					"owner":str(province.get("owner", "")),
+					"map_country":map_country,
+					"polygons":clipped_polygons
+				})
+	queue_redraw()
+
+func _clip_polygon_to_half_plane(polygon: PackedVector2Array, midpoint: Vector2, normal: Vector2) -> PackedVector2Array:
+	var output := PackedVector2Array()
+	if polygon.size() < 3:
+		return output
+	for index in range(polygon.size()):
+		var current: Vector2 = polygon[index]
+		var following: Vector2 = polygon[(index + 1) % polygon.size()]
+		var current_distance := (current - midpoint).dot(normal)
+		var following_distance := (following - midpoint).dot(normal)
+		var current_inside := current_distance <= 0.0001
+		var following_inside := following_distance <= 0.0001
+		if current_inside:
+			output.append(current)
+		if current_inside != following_inside:
+			var denominator := current_distance - following_distance
+			if absf(denominator) > 0.000001:
+				var weight := current_distance / denominator
+				output.append(current.lerp(following, weight))
+	return output
+
+func _draw_historical_province_overlay(map_size: Vector2, map_scale: float) -> void:
+	if historical_province_shapes.is_empty():
+		return
+	var player_id := str(Historical4X.state.get("player_id", ""))
+	for feature in historical_province_shapes:
+		var owner := str(feature.get("owner", ""))
+		var hue := posmod(hash(owner), 360) / 360.0
+		var fill := Color.from_hsv(hue, 0.42, 0.86, 0.19)
+		if owner == player_id:
+			fill = Color("#d7b76b", 0.23)
+		var outline := Color("#e8e0cb", 0.88)
+		if str(feature.get("id", "")) == selected_historical_province_id:
+			outline = Color("#fff0ad", 1.0)
+		for polygon_value in feature.get("polygons", []):
+			if not polygon_value is PackedVector2Array or polygon_value.size() < 3:
+				continue
+			var screen_points := PackedVector2Array()
+			for point in polygon_value:
+				screen_points.append(Vector2((point.x + 180.0) / 360.0 * map_size.x, (90.0 - point.y) / 180.0 * map_size.y))
+			draw_colored_polygon(screen_points, fill)
+			var border := screen_points.duplicate()
+			border.append(border[0])
+			draw_polyline(border, outline, 1.25 / maxf(0.5, map_scale), true)
 
 func _draw_army_markers(map_size: Vector2, transform_origin: Vector2) -> void:
 	if game_state == null or game_state.country_state == null:
@@ -993,6 +1143,14 @@ func _select_country_at(mouse_position: Vector2) -> void:
 		local_point.x / map_size.x * 360.0 - 180.0,
 		90.0 - local_point.y / map_size.y * 180.0
 	)
+	for province_value in historical_province_shapes:
+		var province_feature: Dictionary = province_value
+		for polygon_value in province_feature.get("polygons", []):
+			if polygon_value is PackedVector2Array and Geometry2D.is_point_in_polygon(geographic_point, polygon_value):
+				selected_historical_province_id = str(province_feature.get("id", ""))
+				historical_province_selected.emit(selected_historical_province_id, str(province_feature.get("name", "Провинция")))
+				queue_redraw()
+				return
 	if not region_features.is_empty():
 		for region_value in region_features:
 			if typeof(region_value) != TYPE_DICTIONARY:
