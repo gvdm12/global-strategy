@@ -319,7 +319,8 @@ static func _hold_election(state: Dictionary, headline: String) -> void:
 	var previous := str(state.get("ruling_faction", "people"))
 	state["ruling_faction"] = winner
 	_elect_parliament(state)
-	state["political_leader"] = _faction_leader_title(winner)
+	var elected_parliament: Dictionary = state.get("parliament", {})
+	state["political_leader"] = _party_name(str(elected_parliament.get("ruling_party", "social_democrats")))
 	if previous != winner:
 		state["government_trust"] = mini(100, int(state.get("government_trust", 50)) + 3)
 		_push_political_news(state, headline, "По итогам голосования большинство получила фракция «%s». Сформирован новый кабинет." % _faction_leader_title(winner))
