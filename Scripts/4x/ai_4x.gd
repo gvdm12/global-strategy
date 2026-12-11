@@ -214,6 +214,95 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		if ai_faction_total > 0.0:
 			for faction_id in ["people", "merchants", "nobility"]:
 				ai_factions[faction_id] = roundf(float(ai_factions[faction_id]) * 100.0 / ai_faction_total)
+		var ai_party_weights := {
+			"social_democrats":{"people":0.82,"merchants":0.18,"nobility":0.05},
+			"liberals":{"people":0.28,"merchants":0.82,"nobility":0.12},
+			"conservatives":{"people":0.12,"merchants":0.28,"nobility":0.82},
+			"nationalists":{"people":0.32,"merchants":0.18,"nobility":0.72},
+			"agrarians":{"people":0.58,"merchants":0.08,"nobility":0.42}
+		}
+		var ai_party_support: Dictionary = {}
+		var ai_party_total := 0.0
+		for party_id in ai_party_weights.keys():
+			var weights: Dictionary = ai_party_weights[party_id]
+			var score := float(ai_factions.get("people", 35.0)) * float(weights["people"]) + float(ai_factions.get("merchants", 30.0)) * float(weights["merchants"]) + float(ai_factions.get("nobility", 35.0)) * float(weights["nobility"])
+			ai_party_support[party_id] = maxf(0.1, score)
+			ai_party_total += maxf(0.1, score)
+		for party_id in ai_party_support.keys():
+			ai_party_support[party_id] = roundf(float(ai_party_support[party_id]) * 100.0 / maxf(1.0, ai_party_total))
+		var ai_parliament: Dictionary = relation.get("ai_parliament", {})
+		var ai_ruling_party := str(relation.get("ai_ruling_party", "social_democrats"))
+		var ai_seats: Dictionary = {}
+		var ai_seat_total := 0
+		for party_id in ai_party_support.keys():
+			ai_seats[party_id] = roundi(float(ai_party_support[party_id]))
+			ai_seat_total += int(ai_seats[party_id])
+		if ai_seat_total != 100:
+			var largest_ai_party := "social_democrats"
+			for party_id in ai_seats.keys():
+				if int(ai_seats[party_id]) > int(ai_seats.get(largest_ai_party, 0)):
+					largest_ai_party = str(party_id)
+			ai_seats[largest_ai_party] = maxi(0, int(ai_seats[largest_ai_party]) + 100 - ai_seat_total)
+		if ai_election_countdown == 0:
+			var election_party := "social_democrats"
+			for party_id in ai_party_support.keys():
+				if float(ai_party_support[party_id]) > float(ai_party_support.get(election_party, 0.0)):
+					election_party = str(party_id)
+			ai_ruling_party = election_party
+			var ai_coalition: Array = [election_party]
+			var coalition_seats := int(ai_seats.get(election_party, 0))
+			if coalition_seats < 51:
+				var partner := ""
+				var partner_support := -1.0
+				for party_id in ai_party_support.keys():
+					if ai_coalition.has(party_id):
+						continue
+					if float(ai_party_support[party_id]) > partner_support:
+						partner_support = float(ai_party_support[party_id])
+						partner = str(party_id)
+				if not partner.is_empty():
+					ai_coalition.append(partner)
+					coalition_seats += int(ai_seats.get(partner, 0))
+			ai_parliament = {"party_support":ai_party_support,"seats":ai_seats,"ruling_party":ai_ruling_party,"coalition":ai_coalition,"majority_seats":coalition_seats,"opposition_seats":maxi(0,100-coalition_seats),"last_election_turn":turn}
+			action += " • парламентские выборы: " + election_party
+		else:
+			var ai_coalition_current: Array = ai_parliament.get("coalition", [ai_ruling_party])
+			if ai_parliament.is_empty():
+				ai_ruling_party = "social_democrats"
+				for party_id in ai_party_support.keys():
+					if float(ai_party_support[party_id]) > float(ai_party_support.get(ai_ruling_party, 0.0)):
+						ai_ruling_party = str(party_id)
+				ai_coalition_current = [ai_ruling_party]
+				var initial_partner := ""
+				var initial_partner_support := -1.0
+				for party_id in ai_party_support.keys():
+					if ai_coalition_current.has(party_id):
+						continue
+					if float(ai_party_support[party_id]) > initial_partner_support:
+						initial_partner_support = float(ai_party_support[party_id])
+						initial_partner = str(party_id)
+				if not initial_partner.is_empty():
+					ai_coalition_current.append(initial_partner)
+			var ai_majority := 0
+			for party_id in ai_coalition_current:
+				ai_majority += int(ai_seats.get(str(party_id), 0))
+			ai_parliament = {"party_support":ai_party_support,"seats":ai_seats,"ruling_party":ai_ruling_party,"coalition":ai_coalition_current,"majority_seats":ai_majority,"opposition_seats":maxi(0,100-ai_majority),"last_election_turn":int(ai_parliament.get("last_election_turn", 1))}
+		var ai_cabinet: Dictionary = relation.get("ai_cabinet", {})
+		if ai_cabinet.is_empty() or turn % 24 == 0:
+			var cabinet_party := ai_ruling_party
+			var cabinet_skill := 3 if treasury > 60.0 else (2 if treasury > 25.0 else 1)
+			ai_cabinet = {
+				"economy":{"party":cabinet_party,"skill":cabinet_skill},
+				"interior":{"party":cabinet_party,"skill":2 if ai_unrest > 55.0 else cabinet_skill},
+				"foreign":{"party":cabinet_party,"skill":2},
+				"defense":{"party":cabinet_party,"skill":3 if status == "war" else 2}
+			}
+			action += " • обновлён кабинет министров"
+		treasury += float(ai_cabinet.get("economy", {}).get("skill", 0)) * 0.12
+		ai_unrest = maxf(0.0, ai_unrest - float(ai_cabinet.get("interior", {}).get("skill", 0)) * 0.08)
+		ai_happiness = clampf(100.0 - ai_unrest, 0.0, 100.0)
+		science += float(ai_cabinet.get("foreign", {}).get("skill", 0)) * 0.025
+		power += float(ai_cabinet.get("defense", {}).get("skill", 0)) * 0.015
 		if ai_election_countdown == 0:
 			var election_winner := "people"
 			for faction_id in ["merchants", "nobility"]:
@@ -266,6 +355,10 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		relation["ai_ruling_faction"] = ai_ruling_faction
 		relation["ai_months_to_election"] = ai_election_countdown
 		relation["ai_political_leader"] = "Народная коалиция" if ai_ruling_faction == "people" else ("Технократическая коалиция" if ai_ruling_faction == "merchants" else "Кабинет знати")
+		relation["ai_party_support"] = ai_party_support
+		relation["ai_parliament"] = ai_parliament
+		relation["ai_ruling_party"] = ai_ruling_party
+		relation["ai_cabinet"] = ai_cabinet
 		relation["ai_food"] = food_stock
 		relation["ai_industry"] = industry
 		relation["ai_science"] = science

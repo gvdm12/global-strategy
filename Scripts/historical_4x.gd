@@ -86,7 +86,11 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 				"ai_ruling_faction": "people",
 				"ai_political_leader": "Народная коалиция",
 				"ai_months_to_election": 48,
-				"ai_political_crisis": false
+				"ai_political_crisis": false,
+				"ai_party_support": {"social_democrats":30.0,"liberals":22.0,"conservatives":22.0,"nationalists":16.0,"agrarians":10.0},
+				"ai_parliament": {},
+				"ai_ruling_party": "social_democrats",
+				"ai_cabinet": {}
 			})
 	var replaced_id := ""
 	if player.is_empty():
@@ -148,6 +152,10 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		"political_leader": "Народная коалиция",
 		"months_to_election": 48,
 		"political_crisis": {},
+		"parliament": {"party_support":{"social_democrats":30.0,"liberals":22.0,"conservatives":22.0,"nationalists":16.0,"agrarians":10.0},"seats":{"social_democrats":30,"liberals":22,"conservatives":22,"nationalists":16,"agrarians":10},"total_seats":100,"ruling_party":"social_democrats","coalition":["social_democrats","liberals"],"majority_seats":52,"opposition_seats":48},
+		"cabinet": {},
+		"cabinet_effects": {},
+		"pending_political_event": {},
 		"state_control": 45.0,
 		"national_spirit_choices": [],
 		"fired_events": [],
@@ -316,6 +324,22 @@ func set_government_form(value: String) -> bool:
 	state["world_news"] = news.slice(0, 60)
 	campaign_changed.emit()
 	return true
+
+func appoint_minister(portfolio: String, candidate_id: String) -> bool:
+	if not initialized:
+		return false
+	var result := POLITICS_SCRIPT.appoint_minister(state, portfolio, candidate_id)
+	if result:
+		campaign_changed.emit()
+	return result
+
+func resolve_political_event(choice: String) -> bool:
+	if not initialized:
+		return false
+	var result := POLITICS_SCRIPT.resolve_political_event(state, choice)
+	if result:
+		campaign_changed.emit()
+	return result
 
 func resolve_political_crisis(action: String) -> bool:
 	if not initialized:
