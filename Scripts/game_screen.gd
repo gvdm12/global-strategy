@@ -712,6 +712,7 @@ func _build_construction() -> void:
 
 func _build_diplomacy() -> void:
 	var card := _card("МЕЖДУНАРОДНЫЕ ОТНОШЕНИЯ")
+	card.add_child(_label("Дипломатические решения влияют на доверие, торговлю, соглашения и устойчивость международных связей.", 11, "#aebfbd"))
 	if GameState.relations.is_empty():
 		card.add_child(_label("Нет доступных государств для дипломатии.", 12, "#e4e9e1"))
 		return
@@ -721,11 +722,10 @@ func _build_diplomacy() -> void:
 		var prefix := "СОСЕД • " if bool(relation.get("is_neighbor", false)) else ""
 		country_select.add_item(prefix + str(relation.get("name", "Государство")))
 	card.add_child(country_select)
-	var selected_country_heading := _label("", 18, "#f0e5c8")
+	var selected_country_heading := _label("", 17, "#f0e5c8")
 	selected_country_heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(selected_country_heading)
-	var relation_info := _label("", 12, "#d5dfdc")
-	relation_info.custom_minimum_size.x = 0
+	var relation_info := _label("", 11, "#d5dfdc")
 	relation_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	relation_info.add_theme_constant_override("line_spacing", 4)
 	card.add_child(relation_info)
@@ -735,80 +735,99 @@ func _build_diplomacy() -> void:
 	relation_meter.show_percentage = false
 	relation_meter.custom_minimum_size.y = 9
 	card.add_child(relation_meter)
-	card.add_child(_label("ДИПЛОМАТИЧЕСКИЕ ДЕЙСТВИЯ", 11, "#c8ad76"))
+	card.add_child(_label("СОГЛАШЕНИЯ И ДИПЛОМАТИЧЕСКИЕ ДЕЙСТВИЯ", 10, "#c8ad76"))
 	var trade_button := _button("ТОРГОВЛЯ")
-	var nap_button := _button("ПАКТ")
-	var alliance_button := _button("СОЮЗ")
-	var aid_button := _button("ПОМОЩЬ")
-	var conflict_button := _button("ВОЙНА")
-	var peace_button := _button("МИР")
+	var nap_button := _button("ПАКТ О НЕНАПАДЕНИИ")
+	var partnership_button := _button("ЭКОНОМИЧЕСКОЕ ПАРТНЁРСТВО")
+	var aid_button := _button("ГУМАНИТАРНАЯ ПОМОЩЬ")
+	var reconstruction_button := _button("ВОССТАНОВЛЕНИЕ • 50 МЛН")
+	var peace_button := _button("ПРЕДЛОЖИТЬ МИР")
 	trade_button.tooltip_text = "Предложить торговое соглашение или принять входящее."
-	nap_button.tooltip_text = "Заключить пакт о ненападении."
-	alliance_button.tooltip_text = "Заключить союз при наличии торговли и пакта."
-	aid_button.tooltip_text = "Отправить гуманитарную помощь за счёт казны."
-	conflict_button.tooltip_text = "Начать конфликт при наличии армии."
-	peace_button.tooltip_text = "Предложить завершение конфликта."
+	nap_button.tooltip_text = "Заключить дипломатический пакт о ненападении."
+	partnership_button.tooltip_text = "Расширить экономическое сотрудничество после торгового соглашения и пакта."
+	aid_button.tooltip_text = "Отправить гуманитарную помощь населению."
+	reconstruction_button.tooltip_text = "Финансировать гражданское восстановление и общественные службы."
+	peace_button.tooltip_text = "Предложить завершение уже существующего конфликта."
 	var actions := GridContainer.new()
 	actions.columns = 2
 	actions.add_theme_constant_override("h_separation", 6)
 	actions.add_theme_constant_override("v_separation", 6)
-	for action_button in [trade_button, nap_button, alliance_button, aid_button, conflict_button, peace_button]:
+	for action_button in [trade_button, nap_button, partnership_button, aid_button, reconstruction_button, peace_button]:
 		action_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		action_button.custom_minimum_size = Vector2(0, 42)
-		action_button.add_theme_font_size_override("font_size", 10)
+		action_button.custom_minimum_size = Vector2(0, 40)
+		action_button.add_theme_font_size_override("font_size", 9)
 		actions.add_child(action_button)
 	card.add_child(actions)
+	var tariff_card := _card("ТОРГОВЫЕ УСЛОВИЯ")
+	tariff_card.add_child(_label("Пошлина применяется к расчётному объёму торговли с выбранным партнёром. Высокая ставка увеличивает сборы, но уменьшает привлекательность торговли.", 10, "#aebfbd"))
+	var tariff_slider := HSlider.new()
+	tariff_slider.min_value = 0
+	tariff_slider.max_value = 30
+	tariff_slider.step = 1
+	tariff_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tariff_card.add_child(tariff_slider)
+	var tariff_label := _label("Пошлина: 5%", 11, "#d9e7d8")
+	tariff_card.add_child(tariff_label)
+	tariff_slider.value_changed.connect(func(value: float): tariff_label.text = "Пошлина: %d%%" % roundi(value))
+	var tariff_apply := _button("ПРИМЕНИТЬ ПОШЛИНУ")
+	tariff_apply.pressed.connect(func(): GameState.set_trade_tariff(selected_diplomacy_id, roundi(tariff_slider.value)))
+	tariff_card.add_child(tariff_apply)
+
 	var selected_index := 0
 	for index in range(GameState.relations.size()):
 		if str(GameState.relations[index].get("id", "")) == selected_diplomacy_id:
 			selected_index = index
 			break
-	if selected_diplomacy_id.is_empty():
+	if selected_diplomacy_id.is_empty() and not GameState.relations.is_empty():
 		selected_diplomacy_id = str(GameState.relations[0].get("id", ""))
+
 	var update_selection := func(index: int) -> void:
 		if index < 0 or index >= GameState.relations.size():
 			return
 		var relation: Dictionary = GameState.relations[index]
 		selected_diplomacy_id = str(relation.get("id", ""))
-		var trade_status := "есть" if bool(relation.get("trade", false)) else ("входящее предложение" if bool(relation.get("trade_offer", false)) else "нет")
-		trade_button.text = "ПРИНЯТЬ" if bool(relation.get("trade_offer", false)) else "ТОРГОВЛЯ"
-		var nap_status := "есть" if bool(relation.get("non_aggression", false)) else "нет"
-		var alliance_status := "есть" if bool(relation.get("alliance", false)) else "нет"
-		var conflict_state := GameState.get_conflict_for_country(selected_diplomacy_id)
-		var conflict_status := "идёт • счёт %+.0f" % _number_or(conflict_state.get("score", 0.0), 0.0) if not conflict_state.is_empty() else "нет"
-		var neighbor_status := "Сухопутный сосед" if bool(relation.get("is_neighbor", false)) else "Другое государство"
+		var trade_active := bool(relation.get("trade", false))
+		var trade_status := "действует" if trade_active else ("входящее предложение" if bool(relation.get("trade_offer", false)) else "нет")
+		var tariff := roundi(_number_or(relation.get("tariff_percent", 5), 5.0))
+		tariff_slider.value = tariff
+		tariff_slider.editable = trade_active
+		tariff_apply.disabled = not trade_active
+		tariff_label.text = "Пошлина: %d%%" % tariff
 		var world_state := GameState.get_world_state_for_map_name(str(relation.get("map_name", "")))
 		var population_text := _format_number(roundi(_number_or(world_state.get("population", 0), 0.0))) if not world_state.is_empty() else "нет данных"
 		var economy_text := "%.1f/100" % _number_or(world_state.get("economy_index", 0.0), 0.0) if not world_state.is_empty() else "нет данных"
-		var development_text := str(roundi(_number_or(world_state.get("development", 0), 0.0))) if not world_state.is_empty() else "нет данных"
-		var state_leader := str(relation.get("head_of_state", ""))
+		var leaders_text := str(relation.get("head_of_state_title", "Глава государства")) + ": " + str(relation.get("head_of_state", "нет данных"))
 		var government_leader := str(relation.get("head_of_government", ""))
-		var state_title := str(relation.get("head_of_state_title", "Глава государства"))
-		var government_title := str(relation.get("head_of_government_title", "Глава правительства"))
-		var leaders_text := state_title + ": " + (state_leader if not state_leader.is_empty() else "нет данных")
-		if not government_leader.is_empty() and government_leader != state_leader:
-			leaders_text += "  •  " + government_title + ": " + government_leader
+		if not government_leader.is_empty() and government_leader != str(relation.get("head_of_state", "")):
+			leaders_text += "\n" + str(relation.get("head_of_government_title", "Глава правительства")) + ": " + government_leader
+		var partnership_status := "есть" if bool(relation.get("alliance", false)) else "нет"
+		var pact_status := "есть" if bool(relation.get("non_aggression", false)) else "нет"
+		var conflict_state := GameState.get_conflict_for_country(selected_diplomacy_id)
+		var conflict_status := "активен" if not conflict_state.is_empty() else "нет"
 		selected_country_heading.text = str(relation.get("name", "Государство"))
 		relation_meter.value = clampf(_number_or(relation.get("relation", 50), 50.0), 0.0, 100.0)
-		relation_info.text = "%s\n\n%s\n\nРазвитие: %s/100\nНаселение: %s\nЭкономика: %s\n\nТорговля: %s\nПакт о ненападении: %s\nСоюз: %s\nКонфликт: %s" % [
-			neighbor_status, leaders_text, development_text, population_text, economy_text,
-			trade_status, nap_status, alliance_status, conflict_status
+		relation_info.text = "%s\n\nНаселение: %s\nЭкономический индекс: %s\n\nТорговля: %s\nОбъём: %.1f млн/мес.\nПошлина: %d%%\nПакт о ненападении: %s\nЭкономическое партнёрство: %s\nТекущий конфликт: %s" % [
+			leaders_text, population_text, economy_text, trade_status,
+			_number_or(relation.get("trade_volume", 0.0), 0.0), tariff,
+			pact_status, partnership_status, conflict_status
 		]
-		trade_button.disabled = bool(relation.get("trade", false))
+		trade_button.text = "ПРИНЯТЬ ТОРГОВЛЮ" if bool(relation.get("trade_offer", false)) else "ТОРГОВЛЯ"
+		trade_button.disabled = trade_active
 		nap_button.disabled = bool(relation.get("non_aggression", false))
-		alliance_button.disabled = bool(relation.get("alliance", false)) or not bool(relation.get("trade", false)) or not bool(relation.get("non_aggression", false))
+		partnership_button.disabled = bool(relation.get("alliance", false)) or not trade_active or not bool(relation.get("non_aggression", false))
 		aid_button.disabled = GameState.country_state.treasury < 50.0
-		conflict_button.disabled = not conflict_state.is_empty() or GameState.armies.is_empty()
+		reconstruction_button.disabled = GameState.country_state.treasury < 50.0
 		peace_button.disabled = conflict_state.is_empty()
 	country_select.item_selected.connect(update_selection)
 	trade_button.pressed.connect(func(): GameState.establish_trade(selected_diplomacy_id))
 	nap_button.pressed.connect(func(): GameState.sign_non_aggression(selected_diplomacy_id))
-	alliance_button.pressed.connect(func(): GameState.form_alliance(selected_diplomacy_id))
+	partnership_button.pressed.connect(func(): GameState.form_alliance(selected_diplomacy_id))
 	aid_button.pressed.connect(func(): GameState.send_humanitarian_aid(selected_diplomacy_id))
-	conflict_button.pressed.connect(func(): GameState.declare_conflict(selected_diplomacy_id))
+	reconstruction_button.pressed.connect(func(): GameState.send_reconstruction_aid(selected_diplomacy_id, 50.0))
 	peace_button.pressed.connect(func(): GameState.propose_peace(selected_diplomacy_id))
 	country_select.select(selected_index)
 	update_selection.call(selected_index)
+
 
 func _on_map_empty_space_clicked() -> void:
 	if page_panel != null:
