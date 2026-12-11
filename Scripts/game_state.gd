@@ -250,6 +250,16 @@ func _advance_world_simulation() -> void:
 		state["development"] = development
 		state["industry"] = industry
 		state["stability"] = stability
+		var army_size := roundi(_number_or(state.get("army_size", 1000), 1000.0))
+		if current_month % 6 == 0:
+			if treasury > 45.0 and stability >= 30:
+				army_size = mini(250000, army_size + 1000 + roundi(float(population) / 10000000.0) * 1000)
+				treasury = maxf(0.0, treasury - 8.0)
+				state["army_readiness"] = mini(100, roundi(_number_or(state.get("army_readiness", 65), 65.0)) + 2)
+			elif treasury < 8.0 or stability < 20:
+				army_size = maxi(1000, army_size - 1000)
+				state["army_readiness"] = maxi(20, roundi(_number_or(state.get("army_readiness", 65), 65.0)) - 3)
+		state["army_size"] = army_size
 		state["happiness"] = happiness_value
 		state["economy_index"] = economic_index
 		state["treasury"] = treasury
@@ -1213,6 +1223,77 @@ func _complete_research() -> void:
 	active_research = ""
 	research_progress = 0
 
+
+func list_scenarios() -> Array[String]:
+	var result: Array[String] = []
+	var root := DirAccess.open("user://")
+	if root == null:
+		return result
+	root.make_dir_recursive("scenarios")
+	var directory := DirAccess.open("user://scenarios")
+	if directory == null:
+		return result
+	directory.list_dir_begin()
+	var file_name := directory.get_next()
+	while not file_name.is_empty():
+		if not directory.current_is_dir() and file_name.ends_with(".json"):
+			result.append(file_name)
+		file_name = directory.get_next()
+	directory.list_dir_end()
+	result.sort()
+	return result
+
+func save_scenario(name: String, year: int, month: int, day: int) -> bool:
+	if country_state == null:
+		return false
+	var scenario_name := name.strip_edges()
+	if scenario_name.is_empty():
+		return false
+	var safe_name := scenario_name.replace("/", "_").replace("\\", "_").replace(":", "_").replace("*", "_").replace("?", "_").replace("\"", "_").replace("<", "_").replace(">", "_").replace("|", "_").replace(" ", "_")
+	if safe_name.is_empty():
+		return false
+	current_year = clampi(year, 1, 9999)
+	current_month = clampi(month, 1, 12)
+	current_day = clampi(day, 1, 30)
+	_add_log("Сценарий сохранён: %s." % scenario_name)
+	save_game()
+	var payload_file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if payload_file == null:
+		return false
+	var payload = JSON.parse_string(payload_file.get_as_text())
+	if typeof(payload) != TYPE_DICTIONARY:
+		return false
+	payload["scenario_name"] = scenario_name
+	payload["scenario_date"] = "%04d-%02d-%02d" % [current_year, current_month, current_day]
+	var root := DirAccess.open("user://")
+	if root == null:
+		return false
+	root.make_dir_recursive("scenarios")
+	var output := FileAccess.open("user://scenarios/%s.json" % safe_name, FileAccess.WRITE)
+	if output == null:
+		return false
+	output.store_string(JSON.stringify(payload))
+	state_changed.emit()
+	return true
+
+func load_scenario(file_name: String) -> bool:
+	if file_name.contains("/") or file_name.contains("\\") or not file_name.ends_with(".json"):
+		return false
+	var path := "user://scenarios/" + file_name
+	if not FileAccess.file_exists(path):
+		return false
+	var input := FileAccess.open(path, FileAccess.READ)
+	if input == null:
+		return false
+	var content := input.get_as_text()
+	var payload = JSON.parse_string(content)
+	if typeof(payload) != TYPE_DICTIONARY or not payload.has("country_state"):
+		return false
+	var output := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if output == null:
+		return false
+	output.store_string(content)
+	return load_game()
 
 func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)
