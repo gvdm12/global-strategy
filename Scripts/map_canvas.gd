@@ -450,7 +450,9 @@ func _create_cached_map() -> void:
 		})
 
 	map_viewport = SubViewport.new()
-	map_viewport.size = Vector2i(maxi(1, roundi(map_size.x)), maxi(1, roundi(map_size.y)))
+	# Render the political layer at 2x resolution so zooming does not enlarge a
+	# one-screen-pixel texture into visibly blurred country borders.
+	map_viewport.size = Vector2i(maxi(1, roundi(map_size.x * 2.0)), maxi(1, roundi(map_size.y * 2.0)))
 	map_viewport.transparent_bg = false
 	map_viewport.disable_3d = true
 	map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -459,6 +461,7 @@ func _create_cached_map() -> void:
 	var renderer := Node2D.new()
 	renderer.set_script(MAP_RENDERER_SCRIPT)
 	renderer.set("map_size", map_size)
+	renderer.scale = Vector2(2.0, 2.0)
 	renderer.set("render_shapes", shapes_for_renderer)
 	renderer.set("map_metrics", country_metrics)
 	renderer.set("map_mode", map_mode)
