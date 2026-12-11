@@ -141,10 +141,14 @@ func _check_outcome() -> void:
 		state["outcome"] = "victory"
 	elif int(state.get("bankruptcy_months", 0)) >= int(victory.get("bankruptcy_months", 6)):
 		state["outcome"] = "defeat"
+	var capital_exists := false
 	for province in state.get("provinces", []):
-		if bool(province.get("capital", false)) and str(province.get("owner", "")) == str(state.get("player_id", "")):
-			return
-	state["outcome"] = "defeat"
+		if bool(province.get("capital", false)):
+			capital_exists = true
+			if str(province.get("owner", "")) == str(state.get("player_id", "")):
+				return
+	if capital_exists:
+		state["outcome"] = "defeat"
 	for relation in state.get("relations", []):
 		if str(relation.get("id", "")) == str(state.get("player_id", "")) and str(relation.get("status", "")) == "war":
 			pass
