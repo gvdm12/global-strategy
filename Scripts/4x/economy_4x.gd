@@ -10,6 +10,8 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	var stability_factor := clampf(0.82 + float(state.get("stability", 0)) * 0.045, 0.55, 1.12)
 	var tax_rate := clampf(float(state.get("tax_rate", 15.0)), 5.0, 35.0)
 	var tax_efficiency := 1.0
+	var technology_modifiers: Dictionary = state.get("technology_modifiers", {})
+	tax_efficiency += float(technology_modifiers.get("tax_efficiency", 0.0))
 	if state.get("active_laws", []).has("tax_reform"):
 		tax_efficiency += 0.08
 	if state.get("active_laws", []).has("corporate_tax"):
@@ -35,7 +37,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		population += local_population
 		var modifier := float(province.get("modifier", 0.0))
 		var infrastructure := float(province.get("infrastructure", 40.0)) / 100.0
-		var output_factor := maxf(0.25, 1.0 + modifier) * stability_factor * (0.85 + infrastructure * 0.3)
+		var output_factor := maxf(0.25, 1.0 + modifier) * stability_factor * (0.85 + infrastructure * 0.3) * (1.0 + float(technology_modifiers.get("production", 0.0)))
 		gross_output["gold"] += float(province.get("gold", 1.0)) * output_factor
 		gross_output["food"] += float(province.get("food", 1.0)) * output_factor
 		gross_output["materials"] += float(province.get("materials", 1.0)) * output_factor

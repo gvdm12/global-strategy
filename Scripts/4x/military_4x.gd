@@ -101,13 +101,14 @@ static func process_month(state: Dictionary, data: Dictionary) -> void:
 
 static func _resolve_province_battle(state: Dictionary, army: Dictionary, target: Dictionary, destination: String, data: Dictionary) -> void:
 	var unit := _find_unit(data, str(army.get("unit_id", "infantry")))
+	var technology_modifiers: Dictionary = state.get("technology_modifiers", {})
 	var attacker := {
-		"attack":float(unit.get("attack", 12.0)),
+		"attack":float(unit.get("attack", 12.0)) * (1.0 + float(technology_modifiers.get("military_attack", 0.0))),
 		"strength":float(army.get("strength", 100.0)),
 		"morale":float(army.get("morale", 60))
 	}
 	var defender := {
-		"defense":10.0 + float(target.get("fort_level", 0)) * 4.0,
+		"defense":(10.0 + float(target.get("fort_level", 0)) * 4.0) * (1.0 + float(technology_modifiers.get("military_defense", 0.0))),
 		"strength":float(target.get("garrison", 70.0)),
 		"morale":65
 	}

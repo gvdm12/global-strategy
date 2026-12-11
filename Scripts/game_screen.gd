@@ -498,9 +498,13 @@ func _build_historical_4x() -> void:
 	for tech in Historical4X.data.get("technologies", []):
 		if str(tech.get("era", "")) != str(campaign.get("era", "industrial")) or completed.has(str(tech.get("id", ""))):
 			continue
-		var tech_button := _button("%s  •  %d науки" % [str(tech.get("name", "")), int(tech.get("cost", 0))])
-		tech_button.disabled = not active_tech.is_empty()
-		tech_button.pressed.connect(_start_4x_research.bind(str(tech.get("id", ""))))
+		var technology_id := str(tech.get("id", ""))
+		var branch_name := str(tech.get("branch", ""))
+		var tech_available := Historical4X.is_technology_available(technology_id)
+		var tech_button := _button("%s  •  %d науки  •  %s" % [str(tech.get("name", "")), int(tech.get("cost", 0)), branch_name.to_upper()])
+		tech_button.disabled = not active_tech.is_empty() or not tech_available
+		tech_button.tooltip_text = str(tech.get("description", "")) + ("\nСначала изучи предыдущую технологию этой ветви." if not tech_available else "")
+		tech_button.pressed.connect(_start_4x_research.bind(technology_id))
 		research.add_child(tech_button)
 		tech_count += 1
 	var politics := _card("ЗАКОНЫ И ФРАКЦИИ")
