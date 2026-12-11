@@ -345,7 +345,61 @@ func _show_page(page: String) -> void:
 			_build_scenarios()
 		"Руководство":
 			_build_guide()
+	_style_page_controls(page_body)
 	_refresh_header()
+
+func _style_page_controls(root: Node) -> void:
+	for child in root.get_children():
+		if child is LineEdit:
+			var input_style := StyleBoxFlat.new()
+			input_style.bg_color = Color("#17262b")
+			input_style.border_color = Color("#776849")
+			input_style.set_border_width_all(1)
+			input_style.set_corner_radius_all(2)
+			input_style.content_margin_left = 9
+			input_style.content_margin_right = 9
+			input_style.content_margin_top = 6
+			input_style.content_margin_bottom = 6
+			var focus_style := input_style.duplicate()
+			focus_style.border_color = Color("#d5bd85")
+			child.add_theme_stylebox_override("normal", input_style)
+			child.add_theme_stylebox_override("focus", focus_style)
+			child.add_theme_stylebox_override("read_only", input_style)
+			child.add_theme_color_override("font_color", Color("#eee7d6"))
+			child.add_theme_color_override("font_placeholder_color", Color("#87938d"))
+			child.add_theme_color_override("caret_color", Color("#e0c58d"))
+			child.add_theme_color_override("selection_color", Color("#78623e"))
+		elif child is OptionButton:
+			var option_style := StyleBoxFlat.new()
+			option_style.bg_color = Color("#26383c")
+			option_style.border_color = Color("#8b7650")
+			option_style.set_border_width_all(1)
+			option_style.set_corner_radius_all(2)
+			option_style.content_margin_left = 8
+			option_style.content_margin_right = 8
+			option_style.content_margin_top = 5
+			option_style.content_margin_bottom = 5
+			var option_hover := option_style.duplicate()
+			option_hover.bg_color = Color("#3a4d4b")
+			option_hover.border_color = Color("#d5bd85")
+			child.add_theme_stylebox_override("normal", option_style)
+			child.add_theme_stylebox_override("hover", option_hover)
+			child.add_theme_stylebox_override("pressed", option_hover)
+			child.add_theme_color_override("font_color", Color("#eee7d6"))
+			child.add_theme_color_override("font_hover_color", Color("#fff8e8"))
+			child.add_theme_color_override("font_pressed_color", Color("#f0d8a1"))
+		elif child is ProgressBar:
+			var progress_bg := StyleBoxFlat.new()
+			progress_bg.bg_color = Color("#142329")
+			progress_bg.border_color = Color("#756343")
+			progress_bg.set_border_width_all(1)
+			progress_bg.set_corner_radius_all(2)
+			var progress_fill := StyleBoxFlat.new()
+			progress_fill.bg_color = Color("#9a8151")
+			progress_fill.set_corner_radius_all(2)
+			child.add_theme_stylebox_override("background", progress_bg)
+			child.add_theme_stylebox_override("fill", progress_fill)
+		_style_page_controls(child)
 
 func _build_guide() -> void:
 	var intro := _card("КАК УПРАВЛЯТЬ ГОСУДАРСТВОМ")
