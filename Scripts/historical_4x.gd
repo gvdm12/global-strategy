@@ -99,7 +99,10 @@ func start_campaign(player_id: String) -> void:
 		"last_economy": {},
 		"last_unlock": "",
 		"bankruptcy_months": 0,
-		"outcome": ""
+		"outcome": "",
+		"difficulty": "normal",
+		"military_power": float(player.get("power", 45)),
+		"sieges": []
 	}
 	initialized = true
 	_sync_player_provinces()
@@ -138,6 +141,10 @@ func _check_outcome() -> void:
 		state["outcome"] = "victory"
 	elif int(state.get("bankruptcy_months", 0)) >= int(victory.get("bankruptcy_months", 6)):
 		state["outcome"] = "defeat"
+	for province in state.get("provinces", []):
+		if bool(province.get("capital", false)) and str(province.get("owner", "")) == str(state.get("player_id", "")):
+			return
+	state["outcome"] = "defeat"
 	for relation in state.get("relations", []):
 		if str(relation.get("id", "")) == str(state.get("player_id", "")) and str(relation.get("status", "")) == "war":
 			pass
@@ -171,6 +178,19 @@ func recruit(unit_id: String) -> bool:
 
 func resolve_event(option_index: int) -> bool:
 	var result := EVENT_SCRIPT.resolve(state, option_index)
+	if result:
+		campaign_changed.emit()
+	return result
+
+func set_difficulty(value: String) -> bool:
+	if not ["easy", "normal", "hard"].has(value):
+		return false
+	state["difficulty"] = value
+	campaign_changed.emit()
+	return true
+
+func start_siege(province_id: String) -> bool:
+	var result := MILITARY_SCRIPT.start_siege(state, province_id)
 	if result:
 		campaign_changed.emit()
 	return result
