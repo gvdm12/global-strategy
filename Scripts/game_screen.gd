@@ -12,7 +12,7 @@ const BUILDING_OPTIONS: Array[Dictionary] = [
 	{"id":"factory", "name":"Промышленное предприятие", "category":"Экономика", "cost":280.0, "income":5.0, "upkeep":1.5, "description":"Увеличивает промышленный потенциал."},
 	{"id":"power", "name":"Энергетический объект", "category":"Инфраструктура", "cost":240.0, "income":2.8, "upkeep":0.8, "description":"Укрепляет энергетическую инфраструктуру."},
 	{"id":"research", "name":"Научный центр", "category":"Наука", "cost":230.0, "income":0.3, "upkeep":0.9, "description":"Поддерживает научные исследования."},
-	{"id":"civil_protection", "name":"Центр гражданской защиты", "category":"Безопасность населения", "cost":210.0, "income":0.0, "upkeep":0.5, "description":"Поддерживает готовность служб помощи и защиту жителей."}
+	{"id":"civil_protection", "name":"Центр гражданской защиты", "category":"Безопасность населения", "cost":210.0, "income":0.0, "upkeep":0.5, "description":"Поддерживает готовность служб помощи и защиту жителей."},
 	{"id":"farm", "name":"Агрокомплекс", "category":"Сельское хозяйство", "cost":200.0, "income":3.2, "upkeep":0.6, "description":"Повышает продовольственное производство и даёт доход."},
 	{"id":"port", "name":"Морской порт", "category":"Торговля и логистика", "cost":350.0, "income":4.5, "upkeep":1.3, "description":"Развивает торговлю и логистику прибрежных регионов."},
 	{"id":"fortification", "name":"Оборонительное сооружение", "category":"Защита региона", "cost":240.0, "income":0.0, "upkeep":1.0, "description":"Повышает условный оборонительный рейтинг региона."},
@@ -97,6 +97,7 @@ func _build_interface() -> void:
 	map_view.connect("country_selected", _on_campaign_country_selected)
 	map_view.connect("regions_loaded", _on_regions_loaded)
 	map_view.connect("region_selected", _on_region_selected)
+	map_view.connect("empty_space_clicked", _on_map_empty_space_clicked)
 	add_child(map_view)
 
 	# Compact top HUD.
@@ -176,11 +177,13 @@ func _build_interface() -> void:
 	# Context window overlays the map only when a menu is opened.
 	page_panel = PanelContainer.new()
 	page_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	page_panel.offset_left = -364
-	page_panel.offset_top = 88
+	var viewport_width := get_viewport_rect().size.x
+	var panel_width := clampf(viewport_width * 0.28, 270.0, 330.0)
+	page_panel.offset_left = -panel_width
+	page_panel.offset_top = 100
 	page_panel.offset_right = -14
-	page_panel.offset_bottom = -54
-	page_panel.custom_minimum_size.x = 340
+	page_panel.offset_bottom = -92
+	page_panel.custom_minimum_size.x = panel_width
 	page_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(page_panel, "#172632", "#60727a")
 	add_child(page_panel)
@@ -207,7 +210,8 @@ func _build_interface() -> void:
 	panel_column.add_child(scroll)
 	page_body = VBoxContainer.new()
 	page_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	page_body.add_theme_constant_override("separation", 7)
+	page_body.add_theme_constant_override("separation", 6)
+	page_body.custom_minimum_size.x = 0
 	scroll.add_child(page_body)
 	page_panel.visible = true
 
@@ -521,14 +525,16 @@ func _build_diplomacy() -> void:
 		var prefix := "СОСЕД • " if bool(relation.get("is_neighbor", false)) else ""
 		country_select.add_item(prefix + str(relation.get("name", "Государство")))
 	card.add_child(country_select)
-	var relation_info := _label("", 11, "#e4e9e1")
+	var relation_info := _label("", 10, "#e4e9e1")
+	relation_info.custom_minimum_size.x = 0
+	relation_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.add_child(relation_info)
 	var trade_button := _button("ТОРГОВЛЯ")
-	var nap_button := _button("ПАКТ О НЕНАПАДЕНИИ")
+	var nap_button := _button("ПАКТ")
 	var alliance_button := _button("СОЮЗ")
-	var aid_button := _button("ПОМОЩЬ • 50")
-	var conflict_button := _button("НАЧАТЬ КОНФЛИКТ")
-	var peace_button := _button("ПРЕДЛОЖИТЬ МИР")
+	var aid_button := _button("ПОМОЩЬ")
+	var conflict_button := _button("КОНФЛИКТ")
+	var peace_button := _button("МИР")
 	var actions := GridContainer.new()
 	actions.columns = 2
 	actions.add_theme_constant_override("h_separation", 6)
@@ -552,7 +558,7 @@ func _build_diplomacy() -> void:
 		var relation: Dictionary = GameState.relations[index]
 		selected_diplomacy_id = str(relation.get("id", ""))
 		var trade_status := "есть" if bool(relation.get("trade", false)) else ("входящее предложение" if bool(relation.get("trade_offer", false)) else "нет")
-		trade_button.text = "ПРИНЯТЬ ТОРГОВЛЮ" if bool(relation.get("trade_offer", false)) else "ТОРГОВЛЯ"
+		trade_button.text = "ПРИНЯТЬ" if bool(relation.get("trade_offer", false)) else "ТОРГОВЛЯ"
 		var nap_status := "есть" if bool(relation.get("non_aggression", false)) else "нет"
 		var alliance_status := "есть" if bool(relation.get("alliance", false)) else "нет"
 		var conflict_state := GameState.get_conflict_for_country(selected_diplomacy_id)
@@ -597,6 +603,11 @@ func _build_diplomacy() -> void:
 	country_select.select(selected_index)
 	update_selection.call(selected_index)
 
+func _on_map_empty_space_clicked() -> void:
+	if page_panel != null and page_panel.visible:
+		page_panel.visible = false
+		current_page = "Карта"
+
 func _on_campaign_country_selected(country_name: String) -> void:
 	var own_country := str(GameState.country_profile.get("map_name", GameState.country_state.country_name))
 	if country_name == own_country:
@@ -609,9 +620,7 @@ func _on_campaign_country_selected(country_name: String) -> void:
 			return
 
 func _on_regions_loaded(country_name: String, regions: Array) -> void:
-	var own_map_name := str(GameState.country_profile.get("map_name", GameState.country_state.country_name))
-	if country_name == own_map_name:
-		GameState.initialize_regions(country_name, regions, map_view.get("city_points"))
+	GameState.initialize_regions(country_name, regions, map_view.get("city_points"))
 
 func _on_region_selected(region_id: String, _region_name: String) -> void:
 	if not GameState.region_states.has(region_id):
