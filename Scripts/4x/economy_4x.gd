@@ -9,7 +9,8 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	var provinces: Array = state.get("provinces", [])
 	var stability_factor := clampf(0.82 + float(state.get("stability", 0)) * 0.045, 0.55, 1.12)
 	var tax_rate := clampf(float(state.get("tax_rate", 15.0)), 5.0, 35.0)
-	var tax_efficiency := 1.0
+	var law_modifiers: Dictionary = state.get("law_modifiers", {})
+	var tax_efficiency := 1.0 + float(law_modifiers.get("tax_efficiency", 0.0))
 	var technology_modifiers: Dictionary = state.get("technology_modifiers", {})
 	tax_efficiency += float(technology_modifiers.get("tax_efficiency", 0.0))
 	if state.get("active_laws", []).has("tax_reform"):
@@ -37,7 +38,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		population += local_population
 		var modifier := float(province.get("modifier", 0.0))
 		var infrastructure := float(province.get("infrastructure", 40.0)) / 100.0
-		var output_factor := maxf(0.25, 1.0 + modifier) * stability_factor * (0.85 + infrastructure * 0.3) * (1.0 + float(technology_modifiers.get("production", 0.0)))
+		var output_factor := maxf(0.25, 1.0 + modifier) * stability_factor * (0.85 + infrastructure * 0.3) * (1.0 + float(technology_modifiers.get("production", 0.0)) + float(law_modifiers.get("production", 0.0)))
 		gross_output["gold"] += float(province.get("gold", 1.0)) * output_factor
 		gross_output["food"] += float(province.get("food", 1.0)) * output_factor
 		gross_output["materials"] += float(province.get("materials", 1.0)) * output_factor
@@ -61,6 +62,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	var import_food := 0.0
 	var import_materials := 0.0
 	var trade_cost := 0.0
+	trade_income += float(law_modifiers.get("trade", 0.0))
 	var relations: Array = state.get("relations", [])
 	for relation_value in relations:
 		if typeof(relation_value) != TYPE_DICTIONARY:
@@ -92,12 +94,11 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	var social := float(state.get("social_budget", 4.0))
 	var total_income: float = tax_income + industrial_income + float(gross_output.get("gold", 0.0)) + trade_income
 	var total_expenses: float = administration + education + healthcare + infrastructure_cost + defense + social + army_upkeep + building_upkeep + trade_cost
-	var law_modifiers: Dictionary = state.get("law_modifiers", {})
 	total_income += float(law_modifiers.get("gold", 0.0))
 	food_consumption = maxf(0.0, food_consumption - float(law_modifiers.get("food", 0.0)))
 	defense += float(law_modifiers.get("defense", 0.0))
 	social += float(law_modifiers.get("social", 0.0))
-	total_expenses = administration + education + healthcare + infrastructure_cost + defense + social + army_upkeep + building_upkeep + trade_cost
+	total_expenses = administration + education + healthcare + infrastructure_cost + defense + social + army_upkeep + building_upkeep + trade_cost + float(law_modifiers.get("recurring_cost", 0.0))
 	var balance: float = total_income - total_expenses
 
 	resources["gold"] = maxf(0.0, float(resources.get("gold", 0.0)) + balance)
