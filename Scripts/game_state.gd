@@ -895,7 +895,8 @@ func _finish_conflict(index: int, treaty_signed: bool) -> void:
 			relation["last_action"] = "Мирный договор"
 			break
 	if treaty_signed:
-		_add_log("Подписан мирный договор с %s. Государственный конфликт завершён." % str(conflict.get("country_name", "государством")))
+		var captured: Array = conflict.get("captured_provinces", [])
+		_add_log("Подписан мирный договор с %s. Изменение контроля закреплено: %d провинций." % [str(conflict.get("country_name", "государством")), captured.size()])
 	state_changed.emit()
 
 func get_city_garrison(city_name: String) -> int:
@@ -1422,6 +1423,21 @@ func load_game() -> bool:
 	var saved_regions = parsed.get("region_states", {})
 	region_states = saved_regions.duplicate(true) if typeof(saved_regions) == TYPE_DICTIONARY else {}
 	region_country_id = str(parsed.get("region_country_id", country_state.country_id))
+	# Migrate province keys from older saves to the country-prefixed global format.
+	var migrated_regions: Dictionary = {}
+	var own_iso3 := str(country_profile.get("iso3", ""))
+	var own_map_name := str(country_profile.get("map_name", country_state.country_name))
+	for saved_region_key in region_states.keys():
+		var saved_region: Dictionary = region_states[saved_region_key]
+		var migrated_id := str(saved_region_key)
+		if not migrated_id.contains("::") and not own_iso3.is_empty():
+			migrated_id = own_iso3 + "::" + migrated_id
+		saved_region["id"] = migrated_id
+		saved_region["province_of"] = str(saved_region.get("province_of", saved_region.get("original_owner_id", country_state.country_id)))
+		saved_region["original_owner_id"] = str(saved_region.get("original_owner_id", saved_region["province_of"]))
+		saved_region["map_country"] = str(saved_region.get("map_country", own_map_name))
+		migrated_regions[migrated_id] = saved_region
+	region_states = migrated_regions
 	if world_states.is_empty():
 		_build_world_states()
 	else:
