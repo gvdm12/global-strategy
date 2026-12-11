@@ -721,28 +721,37 @@ static func _strongest_party_excluding(support: Dictionary, excluded: Array) -> 
 static func _elect_parliament(state: Dictionary) -> void:
 	var factions: Dictionary = state.get("factions", {})
 	var support := _calculate_party_support(factions, state.get("ideology_support", {}))
+	var seat_counts: Dictionary = {}
+	var total_seats := 0
+	for party_id in support.keys():
+		seat_counts[party_id] = roundi(float(support[party_id]))
+		total_seats += int(seat_counts[party_id])
+	if total_seats != 100:
+		var largest_party := _strongest_party(support)
+		seat_counts[largest_party] = maxi(0, int(seat_counts.get(largest_party, 0)) + 100 - total_seats)
 	var winner := _strongest_party(support)
 	var coalition: Array = [winner]
-	var seats := roundi(float(support.get(winner, 0.0)))
-	if seats < 51:
+	var coalition_seats := int(seat_counts.get(winner, 0))
+	if coalition_seats < 51:
 		var partner := _strongest_party_excluding(support, coalition)
 		if not partner.is_empty():
 			coalition.append(partner)
-			seats += roundi(float(support.get(partner, 0.0)))
+			coalition_seats += int(seat_counts.get(partner, 0))
 	var parliament := {
 		"party_support":support,
-		"seats":support.duplicate(true),
+		"seats":seat_counts,
 		"total_seats":100,
 		"ruling_party":winner,
 		"coalition":coalition,
-		"majority_seats":seats,
-		"opposition_seats":maxi(0, 100 - seats),
+		"majority_seats":coalition_seats,
+		"opposition_seats":maxi(0, 100 - coalition_seats),
 		"last_election_turn":int(state.get("turn", 1)),
 		"government_name":_party_name(winner) + (" и коалиция" if coalition.size() > 1 else "")
 	}
 	state["parliament"] = parliament
 	state["political_leader"] = _party_name(winner)
-	_push_political_news(state, "Состоялись парламентские выборы", "Больше всего мест получила партия «%s». Правящая коалиция располагает %d из 100 мест." % [_party_name(winner), seats])
+	state["ruling_faction"] = "people" if winner in ["social_democrats", "agrarians"] else ("merchants" if winner == "liberals" else "nobility")
+	_push_political_news(state, "Состоялись парламентские выборы", "Больше всего мест получила партия «%s». Правящая коалиция располагает %d из 100 мест." % [_party_name(winner), coalition_seats])
 
 static func get_minister_candidates(portfolio: String) -> Array:
 	var candidates := [
