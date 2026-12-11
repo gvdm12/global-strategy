@@ -151,7 +151,10 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		if food_stock < 12.0 and treasury > 12.0 and not ai_laws.has("food_rationing"):
 			ai_laws.append("food_rationing")
 			treasury -= 3.0
-			action = "Введено временное нормирование продовольствия"
+			action = "Введено нормирование продовольствия"
+		elif food_stock > 50.0 and ai_laws.has("food_rationing"):
+			ai_laws.erase("food_rationing")
+			action = "Отменено нормирование после стабилизации поставок"
 		elif ai_unrest > 62.0 and treasury > 20.0 and not ai_laws.has("welfare"):
 			ai_laws.append("welfare")
 			treasury -= 8.0
