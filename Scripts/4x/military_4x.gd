@@ -113,7 +113,7 @@ static func order_move(state: Dictionary, army_id: int, destination_id: String) 
 		if target.is_empty():
 			return false
 		var target_owner := str(target.get("owner", ""))
-		if target_owner != str(state.get("player_id", "")) and not _is_at_war(state, target_owner):
+		if target_owner != str(state.get("player_id", "")) and not _countries_at_war(state, str(state.get("player_id", "")), target_owner):
 			return false
 		army["destination"] = destination_id
 		army["movement_progress"] = 0
