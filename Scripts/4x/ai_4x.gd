@@ -187,6 +187,9 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 			unrest_delta -= 0.45
 		if ai_government == "authoritarian":
 			unrest_delta += 0.2
+		elif ai_government == "technocratic":
+			science = minf(30.0, science + 0.25)
+			treasury = maxf(0.0, treasury - 0.2)
 		elif ai_government == "parliamentary":
 			unrest_delta -= 0.25
 		ai_unrest = clampf(ai_unrest + unrest_delta, 0.0, 100.0)
