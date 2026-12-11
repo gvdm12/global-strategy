@@ -525,8 +525,16 @@ func build_in_region(region_id: String, building: Dictionary) -> bool:
 	region_states[region_id] = region
 	buildings.append(entry)
 	match str(building.get("id", "")):
-		"road", "power":
+		"road", "power", "port":
 			region["infrastructure"] = mini(100, roundi(_number_or(region.get("infrastructure", 40), 40.0)) + 3)
+		"port":
+			region["industry"] = mini(100, roundi(_number_or(region.get("industry", 40), 40.0)) + 2)
+		"farm":
+			region["agriculture"] = mini(100, roundi(_number_or(region.get("agriculture", 40), 40.0)) + 4)
+		"fortification":
+			region["fortification"] = mini(100, roundi(_number_or(region.get("fortification", 0), 0.0)) + 20)
+		"barracks":
+			region["recruitment_bonus"] = minf(0.5, _number_or(region.get("recruitment_bonus", 0.0), 0.0) + 0.1)
 		"factory":
 			region["industry"] = mini(100, roundi(_number_or(region.get("industry", 40), 40.0)) + 3)
 		"school", "university", "research":
@@ -676,6 +684,11 @@ func build_in_city(city_name: String, building: Dictionary) -> bool:
 			happiness = mini(100, happiness + 2)
 		"factory":
 			country_state.industry = mini(100, country_state.industry + 4)
+		"farm":
+			country_state.agriculture = mini(100, country_state.agriculture + 4)
+		"port":
+			country_state.infrastructure = mini(100, country_state.infrastructure + 2)
+			country_state.industry = mini(100, country_state.industry + 2)
 		"power":
 			country_state.infrastructure = mini(100, country_state.infrastructure + 3)
 		"research":
@@ -806,7 +819,11 @@ func get_city_garrison(city_name: String) -> int:
 
 func get_city_defense(city_name: String) -> int:
 	var garrison := get_city_garrison(city_name)
-	return clampi(roundi(float(garrison) / 1000.0 * 2.0), 0, 100)
+	var fortifications := 0
+	for building in city_buildings.get(city_name, []):
+		if str(building.get("id", "")) == "fortification":
+			fortifications += 1
+	return clampi(roundi(float(garrison) / 1000.0 * 2.0) + fortifications * 15, 0, 100)
 
 func recruit_army(city_name: String, soldiers: int) -> bool:
 	if country_state == null:
@@ -814,6 +831,10 @@ func recruit_army(city_name: String, soldiers: int) -> bool:
 	var count := clampi(soldiers, 1000, 100000)
 	count = int(ceil(float(count) / 1000.0)) * 1000
 	var cost := float(count) / 1000.0 * 25.0
+	var city_building_list: Array = city_buildings.get(city_name, [])
+	for city_building in city_building_list:
+		if str(city_building.get("id", "")) == "barracks":
+			cost *= 0.85
 	if country_state.treasury < cost:
 		_add_log("Недостаточно средств для формирования армии.")
 		state_changed.emit()
