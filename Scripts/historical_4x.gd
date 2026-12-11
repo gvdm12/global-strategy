@@ -160,6 +160,9 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		"political_leader": "Народная коалиция",
 		"months_to_election": 48,
 		"political_crisis": {},
+		"political_legitimacy": 52.3,
+		"military_influence": 30.0,
+		"regime_change_count": 0,
 		"parliament": {"party_support":{"social_democrats":30.0,"liberals":22.0,"conservatives":22.0,"nationalists":16.0,"agrarians":10.0},"seats":{"social_democrats":30,"liberals":22,"conservatives":22,"nationalists":16,"agrarians":10},"total_seats":100,"ruling_party":"social_democrats","coalition":["social_democrats","liberals"],"majority_seats":52,"opposition_seats":48},
 		"cabinet": {},
 		"cabinet_effects": {},
@@ -357,6 +360,14 @@ func resolve_political_event(choice: String) -> bool:
 		campaign_changed.emit()
 	return result
 
+func call_vote_of_no_confidence() -> bool:
+	if not initialized:
+		return false
+	var result := POLITICS_SCRIPT.call_vote_of_no_confidence(state)
+	if result:
+		campaign_changed.emit()
+	return result
+
 func resolve_political_crisis(action: String) -> bool:
 	if not initialized:
 		return false
@@ -497,6 +508,9 @@ func from_dictionary(payload: Dictionary) -> void:
 	if initialized:
 		if data.is_empty():
 			_load_data()
+		state["political_legitimacy"] = float(state.get("political_legitimacy", 52.3))
+		state["military_influence"] = float(state.get("military_influence", 30.0))
+		state["regime_change_count"] = int(state.get("regime_change_count", 0))
 		if state.get("armies", []).is_empty():
 			MILITARY_SCRIPT.initialize_armies(state)
 		_sync_player_provinces()
