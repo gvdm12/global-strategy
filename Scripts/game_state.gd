@@ -173,13 +173,18 @@ func _build_world_states() -> void:
 			"economy_index": economy_index,
 			"treasury": maxf(10.0, float(population) / 1000000.0 * 2.0 + industry * 0.5),
 			"ai_policy": "balanced",
-			"diplomatic_influence": 50
+			"diplomatic_influence": 50,
+			"army_size": clampi(roundi(float(population) / 4000.0), 1000, 250000),
+			"army_readiness": 65
 		}
 	_sync_player_world_state()
 
 func _sync_player_world_state() -> void:
 	if country_state == null:
 		return
+	var player_army_size := 0
+	for army in armies:
+		player_army_size += roundi(_number_or(army.get("soldiers", 0), 0.0))
 	world_states[country_state.country_id] = {
 		"id": country_state.country_id,
 		"name": country_state.country_name,
@@ -190,7 +195,9 @@ func _sync_player_world_state() -> void:
 		"stability": country_state.stability,
 		"happiness": happiness,
 		"economy_index": clampf(float(country_state.development) * 0.45 + float(country_state.industry) * 0.55, 1.0, 100.0),
-		"treasury": country_state.treasury
+		"treasury": country_state.treasury,
+		"army_size": player_army_size,
+		"army_readiness": 70
 	}
 
 func get_world_state_for_map_name(map_name: String) -> Dictionary:
@@ -425,7 +432,7 @@ func _redistribute_region_population(country_id: String = "") -> void:
 	var positive_city_regions := 0
 	for region_id in region_states.keys():
 		var region: Dictionary = region_states[region_id]
-		if str(region.get("owner_id", country_state.country_id)) != country_state.country_id:
+		if str(region.get("owner_id", country_state.country_id)) != target_country_id:
 			continue
 		region_ids.append(region_id)
 		var city_population := _number_or(region.get("city_population", 0), 0.0)
@@ -767,7 +774,8 @@ func declare_conflict(country_id: String) -> void:
 	var opponent_stability := _number_or(opponent_state.get("stability", 50.0), 50.0)
 	var opponent_population := minf(100.0, _number_or(opponent_state.get("population", 0), 0.0) / 1000000.0)
 	var our_strength := float(total_soldiers) / 1000.0 * 2.0 + float(country_state.development) * 0.5 + float(country_state.stability) * 0.2
-	var opponent_strength := opponent_economy * 0.6 + opponent_stability * 0.2 + opponent_population * 0.2
+	var opponent_army_size := _number_or(opponent_state.get("army_size", 1000), 1000.0)
+	var opponent_strength := opponent_army_size / 1000.0 * 1.8 + opponent_economy * 0.25 + opponent_stability * 0.2 + opponent_population * 0.1
 	conflicts.append({
 		"country_id": country_id,
 		"country_name": str(relation.get("name", "Государство")),
@@ -775,7 +783,9 @@ func declare_conflict(country_id: String) -> void:
 		"score": 0.0,
 		"our_strength": our_strength,
 		"opponent_strength": opponent_strength,
-		"days": 0
+		"days": 0,
+		"next_capture_threshold": 25,
+		"captured_provinces": []
 	})
 	relation["relation"] = maxi(0, roundi(_number_or(relation.get("relation", 50), 50.0)) - 25)
 	relation["last_action"] = "Государственный конфликт"
@@ -798,9 +808,46 @@ func _process_conflicts() -> void:
 		conflict["score"] = score
 		conflict["our_strength"] = our_strength
 		conflict["days"] = roundi(_number_or(conflict.get("days", 0), 0.0)) + 5
+		var threshold := _number_or(conflict.get("next_capture_threshold", 25), 25.0)
+		var target_id := str(conflict.get("country_id", ""))
+		if score >= threshold:
+			if _capture_conflict_province(conflict, target_id, country_state.country_id):
+				conflict["next_capture_threshold"] = threshold + 25.0
+		elif score <= -threshold:
+			if _capture_conflict_province(conflict, country_state.country_id, target_id):
+				conflict["next_capture_threshold"] = threshold + 25.0
 		conflicts[index] = conflict
-		if score >= 100.0:
+		if score >= 100.0 or score <= -100.0:
 			_finish_conflict(index, true)
+	_calculate_budget()
+
+func _capture_conflict_province(conflict: Dictionary, previous_owner_id: String, new_owner_id: String) -> bool:
+	var candidates: Array[String] = []
+	for region_id_value in region_states.keys():
+		var region_id := str(region_id_value)
+		var region: Dictionary = region_states[region_id]
+		var owner_id := str(region.get("owner_id", ""))
+		var province_of := str(region.get("province_of", region.get("original_owner_id", owner_id)))
+		if owner_id == previous_owner_id and province_of == previous_owner_id:
+			candidates.append(region_id)
+	if candidates.is_empty():
+		return false
+	candidates.sort()
+	var selector := posmod(absi(hash(str(conflict.get("country_id", "")) + str(conflict.get("days", 0)))), candidates.size())
+	var selected_id := candidates[selector]
+	var selected_region: Dictionary = region_states[selected_id]
+	var previous_name := str(selected_region.get("owner_name", "Государство"))
+	transfer_region_ownership(selected_id, new_owner_id, false)
+	var captured: Array = conflict.get("captured_provinces", [])
+	captured.append({
+		"id": selected_id,
+		"name": str(selected_region.get("name", "Провинция")),
+		"previous_owner": previous_owner_id,
+		"new_owner": new_owner_id
+	})
+	conflict["captured_provinces"] = captured
+	_add_log("Изменился контроль над провинцией %s: %s." % [str(selected_region.get("name", "Провинция")), previous_name])
+	return true
 
 func propose_peace(country_id: String) -> void:
 	for index in range(conflicts.size()):
