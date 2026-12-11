@@ -171,7 +171,9 @@ func _build_world_states() -> void:
 			"stability": stability,
 			"happiness": 55,
 			"economy_index": economy_index,
-			"treasury": maxf(10.0, float(population) / 1000000.0 * 2.0 + industry * 0.5)
+			"treasury": maxf(10.0, float(population) / 1000000.0 * 2.0 + industry * 0.5),
+			"ai_policy": "balanced",
+			"diplomatic_influence": 50
 		}
 	_sync_player_world_state()
 
@@ -215,17 +217,28 @@ func _advance_world_simulation() -> void:
 		economic_index = clampf(economic_index + (float(industry) - 45.0) * 0.0008 + (float(stability) - 50.0) * 0.0003, 1.0, 100.0)
 		var treasury := _number_or(state.get("treasury", 10.0), 10.0)
 		treasury = maxf(0.0, treasury + float(population) / 1000000.0 * 0.025 + (economic_index - 45.0) * 0.015)
-		if current_turn % 6 == 0 and treasury >= 20.0:
+		if current_month % 6 == 0 and treasury >= 20.0:
 			if stability < 38:
+				state["ai_policy"] = "stability"
 				stability = mini(100, stability + 2)
 				happiness_value = mini(100, happiness_value + 1)
 				treasury -= 12.0
-			elif development < 85:
+			elif happiness_value < 42:
+				state["ai_policy"] = "social"
+				happiness_value = mini(100, happiness_value + 3)
+				stability = mini(100, stability + 1)
+				treasury -= 14.0
+			elif economic_index < 60.0 and industry < 90:
+				state["ai_policy"] = "economic_growth"
+				industry += 1
+				economic_index = minf(100.0, economic_index + 0.8)
+				treasury -= 18.0
+			elif development < 90:
+				state["ai_policy"] = "education_and_development"
 				development += 1
 				treasury -= 15.0
-			elif industry < 90:
-				industry += 1
-				treasury -= 15.0
+			else:
+				state["ai_policy"] = "balanced"
 		state["population"] = population
 		state["development"] = development
 		state["industry"] = industry
@@ -235,6 +248,38 @@ func _advance_world_simulation() -> void:
 		state["treasury"] = treasury
 		world_states[country_id] = state
 	_sync_player_world_state()
+
+
+func _process_world_events() -> void:
+	if world_states.is_empty():
+		return
+	var foreign_ids: Array = []
+	for country_id in world_states.keys():
+		if str(country_id) != country_state.country_id:
+			foreign_ids.append(str(country_id))
+	if foreign_ids.is_empty():
+		return
+	var selector := posmod(absi(hash(str(current_year) + ":" + str(current_month) + ":world")), foreign_ids.size())
+	var country_id := str(foreign_ids[selector])
+	var state: Dictionary = world_states[country_id]
+	var roll := posmod(absi(hash(country_id + str(current_year) + str(current_month) + "event")), 100)
+	if roll >= 24:
+		return
+	match roll % 3:
+		0:
+			state["industry"] = mini(100, roundi(_number_or(state.get("industry", 40), 40.0)) + 2)
+			state["economy_index"] = minf(100.0, _number_or(state.get("economy_index", 45.0), 45.0) + 1.5)
+			state["treasury"] = maxf(0.0, _number_or(state.get("treasury", 0.0), 0.0) - 12.0)
+			_add_log("Мировые события: %s привлекло инвестиции и ускорило промышленный рост." % str(state.get("name", "Государство")))
+		1:
+			state["stability"] = maxi(0, roundi(_number_or(state.get("stability", 50), 50.0)) - 4)
+			state["happiness"] = maxi(0, roundi(_number_or(state.get("happiness", 55), 55.0)) - 3)
+			_add_log("Мировые события: политический кризис снизил стабильность в государстве %s." % str(state.get("name", "Государство")))
+		2:
+			state["development"] = mini(100, roundi(_number_or(state.get("development", 45), 45.0)) + 2)
+			state["happiness"] = mini(100, roundi(_number_or(state.get("happiness", 55), 55.0)) + 2)
+			_add_log("Мировые события: социальная реформа улучшила развитие в государстве %s." % str(state.get("name", "Государство")))
+	world_states[country_id] = state
 
 func _number_or(value: Variant, fallback: float) -> float:
 	var value_type := typeof(value)
@@ -957,6 +1002,7 @@ func advance_month() -> void:
 		country_state.unemployment_percent = clampf(country_state.unemployment_percent + employment_change, 0.5, 35.0)
 	_process_foreign_turn()
 	_advance_world_simulation()
+	_process_world_events()
 	_process_domestic_events()
 	if active_research != "":
 		research_progress += 25
