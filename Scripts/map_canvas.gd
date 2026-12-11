@@ -257,7 +257,8 @@ func _refresh_region_ownership() -> void:
 		if typeof(state_value) != TYPE_DICTIONARY:
 			continue
 		var owner_id := str(state_value.get("owner_id", own_id))
-		if owner_id == own_id:
+		var original_owner_id := str(state_value.get("province_of", state_value.get("original_owner_id", owner_id)))
+		if owner_id == original_owner_id:
 			continue
 		var hue := float(posmod(hash(owner_id), 360)) / 360.0
 		var owner_color := Color.from_hsv(hue, 0.48, 0.92, 0.42)
@@ -402,6 +403,7 @@ func _apply_admin_regions(country_name: String, json_text: String) -> void:
 		var region_name := str(properties.get("shapeName", "Регион"))
 		region_features.append({
 			"id": region_id if not region_id.is_empty() else region_name,
+			"map_country": country_name,
 			"name": region_name,
 			"type": str(properties.get("shapeType", "Административный регион")),
 			"polygons": geo_polygons,
@@ -757,6 +759,8 @@ func _select_country_at(mouse_position: Vector2) -> void:
 			if typeof(region_value) != TYPE_DICTIONARY:
 				continue
 			var region: Dictionary = region_value
+			if str(region.get("map_country", "")) != selected_country:
+				continue
 			var polygons_value = region.get("polygons", [])
 			if typeof(polygons_value) != TYPE_ARRAY:
 				continue
