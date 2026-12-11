@@ -36,6 +36,7 @@ var current_page := "Обзор"
 var selected_city: String = ""
 var selected_diplomacy_id: String = ""
 var selected_region_id: String = ""
+var selected_historical_province_id: String = ""
 var available_cities: Array[String] = []
 var city_populations: Dictionary = {}
 var navigation_buttons: Array[Button] = []
