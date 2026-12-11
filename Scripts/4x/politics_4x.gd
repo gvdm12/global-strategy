@@ -352,11 +352,17 @@ static func _resolve_automatic_regime_transition(state: Dictionary, factions: Di
 		state["stability"] = clampi(int(state.get("stability", 0)) - 1, -3, 3)
 		headline = "Внеочередная смена режима"
 		body = "На фоне глубокого кризиса и усиления роли вооружённых сил прежний кабинет утратил полномочия. Сформирована временная администрация. Событие отражено как абстрактный политический переход."
-	elif form == "parliamentary" or opposition >= 51:
+	elif opposition >= 51:
 		_form_opposition_government(state)
 		state["government_trust"] = clampi(int(state.get("government_trust", 50)) - 3, 0, 100)
 		headline = "Правительство сменилось после парламентского кризиса"
 		body = "Оппозиционные партии сформировали новое большинство и получили возможность назначить кабинет."
+	elif form == "parliamentary":
+		_elect_parliament(state)
+		state["government_form"] = "parliamentary"
+		state["government_trust"] = clampi(int(state.get("government_trust", 50)) - 3, 0, 100)
+		headline = "Назначены внеочередные парламентские выборы"
+		body = "Правительство утратило доверие, но оппозиция не располагала готовым большинством. Состоялись новые выборы."
 	else:
 		var strongest := _strongest_faction(factions)
 		state["ruling_faction"] = strongest
