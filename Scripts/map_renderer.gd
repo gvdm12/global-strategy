@@ -6,6 +6,7 @@ var map_metrics: Dictionary = {}
 var map_mode: String = "political"
 var region_borders: Array = []
 var region_shapes: Array[Dictionary] = []
+var selected_region_id := ""
 
 func _shape_color(shape: Dictionary) -> Color:
 	if map_mode == "political" or map_mode == "ownership":
@@ -48,6 +49,8 @@ func _draw() -> void:
 			draw_colored_polygon(triangle, _shape_color(shape))
 	for region_shape in region_shapes:
 		var fill_color: Color = region_shape.get("color", Color("#d0a6a6", 0.4))
+		if str(region_shape.get("id", "")) == selected_region_id:
+			fill_color = Color("#e8c879", 0.42)
 		for triangle in region_shape.get("triangles", []):
 			draw_colored_polygon(triangle, fill_color)
 	# Two-pass borders keep neighboring countries visually separated at every zoom.
