@@ -39,8 +39,6 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		if food_stock < maxf(1.0, float(state.get("population", 1.0)) * 0.35):
 			growth_rate -= 0.004
 		growth_rate += float(law_modifiers.get("population_growth", 0.0))
-		if active_laws.has("public_health"):
-			growth_rate += 0.0002
 		growth_rate = clampf(growth_rate, -0.006, 0.0035)
 		population = maxf(0.05, population * (1.0 + growth_rate))
 
