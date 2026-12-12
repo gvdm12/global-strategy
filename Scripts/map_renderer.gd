@@ -4,6 +4,7 @@ var map_size := Vector2.ZERO
 var render_shapes: Array[Dictionary] = []
 var province_shapes: Array[Dictionary] = []
 var province_states: Dictionary = {}
+var owner_colors: Dictionary = {}
 var map_metrics: Dictionary = {}
 var map_mode: String = "political"
 
@@ -17,6 +18,8 @@ func _metric_color(value: float) -> Color:
 func _owner_color(owner_id: String, fallback: Color) -> Color:
 	if owner_id.is_empty():
 		return fallback
+	if owner_colors.has(owner_id):
+		return owner_colors[owner_id]
 	if not province_states.is_empty() and owner_id == "":
 		return fallback
 	var hue := float(posmod(owner_id.hash(), 360)) / 360.0
