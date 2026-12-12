@@ -473,6 +473,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+func _select_map_mode(mode: String) -> void:
+	if map_view != null:
+		map_view.call("set_map_mode", mode)
+	for mode_button in map_mode_buttons:
+		mode_button.button_pressed = str(mode_button.get_meta("map_mode", "")) == mode
+
 func _show_campaign_outcome() -> void:
 	if outcome_dialog_shown or GameState.campaign_state.is_empty():
 		return
@@ -484,7 +490,8 @@ func _show_campaign_outcome() -> void:
 		turn_timer.stop()
 		GameState.auto_turn_enabled = false
 	var owned := int(GameState.campaign_state.get("owned_provinces", 0))
-	var armies := GameState.campaign_state.get("armies", []).size()
+	var armies_value: Variant = GameState.campaign_state.get("armies", [])
+	var armies: int = armies_value.size() if armies_value is Array else 0
 	var wars := 0
 	for relation_value in GameState.campaign_state.get("relations", []):
 		if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("status", "")) == "war":
@@ -501,3 +508,225 @@ func _show_campaign_outcome() -> void:
 	dialog.confirmed.connect(func(): get_tree().change_scene_to_file(MAIN_MENU_SCENE))
 	add_child(dialog)
 	dialog.popup_centered(Vector2i(560, 420))
+
+# Virtual extension points implemented by the UI layers.
+# Keeping their declarations in the base script lets Godot parse this class
+# before it loads the derived UI scripts.
+func _refresh_current_page() -> void:
+	pass
+
+func _refresh_header() -> void:
+	pass
+
+func _refresh_log() -> void:
+	pass
+
+func _on_campaign_country_selected(_country_name: String) -> void:
+	pass
+
+func _on_regions_loaded(_country_name: String, _regions: Array) -> void:
+	pass
+
+func _on_region_selected(_region_id: String, _region_name: String) -> void:
+	pass
+
+func _on_historical_province_selected(_province_id: String, _province_name: String) -> void:
+	pass
+
+func _on_map_empty_space_clicked() -> void:
+	pass
+
+func _toggle_auto_turns() -> void:
+	pass
+
+func _cycle_turn_speed() -> void:
+	pass
+
+func _select_city(_city: String) -> void:
+	pass
+
+func _on_build_requested(_building: Dictionary) -> void:
+	pass
+
+func _build_overview() -> void:
+	pass
+
+func _build_world_ranking() -> void:
+	pass
+
+func _build_politics() -> void:
+	pass
+
+func _build_economy() -> void:
+	pass
+
+func _build_cities() -> void:
+	pass
+
+func _build_regions() -> void:
+	pass
+
+func _build_construction() -> void:
+	pass
+
+func _build_army() -> void:
+	pass
+
+func _build_diplomacy() -> void:
+	pass
+
+func _build_research() -> void:
+	pass
+
+func _build_historical_4x() -> void:
+	pass
+
+func _build_scenarios() -> void:
+	pass
+
+func _build_guide() -> void:
+	pass
+
+func _card(_title: String) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_apply_panel_style(panel, "#2c3b3e", "#8c7953")
+	page_body.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 7)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_child(column)
+	column.add_child(_label(_title, 11, "#d4bd86"))
+	return column
+
+func _label(text_value: String, font_size: int, color_value: String) -> Label:
+	var label := Label.new()
+	label.text = text_value
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", Color(color_value))
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
+
+func _button(text_value: String) -> Button:
+	var button := Button.new()
+	button.text = text_value
+	button.custom_minimum_size.y = 31
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 11)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color("#34464a")
+	normal.border_color = Color("#8e7a50")
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(2)
+	normal.content_margin_left = 8
+	normal.content_margin_right = 8
+	normal.content_margin_top = 5
+	normal.content_margin_bottom = 5
+	var hover := normal.duplicate()
+	hover.bg_color = Color("#465b58")
+	hover.border_color = Color("#d7c18d")
+	var pressed := normal.duplicate()
+	pressed.bg_color = Color("#75613d")
+	pressed.border_color = Color("#e1cc99")
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("hover_pressed", pressed)
+	button.add_theme_color_override("font_color", Color("#eee7d6"))
+	button.add_theme_color_override("font_hover_color", Color("#fffaf0"))
+	button.add_theme_color_override("font_pressed_color", Color("#fff0c8"))
+	return button
+
+func _apply_panel_style(panel: PanelContainer, background: String, border_color: String) -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(background)
+	style.border_color = Color(border_color)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(3)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 9
+	style.content_margin_bottom = 9
+	panel.add_theme_stylebox_override("panel", style)
+
+# 4X action hooks are overridden by game_screen_ui_2.gd.
+func _refresh_4x_page() -> void:
+	pass
+
+func _set_4x_budget(_category: String, _value: float) -> void:
+	pass
+
+func _queue_4x_construction(_province_id: String, _building_id: String) -> void:
+	pass
+
+func _start_4x_research(_technology_id: String) -> void:
+	pass
+
+func _toggle_4x_law(_law_id: String) -> void:
+	pass
+
+func _improve_4x_relations(_target_id: String) -> void:
+	pass
+
+func _insult_4x_country(_target_id: String) -> void:
+	pass
+
+func _rival_4x_country(_target_id: String) -> void:
+	pass
+
+func _claim_4x_territory(_target_id: String, _province_id: String) -> void:
+	pass
+
+func _offer_4x_peace(_target_id: String) -> void:
+	pass
+
+func _diplomacy_4x_action(_target_id: String, _action: String) -> void:
+	pass
+
+func _recruit_4x_unit(_unit_id: String) -> void:
+	pass
+
+func _recruit_4x_unit_at(_unit_id: String, _province_id: String) -> void:
+	pass
+
+func _move_4x_army(_army_id: int, _target_id: String) -> void:
+	pass
+
+func _resolve_4x_event(_option_index: int) -> void:
+	pass
+
+func _set_4x_government(_form_id: String) -> void:
+	pass
+
+func _appoint_selected_4x_minister(_portfolio: String, _candidate_select: OptionButton, _candidate_ids: Array) -> void:
+	pass
+
+func _appoint_4x_minister(_portfolio: String, _candidate_id: String) -> void:
+	pass
+
+func _resolve_4x_political_event(_choice: String) -> void:
+	pass
+
+func _call_4x_no_confidence_vote() -> void:
+	pass
+
+func _resolve_4x_political_crisis(_action: String) -> void:
+	pass
+
+func _resolve_4x_social_tension(_action: String) -> void:
+	pass
+
+func _set_4x_difficulty(_level: String) -> void:
+	pass
+
+func _choose_4x_spirit(_choice_id: String) -> void:
+	pass
+
+func _button_action(text_value: String, target_page: String) -> Button:
+	var result := _button(text_value)
+	result.pressed.connect(func(): _show_page(target_page))
+	return result
+
+func _format_number(value: int) -> String:
+	return str(value)
+

@@ -252,7 +252,7 @@ func _build_historical_4x() -> void:
 				var occupied: Dictionary = occupied_value
 				if str(occupied.get("owner", "")) == target_id and str(occupied.get("occupied_by", "")) == str(campaign.get("player_id", "")):
 					peace_select.add_item(str(occupied.get("name", occupied.get("id", "Провинция"))))
-							occupied_ids.append(str(occupied.get("id", "")))
+					occupied_ids.append(str(occupied.get("id", "")))
 			diplomacy.add_child(peace_select)
 			var peace_button := _button("ПРЕДЛОЖИТЬ МИР • ВЫБРАННЫЕ ПРОВИНЦИИ: " + relation_name)
 			peace_button.disabled = occupied_ids.is_empty()
@@ -474,11 +474,11 @@ func _build_historical_4x() -> void:
 		form_button.pressed.connect(_set_4x_government.bind(str(form["id"])))
 		government.add_child(form_button)
 	var factions_card := _card("ПАРТИИ, ФРАКЦИИ И ВЫБОРЫ")
-	var factions: Dictionary = campaign.get("factions", {})
+	var political_factions: Dictionary = campaign.get("factions", {})
 	var ruling_faction := str(campaign.get("ruling_faction", "people"))
 	var faction_names := {"people":"Народ","merchants":"Купцы","nobility":"Знать"}
 	factions_card.add_child(_label("Правящая коалиция: %s • Руководство: %s" % [str(faction_names.get(ruling_faction, ruling_faction)), str(campaign.get("political_leader", "Народная коалиция"))], 11, "#e4e9e1"))
-	factions_card.add_child(_label("Поддержка: народ %.0f%% • купцы %.0f%% • знать %.0f%%" % [float(factions.get("people", 0.0)), float(factions.get("merchants", 0.0)), float(factions.get("nobility", 0.0))], 10, "#c7d0c8"))
+	factions_card.add_child(_label("Поддержка: народ %.0f%% • купцы %.0f%% • знать %.0f%%" % [float(political_factions.get("people", 0.0)), float(political_factions.get("merchants", 0.0)), float(political_factions.get("nobility", 0.0))], 10, "#c7d0c8"))
 	var parliament: Dictionary = campaign.get("parliament", {})
 	var party_support: Dictionary = parliament.get("party_support", {})
 	var party_seats: Dictionary = parliament.get("seats", {})
@@ -494,9 +494,9 @@ func _build_historical_4x() -> void:
 	var ideology_support: Dictionary = campaign.get("ideology_support", {})
 	var dominant_ideology := str(campaign.get("dominant_ideology", "social_democracy"))
 	var government_ideology := str(campaign.get("government_ideology", "social_democracy"))
-	var movement := str(campaign.get("active_political_movement", ""))
+	var political_movement := str(campaign.get("active_political_movement", ""))
 	ideology_card.add_child(_label("Курс правительства: %s • наиболее влиятельное течение: %s" % [Politics4X.ideology_name(government_ideology), Politics4X.ideology_name(dominant_ideology)], 10, "#e4e9e1"))
-	ideology_card.add_child(_label("Давление политических движений: %.0f/100%s" % [float(campaign.get("movement_pressure", 0.0)), " • " + Politics4X.ideology_name(movement) if not movement.is_empty() else ""], 10, "#d9c58f"))
+	ideology_card.add_child(_label("Давление политических движений: %.0f/100%s" % [float(campaign.get("movement_pressure", 0.0)), " • " + Politics4X.ideology_name(political_movement) if not political_movement.is_empty() else ""], 10, "#d9c58f"))
 	for ideology in Politics4X.ideology_definitions():
 		var ideology_id := str(ideology["id"])
 		ideology_card.add_child(_label("%s • %.1f%% — %s" % [str(ideology["name"]), float(ideology_support.get(ideology_id, 0.0)), str(ideology["description"])], 9, "#b8c8c6"))

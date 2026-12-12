@@ -33,6 +33,9 @@ jobs:
           python -m json.tool Data/4x/province_owners_1914.json > /dev/null
       - name: Import project and parse scripts
         run: godot --headless --path . --editor --quit
+      - name: Parse every project script and load gameplay scenes
+        run: godot --headless --path . --script res://Tools/validate_project.gd
+
       - name: Launch main scene headlessly
         run: godot --headless --path . --quit-after 5
       - name: Run campaign integration tests
