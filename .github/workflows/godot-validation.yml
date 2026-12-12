@@ -24,6 +24,12 @@ jobs:
           python Tools/generate_world_provinces.py --target 2000
           python -c "import json; d=json.load(open('Data/world_provinces.json', encoding='utf-8')); n=len(d.get('provinces', [])); assert 1500 <= n <= 3000, f'Unexpected province count: {n}'; print(f'Validated {n} local provinces')"
           if grep -R -nE 'HTTPRequest|https?://' Scripts --include='*.gd'; then exit 1; fi
+      - name: Validate scenario data tooling and JSON
+        run: |
+          python -m py_compile Tools/generate_scenario_ownership.py
+          python -m json.tool Data/4x/scenario_1914.json > /dev/null
+          python -m json.tool Data/4x/scenario_2025.json > /dev/null
+          python -m json.tool Data/4x/province_owners_1914.json > /dev/null
       - name: Import project and parse scripts
         run: godot --headless --path . --editor --quit
       - name: Launch main scene headlessly
