@@ -132,7 +132,8 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 			treasury = maxf(0.0, treasury - 2.0)
 		if status == "war":
 			strategy = "wartime_mobilization"
-			if treasury > 28.0 and not capital_id.is_empty() and nation_armies < maxi(2, owned_count):
+			var legacy_army_limit := 3 if str(state.get("difficulty", "normal")) == "easy" else (6 if str(state.get("difficulty", "normal")) == "hard" else 5)
+			if treasury > 28.0 and not capital_id.is_empty() and nation_armies < legacy_army_limit:
 				var new_army_id := int(state.get("next_army_id", 1))
 				armies.append({
 					"id":new_army_id,"unit_id":"infantry","name":"Мобилизованная армия",
@@ -609,7 +610,9 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 			pair["status"] = "alliance"
 			pair["alliance"] = true
 		elif str(pair.get("status", "peace")) == "war" and str(relation.get("status", "peace")) == "peace":
-			relation["status"] = "war"
+			pair["status"] = "peace"
+			pair["war_score"] = 0
+			pair["truce_until"] = turn + 8
 		ai_pairs[pair_index] = pair
 		relation_by_id[other] = relation
 	# Economic, diplomatic and military decisions are made once per country each turn.
@@ -886,7 +889,8 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 		for army_value in armies:
 			if typeof(army_value) == TYPE_DICTIONARY and str(army_value.get("owner", "")) == nation_id:
 				count += 1
-		var max_armies := mini(5, maxi(1, int(owner_counts.get(nation_id, 1)) / 2))
+		var difficulty_army_limit := 3 if difficulty == "easy" else (6 if difficulty == "hard" else 5)
+		var max_armies := mini(difficulty_army_limit, maxi(1, int(owner_counts.get(nation_id, 1)) / 2))
 		var treasury := float(relation.get("ai_treasury", 0.0))
 		if count < max_armies and treasury >= 42.0 and not capital_id.is_empty():
 			var new_id := int(state.get("next_army_id", 1))
