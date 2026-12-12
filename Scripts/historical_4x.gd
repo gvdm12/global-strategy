@@ -470,6 +470,12 @@ func move_army(army_id: int, destination_province_id: String) -> bool:
 		campaign_changed.emit()
 	return result
 
+func disband_army(army_id: int) -> bool:
+	var result := MILITARY_SCRIPT.disband(state, army_id)
+	if result:
+		campaign_changed.emit()
+	return result
+
 func movement_targets(army_id: int) -> Array:
 	var army: Dictionary = {}
 	for army_value in state.get("armies", []):
