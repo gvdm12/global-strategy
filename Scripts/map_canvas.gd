@@ -6,9 +6,6 @@ signal region_selected(region_id: String, region_name: String)
 signal empty_space_clicked
 signal historical_province_selected(province_id: String, province_name: String)
 
-const DATA_PATH := "res://Data/world_countries.txt"
-const CITIES_PATH := "res://Data/world_cities.json"
-const CAPITALS_PATH := "res://Data/current_capitals.json"
 const PROFILES_PATH := "res://Data/world_country_profiles.json"
 const MAP_RENDERER_SCRIPT = preload("res://Scripts/map_renderer.gd")
 const LAND_PALETTE: Array[Color] = [
@@ -32,7 +29,6 @@ var last_mouse_position := Vector2.ZERO
 var country_shapes: Array[Dictionary] = []
 var country_spatial_grid: Dictionary = {}
 var country_label_data: Array[Dictionary] = []
-var capital_lookup: Dictionary = {}
 const MAP_GRID_COLUMNS := 36
 const MAP_GRID_ROWS := 18
 const MAP_TEXTURE_SIZE := Vector2(2400.0, 1200.0)
@@ -44,8 +40,6 @@ var map_texture: ViewportTexture
 var selected_country := ""
 var map_mode := "political"
 var country_metrics: Dictionary = {}
-var country_iso3_by_map_name: Dictionary = {}
-var country_area_by_map_name: Dictionary = {}
 var game_state: Node
 var selected_historical_province_id := ""
 var initialized_region_countries: Dictionary = {}
@@ -61,21 +55,6 @@ func _number_or(value: Variant, fallback: float) -> float:
 			return text_value.to_float()
 	return fallback
 
-func _simplify_map_polyline(points: PackedVector2Array, tolerance: float) -> PackedVector2Array:
-	var result := PackedVector2Array()
-	if points.is_empty():
-		return result
-	result.append(points[0])
-	var last_kept: Vector2 = points[0]
-	for index in range(1, points.size() - 1):
-		var point: Vector2 = points[index]
-		if last_kept.distance_to(point) >= tolerance:
-			result.append(point)
-			last_kept = point
-	if points.size() > 1 and not result[result.size() - 1].is_equal_approx(points[points.size() - 1]):
-		result.append(points[points.size() - 1])
-	return result
-
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	game_state = get_node_or_null("/root/GameState")
@@ -85,9 +64,6 @@ func _ready() -> void:
 	country_label_data = WorldMapData.country_label_data
 	city_points = WorldMapData.city_points
 	capital_points = WorldMapData.capital_points
-	capital_lookup = WorldMapData.capital_lookup
-	country_iso3_by_map_name = WorldMapData.country_iso3_by_map_name
-	country_area_by_map_name = WorldMapData.country_area_by_map_name
 	map_loaded = WorldMapData.map_loaded
 	if not WorldMapData.provinces_loaded:
 		push_error("Локальная база провинций не загружена. Проверьте Data/world_provinces.json.")
@@ -98,148 +74,6 @@ func _ready() -> void:
 		Historical4X.campaign_changed.connect(_refresh_historical_province_shapes)
 	call_deferred("_create_cached_map")
 	call_deferred("_refresh_historical_province_shapes")
-
-func _load_country_data() -> void:
-	if not FileAccess.file_exists(DATA_PATH):
-		push_error("Не найден файл границ стран: " + DATA_PATH)
-		return
-	var file := FileAccess.open(DATA_PATH, FileAccess.READ)
-	if file == null:
-		push_error("Не удалось открыть файл границ стран.")
-		return
-	var parsed = JSON.parse_string(file.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("features"):
-		push_error("Файл карты имеет неверный формат.")
-		return
-
-	for feature in parsed["features"]:
-		var country_name := str(feature.get("n", ""))
-		var geometry_type := str(feature.get("t", ""))
-		var coordinates = feature.get("c", [])
-		var polygons: Array = []
-		if geometry_type == "Polygon":
-			polygons.append(coordinates)
-		elif geometry_type == "MultiPolygon":
-			polygons = coordinates
-		else:
-			continue
-
-		var country_color: Color = LAND_PALETTE[posmod(country_name.hash(), LAND_PALETTE.size())]
-		for polygon in polygons:
-			if polygon.is_empty():
-				continue
-			var ring = polygon[0]
-			if ring.size() < 3:
-				continue
-			var points := PackedVector2Array()
-			for coordinate in ring:
-				if coordinate.size() >= 2:
-					points.append(Vector2(coordinate[0], coordinate[1]))
-			if points.size() > 3 and points[0].is_equal_approx(points[points.size() - 1]):
-				points.remove_at(points.size() - 1)
-			if points.size() >= 3:
-				var min_x := points[0].x
-				var max_x := points[0].x
-				var min_y := points[0].y
-				var max_y := points[0].y
-				for point in points:
-					min_x = minf(min_x, point.x)
-					max_x = maxf(max_x, point.x)
-					min_y = minf(min_y, point.y)
-					max_y = maxf(max_y, point.y)
-				var bounds := Rect2(Vector2(min_x, min_y), Vector2(max_x - min_x, max_y - min_y))
-				var render_points := _simplify_map_polyline(points, 0.055)
-				if render_points.size() < 3:
-					render_points = points
-				country_shapes.append({
-					"name": country_name,
-					"points": points,
-					"render_points": render_points,
-					"bounds": bounds,
-					"color": country_color
-				})
-	_build_country_spatial_grid()
-	_build_country_label_cache()
-	map_loaded = not country_shapes.is_empty()
-
-func _build_country_spatial_grid() -> void:
-	country_spatial_grid.clear()
-	for shape_index in range(country_shapes.size()):
-		var bounds: Rect2 = country_shapes[shape_index].get("bounds", Rect2())
-		var min_column := clampi(floori((bounds.position.x + 180.0) / 360.0 * MAP_GRID_COLUMNS), 0, MAP_GRID_COLUMNS - 1)
-		var max_column := clampi(floori((bounds.end.x + 180.0) / 360.0 * MAP_GRID_COLUMNS), 0, MAP_GRID_COLUMNS - 1)
-		var min_row := clampi(floori((90.0 - bounds.end.y) / 180.0 * MAP_GRID_ROWS), 0, MAP_GRID_ROWS - 1)
-		var max_row := clampi(floori((90.0 - bounds.position.y) / 180.0 * MAP_GRID_ROWS), 0, MAP_GRID_ROWS - 1)
-		for row in range(min_row, max_row + 1):
-			for column in range(min_column, max_column + 1):
-				var key := "%d:%d" % [column, row]
-				if not country_spatial_grid.has(key):
-					country_spatial_grid[key] = []
-				country_spatial_grid[key].append(shape_index)
-
-func _build_country_label_cache() -> void:
-	country_label_data.clear()
-	var largest: Dictionary = {}
-	for shape in country_shapes:
-		var country_name := str(shape.get("name", ""))
-		var bounds: Rect2 = shape.get("bounds", Rect2())
-		var area := bounds.size.x * bounds.size.y
-		if not largest.has(country_name) or area > _number_or(largest[country_name].get("area", 0.0), 0.0):
-			largest[country_name] = {"area": area, "bounds": bounds}
-	for country_name in largest.keys():
-		var bounds: Rect2 = largest[country_name]["bounds"]
-		country_label_data.append({
-			"name": str(country_name),
-			"longitude": bounds.position.x + bounds.size.x * 0.5,
-			"latitude": bounds.position.y + bounds.size.y * 0.5,
-			"width": bounds.size.x,
-			"height": bounds.size.y
-		})
-
-func _load_city_data() -> void:
-	if not FileAccess.file_exists(CITIES_PATH):
-		push_warning("Не найден файл городов: " + CITIES_PATH)
-		return
-	var file := FileAccess.open(CITIES_PATH, FileAccess.READ)
-	if file == null:
-		return
-	var parsed = JSON.parse_string(file.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("places"):
-		return
-	for place in parsed["places"]:
-		if typeof(place) != TYPE_DICTIONARY:
-			continue
-		city_points.append({
-			"name": str(place.get("n", "")),
-			"country": str(place.get("c", "")),
-			"longitude": _number_or(place.get("x", null), 0.0),
-			"latitude": _number_or(place.get("y", null), 0.0),
-			"capital": false,
-			"population": roundi(_number_or(place.get("p", null), 0.0))
-		})
-
-func _load_capital_data() -> void:
-	if not FileAccess.file_exists(CAPITALS_PATH):
-		push_warning("Не найден файл актуальных столиц: " + CAPITALS_PATH)
-		return
-	var file := FileAccess.open(CAPITALS_PATH, FileAccess.READ)
-	if file == null:
-		return
-	var parsed = JSON.parse_string(file.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("capitals"):
-		return
-	for place in parsed["capitals"]:
-		if typeof(place) != TYPE_DICTIONARY:
-			continue
-		var capital := {
-			"country": str(place.get("country", "")),
-			"name": str(place.get("name", "")),
-			"role": str(place.get("role", "capital")),
-			"longitude": place.get("x", 0.0),
-			"latitude": place.get("y", 0.0)
-		}
-		capital_points.append(capital)
-		capital_lookup[str(capital["country"])] = capital
 
 func _load_profile_metrics() -> void:
 	if not FileAccess.file_exists(PROFILES_PATH):
@@ -260,8 +94,6 @@ func _load_profile_metrics() -> void:
 			continue
 		var map_name := str(profile.get("map_name", profile.get("name", "")))
 		var country_id := str(profile.get("id", ""))
-		country_iso3_by_map_name[map_name] = str(profile.get("iso3", ""))
-		country_area_by_map_name[map_name] = _number_or(profile.get("area_km2", 0), 0.0)
 		var gameplay_value = profile.get("gameplay", {})
 		var gameplay: Dictionary = gameplay_value if typeof(gameplay_value) == TYPE_DICTIONARY else {}
 		var population := _number_or(profile.get("population", null), 0.0)
