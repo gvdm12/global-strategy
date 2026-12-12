@@ -49,6 +49,41 @@ func _run() -> void:
 	if str(historical.data.get("scenario", {}).get("id", "")) != "world_2025" or int(historical.data.get("scenario", {}).get("start_year", 0)) != 2025:
 		_fail("2025 scenario was not selected by the scenario loader")
 		return
+	var ownership_file := FileAccess.open("res://Data/4x/province_owners_1914.json", FileAccess.READ)
+	if ownership_file == null:
+		_fail("1914 province ownership overlay is missing")
+		return
+	var ownership_json = JSON.parse_string(ownership_file.get_as_text())
+	if typeof(ownership_json) != TYPE_DICTIONARY:
+		_fail("1914 province ownership overlay is invalid JSON")
+		return
+	var owner_map: Dictionary = ownership_json.get("owners", {})
+	if owner_map.size() < 1000:
+		_fail("1914 ownership overlay coverage is below the minimum accepted threshold")
+		return
+	GameState.pending_scenario_id = "world_1914"
+	var historical_profile := {
+		"id": "DEU", "iso3": "DEU", "name": "German Empire", "map_name": "Germany",
+		"capital": "Berlin", "population": 0, "area_km2": 0,
+		"gameplay": {"stability": 50, "development": 50, "industry": 50, "agriculture": 50, "infrastructure": 50}
+	}
+	game_state.start_new_game(historical_profile, [])
+	if int(game_state.campaign_state.get("year", 0)) != 1914 or str(game_state.campaign_state.get("player_id", "")) != "DEU":
+		_fail("1914 scenario did not initialize with the selected historical polity")
+		return
+	var german_provinces := 0
+	var unknown_provinces := 0
+	for province_value in game_state.campaign_state.get("provinces", []):
+		if typeof(province_value) != TYPE_DICTIONARY:
+			continue
+		var scenario_province: Dictionary = province_value
+		if str(scenario_province.get("owner", "")) == "DEU":
+			german_provinces += 1
+		if bool(scenario_province.get("owner_unknown", false)):
+			unknown_provinces += 1
+	if german_provinces < 10 or unknown_provinces < 1:
+		_fail("1914 ownership was not applied or unknown territories were not preserved")
+		return
 	GameState.pending_scenario_id = "world_1936"
 	historical._load_data()
 	print("TEST: start scenario")
