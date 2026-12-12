@@ -248,15 +248,20 @@ func _refresh_historical_province_shapes() -> void:
 	var states: Dictionary = {}
 	if Historical4X.initialized:
 		var countries_at_war: Dictionary = {}
+		var player_id := str(Historical4X.state.get("player_id", ""))
+		var any_war := false
 		for relation_value in Historical4X.state.get("relations", []):
 			if typeof(relation_value) == TYPE_DICTIONARY:
 				var relation: Dictionary = relation_value
 				if str(relation.get("status", "")) == "war":
 					countries_at_war[str(relation.get("id", ""))] = true
+					any_war = true
+		if any_war:
+			countries_at_war[player_id] = true
 		for province_value in Historical4X.state.get("provinces", []):
 			if typeof(province_value) == TYPE_DICTIONARY:
 				var province: Dictionary = province_value
-				var province_state: Dictionary = province.duplicate(true)
+				var province_state: Dictionary = province.duplicate(false)
 				province_state["at_war"] = countries_at_war.has(str(province.get("owner", "")))
 				states[str(province.get("id", ""))] = province_state
 	var renderer = map_viewport.get_child(0)
@@ -340,6 +345,8 @@ func _draw_province_names(map_size: Vector2, transform_origin: Vector2, font: Fo
 		draw_string(font, point + Vector2(-label_size.x * 0.5, 0.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#fff1d2", 0.94))
 
 func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
+	if dragging:
+		return
 	var font: Font = ThemeDB.fallback_font
 	var occupied_labels: Dictionary = {}
 	var capital_screen_points: Array[Vector2] = []
@@ -558,6 +565,7 @@ func _gui_input(event: InputEvent) -> void:
 				if dragging and press_position.distance_to(event.position) < 6.0:
 					_select_country_at(event.position)
 				dragging = false
+				queue_redraw()
 			accept_event()
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			zoom_in()
