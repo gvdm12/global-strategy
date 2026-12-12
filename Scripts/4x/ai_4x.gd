@@ -843,11 +843,17 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 			capital_guard_reserved[owner] = true
 			continue
 		var best_target := ""
+		var best_step := ""
 		var best_score := -INF
-		for neighbor_value in current_province.get("neighbors", []):
-			var neighbor_id := str(neighbor_value)
-			var target: Dictionary = province_by_id.get(neighbor_id, {})
-			if target.is_empty() or not war_targets.has(str(target.get("owner", ""))):
+		for target_value in provinces:
+			if typeof(target_value) != TYPE_DICTIONARY:
+				continue
+			var target: Dictionary = target_value
+			var target_id := str(target.get("id", ""))
+			if not war_targets.has(str(target.get("owner", ""))):
+				continue
+			var next_step := _next_step_to_front(province_by_id, current, target_id, owner)
+			if next_step.is_empty():
 				continue
 			var enemy_owner := str(target.get("owner", ""))
 			var enemy_strength := float(owner_power.get(enemy_owner, 0.0))
@@ -856,12 +862,14 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 			score += 24.0 if bool(target.get("capital", false)) else 0.0
 			score += 4.0 if str(target.get("resource", "none")) != "none" else 0.0
 			score += 6.0 if enemy_strength <= our_strength else -10.0
-			score += float(_seeded_roll(owner, turn, "front:" + neighbor_id, seed)) * 0.001
+			score -= float(_path_distance(province_by_id, current, target_id, owner)) * 1.4
+			score += float(_seeded_roll(owner, turn, "front:" + target_id, seed)) * 0.001
 			if score > best_score:
 				best_score = score
-				best_target = neighbor_id
-		if not best_target.is_empty():
-			army["destination"] = best_target
+				best_target = target_id
+				best_step = next_step
+		if not best_step.is_empty():
+			army["destination"] = best_step
 			army["movement_progress"] = 0
 			armies[army_index] = army
 	# Recruit reserves for active wars, but cap the army count to prevent runaway mobilization.
@@ -900,6 +908,51 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 		while log.size() > 20:
 			log.pop_back()
 	state["ai_log"] = log
+
+static func _next_step_to_front(provinces: Dictionary, start: String, target: String, owner: String) -> String:
+	if start == target:
+		return ""
+	var queue: Array[String] = [start]
+	var previous: Dictionary = {start:""}
+	while not queue.is_empty():
+		var current: String = queue.pop_front()
+		var province: Dictionary = provinces.get(current, {})
+		for neighbor_value in province.get("neighbors", []):
+			var neighbor_id := str(neighbor_value)
+			if previous.has(neighbor_id) or not provinces.has(neighbor_id):
+				continue
+			var neighbor: Dictionary = provinces[neighbor_id]
+			if neighbor_id != target and str(neighbor.get("owner", "")) != owner:
+				continue
+			previous[neighbor_id] = current
+			if neighbor_id == target:
+				var step := target
+				while str(previous.get(step, "")) != start and not str(previous.get(step, "")).is_empty():
+					step = str(previous[step])
+				return step
+			queue.append(neighbor_id)
+	return ""
+
+static func _path_distance(provinces: Dictionary, start: String, target: String, owner: String) -> int:
+	if start == target:
+		return 0
+	var queue: Array[String] = [start]
+	var distance: Dictionary = {start:0}
+	while not queue.is_empty():
+		var current: String = queue.pop_front()
+		var province: Dictionary = provinces.get(current, {})
+		for neighbor_value in province.get("neighbors", []):
+			var neighbor_id := str(neighbor_value)
+			if distance.has(neighbor_id) or not provinces.has(neighbor_id):
+				continue
+			var neighbor: Dictionary = provinces[neighbor_id]
+			if neighbor_id != target and str(neighbor.get("owner", "")) != owner:
+				continue
+			distance[neighbor_id] = int(distance[current]) + 1
+			if neighbor_id == target:
+				return int(distance[neighbor_id])
+			queue.append(neighbor_id)
+	return 999
 
 static func _war_opponents(pairs: Array, owner: String) -> Array[String]:
 	var result: Array[String] = []
