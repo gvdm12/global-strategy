@@ -2848,7 +2848,7 @@
   "armies": "unknown",
   "goals": "unknown",
   "start_events": "unknown",
-  "province_owners": "unknown",
+  "province_owners": "Data/4x/province_owners_2025.json",
   "territory_data": {
     "requested_snapshot_year": 2025,
     "current_runtime_proxy": "Data/world_provinces.json",
@@ -2857,12 +2857,19 @@
     "target_source": "GTAmap v1.1 global_adm0_2025.geojson",
     "target_source_url": "https://data.gtamapdata.org/data/packages/v1.1/web/global_adm0_2025.geojson",
     "generator": "Tools/generate_scenario_ownership.py",
-    "source_notes": "The 2025 global layer contains 243 entities; exclude geom_origin=current_carried_back and inspect per-feature confidence and upstream license."
+    "source_notes": "The 2025 global layer contains 243 entities; exclude geom_origin=current_carried_back and inspect per-feature confidence and upstream license.",
+    "runtime_map_files": [
+      "Data/world_countries_2025.txt",
+      "Data/world_provinces_2025.json",
+      "Data/4x/province_owners_2025.json"
+    ],
+    "map_data_source": "GTAmap v1.1 global_adm0_2025.geojson (not imported yet)"
   },
   "notes": [
     "Сценарий запускается на существующей локальной карте, но текущая база провинций не является подтверждённым срезом границ на 2025 год.",
     "До импорта GTAmap 2025 overlay игра использует владельцев локальной базы провинций, чей справочник был захвачен 2026-07-20; это явно обозначенный временный proxy, а не утверждение о границах 2025.",
     "Руководители, двусторонние отношения, армии, цели и стартовые события для даты 2025 оставлены unknown; текущий справочник руководителей имеет дату 2026-12-08 и не переносится назад.",
-    "Игровая сила 50 и осторожный характер — нейтральные параметры симуляции, а не реальные оценки государств."
+    "Игровая сила 50 и осторожный характер — нейтральные параметры симуляции, а не реальные оценки государств.",
+    "When the GTAmap importer has run, the game loads the dedicated 2025 country polygons, province geometry and owner overlay. Until then it falls back to the current local map with an explicit warning."
   ]
 }
