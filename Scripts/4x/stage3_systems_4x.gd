@@ -144,7 +144,8 @@ static func justify_war(state: Dictionary, target_id: String, reason: String, pr
 		return false
 	var relations: Array = state.get("relations", [])
 	var relation: Dictionary = relations[relation_index]
-	if str(relation.get("status", "peace")) in ["war", "alliance", "vassal"] or not str(relation.get("casus_belli", {})).is_empty():
+	var existing_cb: Dictionary = relation.get("casus_belli", {})
+	if str(relation.get("status", "peace")) in ["war", "alliance", "vassal"] or not existing_cb.is_empty():
 		return false
 	if reason == "territorial_claim":
 		var claims: Array = relation.get("claims", [])
@@ -192,7 +193,7 @@ static func take_loan(state: Dictionary, amount: float) -> bool:
 static func repay_debt(state: Dictionary, amount: float) -> bool:
 	var debt := maxf(0.0, float(state.get("debt", 0.0)))
 	var resources: Dictionary = state.get("resources", {})
-	var payment := minf(debt, clampf(amount, 1.0, 100.0), float(resources.get("gold", 0.0)))
+	var payment := minf(debt, minf(clampf(amount, 1.0, 100.0), float(resources.get("gold", 0.0))))
 	if payment <= 0.0:
 		return false
 	resources["gold"] = float(resources.get("gold", 0.0)) - payment
