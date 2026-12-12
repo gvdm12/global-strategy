@@ -494,15 +494,9 @@ func _calculate_budget() -> void:
 	# for older UI commands; displayed figures come from campaign_state.last_economy.
 	pass
 func set_budget_allocation(category: String, value: int) -> void:
-	var allocation := clampi(value, 1, 40)
-	match category:
-		"education": education_budget = allocation
-		"healthcare": healthcare_budget = allocation
-		"infrastructure": infrastructure_budget = allocation
-		"defense": defense_budget = allocation
-		_: return
-	_calculate_budget()
-	_add_log("Изменено финансирование: %s — %d пунктов." % [category, allocation])
+	if not Historical4X.set_budget(category, float(value)):
+		return
+	_add_log("Изменено финансирование: %s — %d пунктов." % [category, roundi(float(campaign_state.get(category + "_budget", 0.0)))])
 	state_changed.emit()
 
 func appoint_president(name: String) -> void:
@@ -824,14 +818,13 @@ func appoint_foreign_leader(country_id: String, name: String) -> void:
 			return
 
 func set_tax_rate(value: int) -> void:
-	tax_rate = clampi(value, 5, 35)
-	_calculate_budget()
-	if tax_rate >= 27:
+	var previous := tax_rate
+	Historical4X.set_tax_rate(float(value))
+	if tax_rate >= 27 and previous < 27:
 		happiness = maxi(0, happiness - 2)
 		government_trust = maxi(0, government_trust - 1)
-	elif tax_rate <= 10:
+	elif tax_rate <= 10 and previous > 10:
 		happiness = mini(100, happiness + 1)
-	_calculate_budget()
 	_add_log("Налоговая ставка установлена на уровне %d%%." % tax_rate)
 	state_changed.emit()
 
@@ -947,95 +940,19 @@ func disband_army(army_id: int) -> void:
 		state_changed.emit()
 
 func establish_trade(country_id: String) -> void:
-	for relation in relations:
-		if str(relation.get("id", "")) != country_id:
-			continue
-		if bool(relation.get("trade", false)):
-			_add_log("Торговое соглашение уже действует.")
-			state_changed.emit()
-			return
-		if bool(relation.get("trade_offer", false)):
-			relation["trade_offer"] = false
-			relation["trade"] = true
-			relation["relation"] = mini(100, roundi(_number_or(relation.get("relation", 50), 50.0)) + 8)
-			relation["last_action"] = "Принято входящее торговое предложение"
-			var foreign_state := get_world_state_for_map_name(str(relation.get("map_name", "")))
-			var foreign_economy := _number_or(foreign_state.get("economy_index", 40.0), 40.0)
-			var local_economy := float(country_state.industry) * 0.45 + float(country_state.development) * 0.55
-			relation["trade_volume"] = clampf(2.0 + minf(foreign_economy, local_economy) * 0.10, 2.0, 14.0)
-			relation["tariff_percent"] = 5
-			_add_log("Принято торговое предложение государства %s. Расчётный объём торговли: %.1f млн/мес." % [str(relation.get("name", "страны")), float(relation["trade_volume"])])
-		else:
-			var score := roundi(_number_or(relation.get("relation", 50), 50.0))
-			var acceptance := clampi(score + (12 if bool(relation.get("is_neighbor", false)) else 0) + int(country_state.development / 10) - 35, 5, 90)
-			var roll := posmod(absi(hash(country_id + str(current_turn) + str(current_year))), 100)
-			if roll < acceptance:
-				relation["trade"] = true
-				relation["relation"] = mini(100, score + 8)
-				relation["last_action"] = "Торговое соглашение"
-				var foreign_state := get_world_state_for_map_name(str(relation.get("map_name", "")))
-				var foreign_economy := _number_or(foreign_state.get("economy_index", 40.0), 40.0)
-				var local_economy := float(country_state.industry) * 0.45 + float(country_state.development) * 0.55
-				var proximity_bonus := 2.0 if bool(relation.get("is_neighbor", false)) else 0.0
-				relation["trade_volume"] = clampf(2.0 + minf(foreign_economy, local_economy) * 0.10 + proximity_bonus, 2.0, 16.0)
-				relation["tariff_percent"] = 5
-				_add_log("%s приняла торговое соглашение. Расчётный объём: %.1f млн/мес." % [str(relation.get("name", "Страна")), float(relation["trade_volume"])])
-			else:
-				relation["relation"] = maxi(0, score - 2)
-				relation["last_action"] = "Отклонено торговое предложение"
-				_add_log("%s отклонила торговое предложение." % str(relation.get("name", "Страна")))
-		_calculate_budget()
-		state_changed.emit()
-		return
+	if not Historical4X.diplomatic_action(country_id, "trade"):
+		_add_log("Торговое соглашение не удалось заключить: отношения или статус войны не позволяют.")
+	state_changed.emit()
 
 func sign_non_aggression(country_id: String) -> void:
-	for relation in relations:
-		if str(relation.get("id", "")) != country_id:
-			continue
-		if bool(relation.get("non_aggression", false)):
-			_add_log("Пакт о ненападении уже действует.")
-			state_changed.emit()
-			return
-		var score := roundi(_number_or(relation.get("relation", 50), 50.0))
-		var acceptance := clampi(score - 35, 5, 80)
-		var roll := posmod(absi(hash(country_id + "nap" + str(current_turn))), 100)
-		if roll < acceptance:
-			relation["non_aggression"] = true
-			relation["relation"] = mini(100, score + 5)
-			relation["last_action"] = "Пакт о ненападении"
-			_add_log("Подписан пакт о ненападении с %s." % str(relation.get("name", "государством")))
-		else:
-			relation["relation"] = maxi(0, score - 1)
-			_add_log("%s отказалась от пакта о ненападении." % str(relation.get("name", "Страна")))
-		state_changed.emit()
-		return
+	if not Historical4X.diplomatic_action(country_id, "non_aggression"):
+		_add_log("Пакт о ненападении сейчас недоступен для подписания.")
+	state_changed.emit()
 
 func form_alliance(country_id: String) -> void:
-	for relation in relations:
-		if str(relation.get("id", "")) != country_id:
-			continue
-		if not bool(relation.get("trade", false)) or not bool(relation.get("non_aggression", false)):
-			_add_log("Для союза сначала нужны торговое соглашение и пакт о ненападении.")
-			state_changed.emit()
-			return
-		if bool(relation.get("alliance", false)):
-			_add_log("Союз уже создан.")
-			state_changed.emit()
-			return
-		var score := roundi(_number_or(relation.get("relation", 50), 50.0))
-		var acceptance := clampi(score - 45, 5, 75)
-		var roll := posmod(absi(hash(country_id + "alliance" + str(current_turn))), 100)
-		if roll < acceptance:
-			relation["alliance"] = true
-			relation["relation"] = mini(100, score + 10)
-			relation["last_action"] = "Экономическое партнёрство"
-			relation["trade_volume"] = minf(25.0, _number_or(relation.get("trade_volume", 0.0), 0.0) + 4.0)
-			_add_log("Создано экономическое партнёрство с %s: расширены торговые связи и совместные программы." % str(relation.get("name", "государством")))
-		else:
-			relation["relation"] = maxi(0, score - 2)
-			_add_log("%s пока не готова к союзу." % str(relation.get("name", "Страна")))
-		state_changed.emit()
-		return
+	if not Historical4X.diplomatic_action(country_id, "alliance"):
+		_add_log("Для союза требуется достаточное доверие и действующий пакт о ненападении.")
+	state_changed.emit()
 
 func set_trade_tariff(country_id: String, value: int) -> void:
 	for index in range(relations.size()):
@@ -1044,7 +961,6 @@ func set_trade_tariff(country_id: String, value: int) -> void:
 			continue
 		relation["tariff_percent"] = clampi(value, 0, 30)
 		relations[index] = relation
-		_calculate_budget()
 		_add_log("Торговая пошлина с %s установлена на уровне %d%%." % [str(relation.get("name", "партнёром")), int(relation["tariff_percent"])])
 		state_changed.emit()
 		return
@@ -1074,18 +990,9 @@ func send_reconstruction_aid(country_id: String, amount: float) -> void:
 		return
 
 func send_humanitarian_aid(neighbor_id: String) -> void:
-	if country_state == null or country_state.treasury < 50.0:
-		_add_log("Недостаточно средств для гуманитарной помощи.")
-		state_changed.emit()
-		return
-	for relation in relations:
-		if str(relation.get("id", "")) == neighbor_id:
-			country_state.treasury -= 50.0
-			relation["relation"] = mini(100, roundi(_number_or(relation.get("relation", 50), 50.0)) + 12)
-			government_trust = mini(100, government_trust + 1)
-			_add_log("Гуманитарная помощь отправлена: %s." % str(relation.get("name", "сосед")))
-			state_changed.emit()
-			return
+	if not Historical4X.diplomatic_action(neighbor_id, "aid"):
+		_add_log("Гуманитарную помощь сейчас невозможно отправить.")
+	state_changed.emit()
 
 func start_research(technology_id: String) -> void:
 	if Historical4X.start_research(technology_id):
