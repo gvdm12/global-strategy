@@ -231,10 +231,11 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 	if scenario_id == "world_1914":
 		var owner_lookup: Dictionary = data.get("province_ownership", {}).get("owners", {})
 		var capital_lookup: Dictionary = data.get("province_ownership", {}).get("capital_province_ids", scenario.get("capital_province_ids", {}))
-		for province_value in state.get("provinces", []):
-			if typeof(province_value) != TYPE_DICTIONARY:
+		var historical_provinces: Array = state.get("provinces", [])
+		for province_index in range(historical_provinces.size()):
+			if typeof(historical_provinces[province_index]) != TYPE_DICTIONARY:
 				continue
-			var historical_province: Dictionary = province_value
+			var historical_province: Dictionary = historical_provinces[province_index]
 			var historical_id := str(historical_province.get("id", ""))
 			var historical_owner := str(owner_lookup.get(historical_id, ""))
 			historical_province["owner"] = historical_owner
@@ -254,7 +255,8 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 					if typeof(historical_nation_value) == TYPE_DICTIONARY and str(historical_nation_value.get("id", "")) == historical_owner:
 						historical_province["capital_city"] = str(historical_nation_value.get("capital", "unknown"))
 						break
-			state["provinces"][state["provinces"].find(province_value)] = historical_province
+			historical_provinces[province_index] = historical_province
+		state["provinces"] = historical_provinces
 	for province_value in state.get("provinces", []):
 		if typeof(province_value) == TYPE_DICTIONARY:
 			var province: Dictionary = province_value
