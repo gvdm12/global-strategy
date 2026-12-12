@@ -18,10 +18,12 @@ var selected_country_profile: Dictionary = {}
 var start_game_button: Button
 var political_regimes: Dictionary = {}
 var regime_labels: Dictionary = {}
+var historical_nations_by_id: Dictionary = {}
 
 func _ready() -> void:
 	map_canvas.country_selected.connect(_on_country_selected)
 	_load_country_profiles()
+	_apply_historical_scenario_selectors()
 	_load_political_regimes()
 	_build_interface()
 
@@ -41,6 +43,47 @@ func _load_country_profiles() -> void:
 		var profile: Dictionary = profile_value
 		country_profiles.append(profile)
 		profile_by_map_name[str(profile.get("map_name", ""))] = profile
+
+
+func _apply_historical_scenario_selectors() -> void:
+	if GameState.pending_scenario_id != "world_1914":
+		return
+	var scenario_file := FileAccess.open("res://Data/4x/scenario_1914.json", FileAccess.READ)
+	if scenario_file == null:
+		return
+	var scenario_value = JSON.parse_string(scenario_file.get_as_text())
+	if typeof(scenario_value) != TYPE_DICTIONARY:
+		return
+	var scenario: Dictionary = scenario_value
+	for nation_value in scenario.get("nations", []):
+		if typeof(nation_value) == TYPE_DICTIONARY:
+			var nation: Dictionary = nation_value
+			historical_nations_by_id[str(nation.get("id", ""))] = nation
+	var selectors: Dictionary = scenario.get("selectable_map_iso3", {})
+	for profile_value in country_profiles:
+		if typeof(profile_value) != TYPE_DICTIONARY:
+			continue
+		var current_profile: Dictionary = profile_value
+		var actor_id := str(selectors.get(str(current_profile.get("iso3", "")), ""))
+		if actor_id.is_empty() or not historical_nations_by_id.has(actor_id):
+			continue
+		var nation: Dictionary = historical_nations_by_id[actor_id]
+		var historical_profile := current_profile.duplicate(true)
+		historical_profile["id"] = actor_id
+		historical_profile["iso3"] = actor_id
+		historical_profile["name"] = str(nation.get("name", actor_id))
+		historical_profile["map_name"] = str(current_profile.get("map_name", current_profile.get("name", "")))
+		historical_profile["capital"] = str(nation.get("capital", "unknown"))
+		historical_profile["population"] = 0
+		historical_profile["area_km2"] = 0
+		historical_profile["currency"] = {}
+		historical_profile["neighbors"] = []
+		historical_profile["government_system"] = null
+		historical_profile["economy"] = {"gdp_usd": null, "gdp_year": null, "unemployment_percent": null}
+		historical_profile["resources"] = []
+		historical_profile["status"] = "Историческое государство • данные частичные"
+		historical_profile["gameplay"] = {"stability": 50, "development": 50, "industry": 50, "agriculture": 50, "infrastructure": 50, "treasury": 0}
+		profile_by_map_name[str(historical_profile["map_name"])] = historical_profile
 
 func _load_political_regimes() -> void:
 	if not FileAccess.file_exists(REGIMES_PATH):
