@@ -474,11 +474,11 @@ func _build_historical_4x() -> void:
 		form_button.pressed.connect(_set_4x_government.bind(str(form["id"])))
 		government.add_child(form_button)
 	var factions_card := _card("ПАРТИИ, ФРАКЦИИ И ВЫБОРЫ")
-	var factions: Dictionary = campaign.get("factions", {})
+	var political_factions: Dictionary = campaign.get("factions", {})
 	var ruling_faction := str(campaign.get("ruling_faction", "people"))
 	var faction_names := {"people":"Народ","merchants":"Купцы","nobility":"Знать"}
 	factions_card.add_child(_label("Правящая коалиция: %s • Руководство: %s" % [str(faction_names.get(ruling_faction, ruling_faction)), str(campaign.get("political_leader", "Народная коалиция"))], 11, "#e4e9e1"))
-	factions_card.add_child(_label("Поддержка: народ %.0f%% • купцы %.0f%% • знать %.0f%%" % [float(factions.get("people", 0.0)), float(factions.get("merchants", 0.0)), float(factions.get("nobility", 0.0))], 10, "#c7d0c8"))
+	factions_card.add_child(_label("Поддержка: народ %.0f%% • купцы %.0f%% • знать %.0f%%" % [float(political_factions.get("people", 0.0)), float(political_factions.get("merchants", 0.0)), float(political_factions.get("nobility", 0.0))], 10, "#c7d0c8"))
 	var parliament: Dictionary = campaign.get("parliament", {})
 	var party_support: Dictionary = parliament.get("party_support", {})
 	var party_seats: Dictionary = parliament.get("seats", {})
