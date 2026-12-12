@@ -284,7 +284,7 @@ func _refresh_historical_province_shapes() -> void:
 				states[str(province.get("id", ""))] = province_state
 	var renderer = map_viewport.get_child(0)
 	renderer.set("province_states", states)
-	renderer.set("owner_colors", WorldMapData.country_color_by_iso2)
+	renderer.set("owner_colors", _campaign_owner_colors())
 	renderer.set("map_metrics", country_metrics)
 	renderer.set("map_mode", map_mode)
 	map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
