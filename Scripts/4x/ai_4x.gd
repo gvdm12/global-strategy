@@ -631,8 +631,8 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 		var b_relation: Dictionary = relation_by_id.get(b, {})
 		var a_personality := str(a_relation.get("personality", "cautious"))
 		var b_personality := str(b_relation.get("personality", "cautious"))
-		var a_power := float(a_relation.get("power", 35.0)) + float(owner_power.get(a, 0.0)) * 0.12
-		var b_power := float(b_relation.get("power", 35.0)) + float(owner_power.get(b, 0.0)) * 0.12
+		var a_power := (float(state.get("military_power", 45.0)) if a == player_id else float(a_relation.get("power", 35.0))) + float(owner_power.get(a, 0.0)) * 0.12
+		var b_power := (float(state.get("military_power", 45.0)) if b == player_id else float(b_relation.get("power", 35.0))) + float(owner_power.get(b, 0.0)) * 0.12
 		var a_threat := 0.0
 		var b_threat := 0.0
 		for other_pair_value in ai_pairs:
@@ -647,8 +647,8 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 				b_threat += 1.0
 		if status == "war":
 			var age := turn - int(pair.get("war_started_turn", turn))
-			var occupied_by_a := _occupied_count(provinces, a)
-			var occupied_by_b := _occupied_count(provinces, b)
+			var occupied_by_a := _occupied_count_for(provinces, a, b)
+			var occupied_by_b := _occupied_count_for(provinces, b, a)
 			if age >= 5 and (occupied_by_a > 0 or occupied_by_b > 0 or age >= 9):
 				var transferred := 0
 				var winner := a if occupied_by_a > occupied_by_b else b
@@ -739,9 +739,13 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 				var personality_gate := 0.0 if attacker_personality == "aggressor" else 0.12
 				var power_advantage := attacker_power / maxf(1.0, defender_power)
 				var can_start := attacker_wars == 0 and defender_wars < 2 and power_advantage >= difficulty_gate + personality_gate
-				if attacker == player_id or defender == player_id:
+				if attacker == player_id:
 					can_start = false
-				if attacker_relation.is_empty() or defender_relation.is_empty():
+				if attacker_relation.is_empty():
+					can_start = false
+				if defender == player_id:
+					defender_relation = {"name":str(state.get("player_name", player_id))}
+				elif defender_relation.is_empty():
 					can_start = false
 				if can_start:
 					var chance := 12 if difficulty == "hard" else (5 if difficulty == "normal" else 2)
@@ -968,10 +972,10 @@ static func _war_opponents(pairs: Array, owner: String) -> Array[String]:
 			result.append(str(pair.get("a", "")))
 	return result
 
-static func _occupied_count(provinces: Array, occupier: String) -> int:
+static func _occupied_count_for(provinces: Array, occupier: String, defender: String) -> int:
 	var count := 0
 	for province_value in provinces:
-		if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("occupied_by", "")) == occupier:
+		if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("occupied_by", "")) == occupier and str(province_value.get("owner", "")) == defender:
 			count += 1
 	return count
 
