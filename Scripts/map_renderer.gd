@@ -28,7 +28,9 @@ func _owner_color(owner_id: String, fallback: Color) -> Color:
 func _province_color(shape: Dictionary, state: Dictionary, max_population_log: float, max_income: float) -> Color:
 	var owner := str(state.get("owner", shape.get("owner", "")))
 	var base_color: Color = shape.get("color", Color("#aeb9c4"))
-	if owner != str(shape.get("owner", "")):
+	if bool(state.get("owner_unknown", false)):
+		base_color = Color("#7d8992")
+	elif owner != str(shape.get("owner", "")):
 		base_color = _owner_color(owner, base_color)
 	match map_mode:
 		"political", "ownership":

@@ -5,6 +5,8 @@ const CITIES_PATH := "res://Data/world_cities.json"
 const CAPITALS_PATH := "res://Data/current_capitals.json"
 const PROFILES_PATH := "res://Data/world_country_profiles.json"
 const PROVINCES_PATH := "res://Data/world_provinces.json"
+const DATA_2025_PATH := "res://Data/world_countries_2025.txt"
+const PROVINCES_2025_PATH := "res://Data/world_provinces_2025.json"
 const LAND_PALETTE: Array[Color] = [
 	Color("#8fbf72"), Color("#d6a35c"), Color("#78a9cf"), Color("#d47b6d"),
 	Color("#b08acb"), Color("#d7c36a"), Color("#64ad9b"), Color("#d28ba5"),
@@ -25,6 +27,7 @@ const PROVINCE_GRID_COLUMNS := 72
 const PROVINCE_GRID_ROWS := 36
 
 var loaded := false
+var loaded_scenario_id := ""
 var map_loaded := false
 var country_shapes: Array[Dictionary] = []
 var country_spatial_grid: Dictionary = {}
@@ -74,15 +77,60 @@ func _simplify_map_polyline(points: PackedVector2Array, tolerance: float) -> Pac
 		result.append(points[points.size() - 1])
 	return result
 
+func _has_2025_map_files() -> bool:
+	return FileAccess.file_exists(DATA_2025_PATH) and FileAccess.file_exists(PROVINCES_2025_PATH)
+
+func _active_data_path() -> String:
+	if str(GameState.pending_scenario_id) == "world_2025" and _has_2025_map_files():
+		return DATA_2025_PATH
+	return DATA_PATH
+
+func _active_provinces_path() -> String:
+	if str(GameState.pending_scenario_id) == "world_2025" and _has_2025_map_files():
+		return PROVINCES_2025_PATH
+	return PROVINCES_PATH
+
+func _clear_loaded_data() -> void:
+	country_shapes.clear()
+	country_spatial_grid.clear()
+	country_label_data.clear()
+	city_points.clear()
+	capital_points.clear()
+	capital_lookup.clear()
+	country_iso3_by_map_name.clear()
+	country_area_by_map_name.clear()
+	render_shapes_cache.clear()
+	render_cache_size = Vector2.ZERO
+	country_color_by_name.clear()
+	country_profiles.clear()
+	country_iso2_by_map_name.clear()
+	country_name_by_iso2.clear()
+	country_color_by_iso2.clear()
+	provinces.clear()
+	province_by_id.clear()
+	province_spatial_grid.clear()
+	province_label_data.clear()
+	province_render_shapes_cache.clear()
+	province_render_cache_size = Vector2.ZERO
+	map_loaded = false
+	provinces_loaded = false
+
 func ensure_loaded() -> void:
-	if loaded:
+	var requested_scenario := str(GameState.pending_scenario_id)
+	if loaded and loaded_scenario_id == requested_scenario:
 		return
+	if loaded:
+		_clear_loaded_data()
+		loaded = false
+	if requested_scenario == "world_2025" and not _has_2025_map_files():
+		push_warning("Не найден импорт границ 2025 года. Временно используется базовая карта; это не подтверждённый срез 2025.")
 	_load_country_shapes()
 	_load_profile_index()
 	_load_provinces()
 	_load_cities()
 	_load_capitals()
 	loaded = true
+	loaded_scenario_id = requested_scenario
 
 func _get_country_color(country_name: String) -> Color:
 	if country_color_by_name.has(country_name):
@@ -93,10 +141,11 @@ func _get_country_color(country_name: String) -> Color:
 	return country_color
 
 func _load_country_shapes() -> void:
-	if not FileAccess.file_exists(DATA_PATH):
-		push_error("Не найден файл границ стран: " + DATA_PATH)
+	var data_path := _active_data_path()
+	if not FileAccess.file_exists(data_path):
+		push_error("Не найден файл границ стран: " + data_path)
 		return
-	var file := FileAccess.open(DATA_PATH, FileAccess.READ)
+	var file := FileAccess.open(data_path, FileAccess.READ)
 	if file == null:
 		push_error("Не удалось открыть файл границ стран.")
 		return
@@ -289,10 +338,11 @@ func _load_provinces() -> void:
 	province_by_id.clear()
 	province_spatial_grid.clear()
 	province_label_data.clear()
-	if not FileAccess.file_exists(PROVINCES_PATH):
-		push_error("Не найдена локальная база провинций: " + PROVINCES_PATH + ". Запустите Tools/generate_world_provinces.py.")
+	var provinces_path := _active_provinces_path()
+	if not FileAccess.file_exists(provinces_path):
+		push_error("Не найдена локальная база провинций: " + provinces_path + ". Запустите Tools/generate_world_provinces.py.")
 		return
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(PROVINCES_PATH))
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(provinces_path))
 	if typeof(parsed) != TYPE_DICTIONARY or int(parsed.get("version", 0)) != 1:
 		push_error("База провинций имеет неподдерживаемый формат.")
 		return

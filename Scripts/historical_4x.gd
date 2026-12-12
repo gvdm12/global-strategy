@@ -57,11 +57,22 @@ func _load_data() -> void:
 	events.append_array(conditional_events)
 	data = {
 		"scenario": _load_json(_scenario_path()),
+		"province_ownership": _load_scenario_ownership(),
 		"technologies": _load_json(TECH_PATH).get("technologies", []),
 		"laws": _load_json(LAW_PATH).get("laws", []),
 		"events": events,
 		"units": _load_json(UNIT_PATH).get("units", [])
 	}
+
+func _load_scenario_ownership() -> Dictionary:
+	var scenario := _load_json(_scenario_path())
+	var relative_path := str(scenario.get("province_owners", ""))
+	if relative_path.is_empty() or relative_path == "unknown" or relative_path.begins_with("source:"):
+		return {}
+	var path := relative_path if relative_path.begins_with("res://") else "res://" + relative_path
+	if not FileAccess.file_exists(path):
+		return {}
+	return _load_json(path)
 
 func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> void:
 	var legacy_state: Dictionary = GameState.campaign_state.get("legacy", {}).duplicate(true)
@@ -71,6 +82,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		_load_data()
 	else:
 		data["scenario"] = _load_json(_scenario_path())
+		data["province_ownership"] = _load_scenario_ownership()
 	WorldMapData.ensure_loaded()
 	var player_iso3 := str(selected_profile.get("iso3", ""))
 	if player_iso3.is_empty():
@@ -95,11 +107,12 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		if nation_iso3 == player_iso3 or (nation_iso3 == "SOV" and player_iso3 == "RUS") or nation_iso3 == player_id:
 			player = nation
 		else:
-			var relation_id := str(nation_profile.get("id", nation_iso3))
+			var is_1914 := str(scenario.get("id", "")) == "world_1914"
+			var relation_id := nation_iso3 if is_1914 else str(nation.get("province_owner_id", nation_profile.get("id", nation_iso3)))
 			relations.append({
 				"id": relation_id,
-				"name": str(nation_profile.get("name", nation.get("name", "Государство"))),
-				"map_name": str(nation_profile.get("map_name", nation_profile.get("name", ""))),
+				"name": str(nation.get("name", nation_profile.get("name", "Государство"))) if is_1914 else str(nation_profile.get("name", nation.get("name", "Государство"))),
+				"map_name": str(nation.get("name", nation_profile.get("map_name", ""))) if is_1914 else str(nation_profile.get("map_name", nation_profile.get("name", ""))),
 				"status": "peace",
 				"trust": 50,
 				"personality": str(nation.get("personality", "cautious")),
@@ -147,6 +160,10 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		"version": 2,
 		"world_map_version": 1,
 		"scenario_id": str(scenario.get("id", "world_1936")),
+		"historical_accuracy": str(scenario.get("historical_accuracy", "unknown")),
+		"scenario_data_status": str(scenario.get("data_status", "unknown")),
+		"scenario_leaders": scenario.get("leaders", "unknown"),
+		"scenario_start_events": scenario.get("start_events", "unknown"),
 		"difficulty": GameState.pending_difficulty,
 		"historicity": GameState.pending_historicity,
 		"player_id": player_id,
@@ -175,7 +192,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		"building_upkeep": 0.0,
 		"provinces": WorldMapData.get_campaign_provinces(),
 		"relations": relations,
-		"world_news": [],
+		"world_news": scenario.get("start_events", []) if typeof(scenario.get("start_events", [])) == TYPE_ARRAY else [],
 		"armies": [],
 		"next_army_id": 1,
 		"active_technology": "",
@@ -217,11 +234,63 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		"military_power": float(player.get("power", 45)),
 		"sieges": []
 	}
+	var scenario_id := str(scenario.get("id", ""))
+	var owner_lookup: Dictionary = data.get("province_ownership", {}).get("owners", {})
+	var apply_scenario_owners := scenario_id == "world_1914" or (scenario_id == "world_2025" and not owner_lookup.is_empty())
+	if apply_scenario_owners:
+		var capital_lookup: Dictionary = data.get("province_ownership", {}).get("capital_province_ids", scenario.get("capital_province_ids", {})) if scenario_id == "world_1914" else {}
+		var owner_name_by_id: Dictionary = {}
+		var owner_capital_by_id: Dictionary = {}
+		for owner_nation_value in scenario.get("nations", []):
+			if typeof(owner_nation_value) != TYPE_DICTIONARY:
+				continue
+			var owner_nation: Dictionary = owner_nation_value
+			var owner_nation_id := str(owner_nation.get("id", ""))
+			var owner_nation_name := str(owner_nation.get("name", "unknown"))
+			var owner_nation_capital := str(owner_nation.get("capital", "unknown"))
+			owner_name_by_id[owner_nation_id] = owner_nation_name
+			owner_capital_by_id[owner_nation_id] = owner_nation_capital
+			var province_owner_id := str(owner_nation.get("province_owner_id", ""))
+			if not province_owner_id.is_empty():
+				owner_name_by_id[province_owner_id] = owner_nation_name
+				owner_capital_by_id[province_owner_id] = owner_nation_capital
+		var scenario_provinces: Array = state.get("provinces", [])
+		for province_index in range(scenario_provinces.size()):
+			if typeof(scenario_provinces[province_index]) != TYPE_DICTIONARY:
+				continue
+			var scenario_province: Dictionary = scenario_provinces[province_index]
+			var province_id := str(scenario_province.get("id", ""))
+			var scenario_owner := str(owner_lookup.get(province_id, ""))
+			scenario_province["owner"] = scenario_owner
+			scenario_province["country"] = scenario_owner
+			scenario_province["country_name"] = str(owner_name_by_id.get(scenario_owner, "unknown"))
+			scenario_province["province_of"] = scenario_owner
+			scenario_province["original_owner"] = scenario_owner
+			scenario_province["owner_unknown"] = scenario_owner.is_empty()
+			scenario_province["capital"] = scenario_id == "world_1914" and str(capital_lookup.get(scenario_owner, "")) == province_id and not scenario_owner.is_empty()
+			scenario_province["capital_source"] = "approximate_historical_city_match" if bool(scenario_province["capital"]) else "unknown"
+			if bool(scenario_province["capital"]):
+				scenario_province["capital_city"] = str(owner_capital_by_id.get(scenario_owner, "unknown"))
+			scenario_provinces[province_index] = scenario_province
+		state["provinces"] = scenario_provinces
 	for province_value in state.get("provinces", []):
 		if typeof(province_value) == TYPE_DICTIONARY:
 			var province: Dictionary = province_value
 			province["province_of"] = str(province.get("owner", ""))
 			province["original_owner"] = str(province.get("owner", ""))
+	if typeof(scenario.get("start_events", [])) == TYPE_ARRAY:
+		for start_event_value in scenario.get("start_events", []):
+			if typeof(start_event_value) != TYPE_DICTIONARY:
+				continue
+			var start_event: Dictionary = start_event_value
+			var event_date := str(start_event.get("date", ""))
+			var event_title := str(start_event.get("title", "Историческое событие"))
+			var event_description := str(start_event.get("description", ""))
+			var event_entry := "%s — %s: %s" % [event_date, event_title, event_description]
+			if not GameState.event_log.has(event_entry):
+				GameState.event_log.append(event_entry)
+		while GameState.event_log.size() > 250:
+			GameState.event_log.pop_back()
 	state["player_capital_id"] = ""
 	for province_value in state.get("provinces", []):
 		if typeof(province_value) == TYPE_DICTIONARY:
