@@ -150,8 +150,8 @@ var defense_budget: int:
 	get: return roundi(float(campaign_state.get("defense_budget", 8)))
 	set(value): campaign_state["defense_budget"] = clampf(float(value), 0.0, 30.0)
 var construction_queue: Array[Dictionary]:
-	get: return _legacy_dict_array("construction_queue")
-	set(value): _legacy_set("construction_queue", value)
+	get: return _campaign_dict_array("construction_queue")
+	set(value): campaign_state["construction_queue"] = value
 var trade_bonus: float:
 	get: return float(_legacy_get("trade_bonus", 0.0))
 	set(value): _legacy_set("trade_bonus", value)
@@ -159,11 +159,37 @@ var policy_expense_modifier: float:
 	get: return float(_legacy_get("policy_expense_modifier", 0.0))
 	set(value): _legacy_set("policy_expense_modifier", value)
 var buildings: Array[Dictionary]:
-	get: return _legacy_dict_array("buildings")
-	set(value): _legacy_set("buildings", value)
+	get:
+		var result: Array[Dictionary] = []
+		var player_id := str(campaign_state.get("player_id", ""))
+		for province_value in campaign_state.get("provinces", []):
+			if typeof(province_value) != TYPE_DICTIONARY:
+				continue
+			var province: Dictionary = province_value
+			if str(province.get("owner", "")) != player_id:
+				continue
+			for building_value in province.get("buildings", []):
+				if typeof(building_value) != TYPE_DICTIONARY:
+					continue
+				var item: Dictionary = building_value.duplicate(true)
+				item["province_id"] = str(province.get("id", ""))
+				item["province"] = str(province.get("name", ""))
+				item["city"] = str(province.get("name", ""))
+				result.append(item)
+		return result
+	set(_value):
+		pass
 var city_buildings: Dictionary:
-	get: return _legacy_dict("city_buildings")
-	set(value): _legacy_set("city_buildings", value)
+	get:
+		var result: Dictionary = {}
+		for province_value in campaign_state.get("provinces", []):
+			if typeof(province_value) != TYPE_DICTIONARY:
+				continue
+			var province: Dictionary = province_value
+			result[str(province.get("name", ""))] = province.get("buildings", []).duplicate(true)
+		return result
+	set(_value):
+		pass
 var relations: Array[Dictionary]:
 	get: return _campaign_dict_array("relations")
 	set(value): campaign_state["relations"] = value
@@ -692,59 +718,29 @@ func transfer_region_ownership(region_id: String, target_country_id: String, not
 
 
 func get_region_building_slots(region_id: String) -> int:
-	return 3
+	var region: Dictionary = region_states.get(region_id, {})
+	return 4 if not _resolve_campaign_province_id(str(region.get("name", ""))).is_empty() else 0
 
 func get_region_pending_construction_count(region_id: String) -> int:
+	var region: Dictionary = region_states.get(region_id, {})
+	var province_id := _resolve_campaign_province_id(str(region.get("name", "")))
 	var count := 0
 	for project in construction_queue:
-		if str(project.get("target_type", "")) == "region" and str(project.get("region_id", "")) == region_id:
+		if str(project.get("province_id", "")) == province_id and not province_id.is_empty():
 			count += 1
 	return count
 
 func build_in_region(region_id: String, building: Dictionary) -> bool:
-	if country_state == null or not region_states.has(region_id):
+	var region: Dictionary = region_states.get(region_id, {})
+	if region.is_empty() or str(region.get("owner_id", "")) != str(campaign_state.get("player_id", "")):
 		return false
-	var region: Dictionary = region_states[region_id]
-	if str(region.get("owner_id", "")) != country_state.country_id:
-		return false
-	var building_id := str(building.get("id", ""))
-	if building_id == "fortification" or building_id == "barracks":
-		_add_log("Этот тип объекта недоступен в гражданской программе строительства.")
+	var province_id := _resolve_campaign_province_id(str(region.get("name", "")))
+	var building_id := _building_id_for_legacy_option(str(building.get("id", "")))
+	if province_id.is_empty() or not Historical4X.queue_construction(province_id, building_id):
+		_add_log("Строительство доступно только в стратегических провинциях, совпадающих с выбранным регионом.")
 		state_changed.emit()
 		return false
-	var region_buildings: Array = region.get("buildings", [])
-	var occupied_slots := region_buildings.size() + get_region_pending_construction_count(region_id)
-	if occupied_slots >= get_region_building_slots(region_id):
-		_add_log("В регионе %s закончились строительные слоты." % str(region.get("name", "Регион")))
-		state_changed.emit()
-		return false
-	var cost := _number_or(building.get("cost", 0.0), 0.0)
-	if cost <= 0.0 or country_state.treasury < cost:
-		_add_log("Недостаточно средств для строительства в регионе.")
-		state_changed.emit()
-		return false
-	var entry := {
-		"region_id": region_id,
-		"region": str(region.get("name", "Регион")),
-		"name": str(building.get("name", "Объект")),
-		"id": building_id,
-		"category": str(building.get("category", "Развитие")),
-		"cost": cost,
-		"income": _number_or(building.get("income", 0.0), 0.0),
-		"upkeep": _number_or(building.get("upkeep", 0.0), 0.0)
-	}
-	var duration := clampi(roundi(cost / 8.0), 10, 90)
-	country_state.treasury -= cost
-	construction_queue.append({
-		"target_type":"region",
-		"region_id":region_id,
-		"building":entry,
-		"name":str(building.get("name", "Объект")),
-		"cost":cost,
-		"days_remaining":duration
-	})
-	_calculate_budget()
-	_add_log("Начато строительство в провинции %s: %s. Срок — %d дней." % [str(region.get("name", "Регион")), str(building.get("name", "объект")), duration])
+	_add_log("Начато строительство в провинции %s: %s." % [str(region.get("name", "Регион")), str(building.get("name", "объект"))])
 	state_changed.emit()
 	return true
 
@@ -840,48 +836,44 @@ func apply_policy(policy: String) -> void:
 	_add_log("Правительство выбрало курс: %s." % policy)
 	state_changed.emit()
 
+func _resolve_campaign_province_id(location_name: String) -> String:
+	var player_id := str(campaign_state.get("player_id", ""))
+	for province_value in campaign_state.get("provinces", []):
+		if typeof(province_value) != TYPE_DICTIONARY:
+			continue
+		var province: Dictionary = province_value
+		if str(province.get("owner", "")) == player_id and str(province.get("name", "")) == location_name:
+			return str(province.get("id", ""))
+	if location_name == str(country_profile.get("capital", "")):
+		return str(campaign_state.get("player_capital_id", ""))
+	return ""
+
+func _building_id_for_legacy_option(building_id: String) -> String:
+	if building_id == "research":
+		return "research_center"
+	return building_id
+
 func get_city_building_slots(city_name: String) -> int:
-	return 3
+	return 4 if not _resolve_campaign_province_id(city_name).is_empty() else 0
 
 func get_city_pending_construction_count(city_name: String) -> int:
+	var province_id := _resolve_campaign_province_id(city_name)
 	var count := 0
 	for project in construction_queue:
-		if str(project.get("target_type", "city")) == "city" and str(project.get("city", "")) == city_name:
+		if str(project.get("province_id", "")) == province_id and not province_id.is_empty():
 			count += 1
 	return count
 
 func build_in_city(city_name: String, building: Dictionary) -> bool:
-	if country_state == null:
-		return false
-	var existing: Array = city_buildings.get(city_name, [])
-	var occupied_slots := existing.size() + get_city_pending_construction_count(city_name)
-	if occupied_slots >= get_city_building_slots(city_name):
-		_add_log("В городе %s закончились строительные слоты (%d/%d)." % [city_name, occupied_slots, get_city_building_slots(city_name)])
+	var province_id := _resolve_campaign_province_id(city_name)
+	var building_id := _building_id_for_legacy_option(str(building.get("id", "")))
+	if province_id.is_empty() or not Historical4X.queue_construction(province_id, building_id):
+		_add_log("Выбранный город не связан с доступной стратегической провинцией или ресурсов недостаточно.")
 		state_changed.emit()
 		return false
-	var cost: float = _number_or(building.get("cost", 0.0), 0.0)
-	if cost <= 0.0 or country_state.treasury < cost:
-		_add_log("Недостаточно средств для строительства: %s." % str(building.get("name", "объект")))
-		state_changed.emit()
-		return false
-	country_state.treasury -= cost
-	var duration := clampi(roundi(cost / 8.0), 10, 90)
-	var entry := {
-		"city": city_name,
-		"name": str(building.get("name", "Объект")),
-		"category": str(building.get("category", "Городское развитие")),
-		"cost": cost,
-		"income": _number_or(building.get("income", 0.0), 0.0),
-		"upkeep": _number_or(building.get("upkeep", 0.0), 0.0),
-		"id": str(building.get("id", ""))
-	}
-	construction_queue.append({"target_type":"city","city":city_name,"building":entry,"name":str(building.get("name", "Объект")),"cost":cost,"days_remaining":duration})
-	_calculate_budget()
-	_add_log("Начато строительство в %s: %s. Срок — %d игровых дней." % [city_name, str(building.get("name", "объект")), duration])
+	_add_log("Начато строительство в провинции %s: %s." % [city_name, str(building.get("name", "объект"))])
 	state_changed.emit()
 	return true
-
-
 
 func get_conflict_for_country(country_id: String) -> Dictionary:
 	for relation in relations:
