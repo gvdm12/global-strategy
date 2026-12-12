@@ -4,7 +4,6 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
-	await process_frame
 	var game_state = root.get_node("GameState")
 	var historical = root.get_node("Historical4X")
 	var profile := {
