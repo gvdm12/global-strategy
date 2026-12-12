@@ -170,6 +170,13 @@ func _run() -> void:
 	if not historical.repay_debt(10.0) or not is_equal_approx(float(campaign.get("debt", 0.0)), debt_before + 15.0):
 		_fail("Debt repayment did not reduce the outstanding balance")
 		return
+	if not Diplomacy4X.act(campaign, target_country_id, "peace"):
+		_fail("The headless military integration test could not close its temporary war")
+		return
+	for army_value in campaign.get("armies", []):
+		if typeof(army_value) == TYPE_DICTIONARY and str(army_value.get("owner", "")) == player_id:
+			army_value["destination"] = ""
+			army_value["movement_progress"] = 0
 
 	print("TEST: migrate legacy v3 save")
 	var legacy_save := {
@@ -264,6 +271,17 @@ func _run() -> void:
 	for _index in range(12):
 		game_state.advance_turn()
 	if int(game_state.campaign_state.get("turn", 0)) != initial_turn + 12:
+		print("DEBUG 12-TURN STOP: initial=%d actual=%d outcome=%s victory=%s defeat=%s gold=%.2f bankruptcy=%d owned=%d target=%d prestige=%d" % [initial_turn, int(game_state.campaign_state.get("turn", 0)), str(game_state.campaign_state.get("outcome", "")), str(game_state.campaign_state.get("victory_reason", "")), str(game_state.campaign_state.get("defeat_reason", "")), float(game_state.campaign_state.get("resources", {}).get("gold", 0.0)), int(game_state.campaign_state.get("bankruptcy_months", 0)), int(game_state.campaign_state.get("owned_provinces", 0)), int(game_state.campaign_state.get("victory_province_control", 0)), int(game_state.campaign_state.get("prestige", 0))])
+		var capital_id_debug := str(game_state.campaign_state.get("player_capital_id", ""))
+		var capital_owner_debug := ""
+		for province_debug in game_state.campaign_state.get("provinces", []):
+			if typeof(province_debug) == TYPE_DICTIONARY and str(province_debug.get("id", "")) == capital_id_debug:
+				capital_owner_debug = str(province_debug.get("owner", "")) + "/" + str(province_debug.get("occupied_by", ""))
+		print("DEBUG CAPITAL %s owner=%s player=%s wars=%d" % [capital_id_debug, capital_owner_debug, str(game_state.campaign_state.get("player_id", "")), int(game_state.campaign_state.get("ai_metrics", {}).get("wars_started", 0))])
+		for relation_debug in game_state.campaign_state.get("relations", []):
+			if typeof(relation_debug) == TYPE_DICTIONARY and str(relation_debug.get("status", "peace")) == "war":
+				print("DEBUG WAR RELATION %s %s" % [str(relation_debug.get("id", "")), str(relation_debug.get("war_started_turn", 0))])
+		print("DEBUG NEWS %s" % str(game_state.campaign_state.get("world_news", []).slice(0, 5)))
 		_fail("12 strategic turns did not advance")
 		return
 	if int(game_state.current_day) != 1:
@@ -310,5 +328,72 @@ func _run() -> void:
 		_fail("Legacy diplomacy UI is not using the canonical relation array")
 		return
 
+	print("TEST: deterministic 60-turn world AI simulation")
+	var ai_state: Dictionary = game_state.campaign_state.duplicate(true)
+	ai_state["ai_seed"] = 73421
+	AI4X.initialize_world(ai_state)
+	var initial_owners: Dictionary = {}
+	for province_value in ai_state.get("provinces", []):
+		if typeof(province_value) == TYPE_DICTIONARY:
+			initial_owners[str(province_value.get("owner", ""))] = true
+	var initial_country_count := initial_owners.size()
+	if ai_state.get("relations", []).size() < 50:
+		_fail("World AI was not initialized for the full mapped country set")
+		return
+	if AI4X._seeded_roll("DE", 12, "war", 73421) != AI4X._seeded_roll("DE", 12, "war", 73421):
+		_fail("AI seeded decisions are not deterministic")
+		return
+	var deterministic_a: Dictionary = ai_state.duplicate(true)
+	var deterministic_b: Dictionary = ai_state.duplicate(true)
+	for _deterministic_turn in range(3):
+		TurnManager4X.advance(deterministic_a, historical.data)
+		TurnManager4X.advance(deterministic_b, historical.data)
+	if deterministic_a.get("ai_diplomacy", []) != deterministic_b.get("ai_diplomacy", []) or deterministic_a.get("ai_metrics", {}) != deterministic_b.get("ai_metrics", {}):
+		_fail("Identical AI seeds produced different diplomatic decisions")
+		return
+	if deterministic_a.get("armies", []) != deterministic_b.get("armies", []) or deterministic_a.get("provinces", []) != deterministic_b.get("provinces", []):
+		_fail("Identical AI seeds produced different military or territorial results")
+		return
+	var countries_after_20: Dictionary = {}
+	for ai_turn in range(60):
+		TurnManager4X.advance(ai_state, historical.data)
+		if ai_turn == 19:
+			for province_value in ai_state.get("provinces", []):
+				if typeof(province_value) == TYPE_DICTIONARY:
+					countries_after_20[str(province_value.get("owner", ""))] = true
+					if str(province_value.get("occupied_by", "")) != "":
+						countries_after_20[str(province_value.get("owner", ""))] = true
+	var ai_metrics: Dictionary = ai_state.get("ai_metrics", {})
+	var final_owners: Dictionary = {}
+	var largest_country_provinces := 0
+	var final_province_count := 0
+	var owner_totals: Dictionary = {}
+	for province_value in ai_state.get("provinces", []):
+		if typeof(province_value) != TYPE_DICTIONARY:
+			continue
+		var province_owner := str(province_value.get("owner", ""))
+		if province_owner.is_empty():
+			continue
+		final_owners[province_owner] = true
+		owner_totals[province_owner] = int(owner_totals.get(province_owner, 0)) + 1
+		final_province_count += 1
+	for owner_value in owner_totals.keys():
+		largest_country_provinces = maxi(largest_country_provinces, int(owner_totals[owner_value]))
+	if int(ai_state.get("turn", 0)) < int(game_state.campaign_state.get("turn", 0)) + 60:
+		_fail("AI simulation did not advance all 60 turns")
+		return
+	if int(ai_metrics.get("wars_started", 0)) < 1:
+		_fail("World AI did not start any wars during the 60-turn simulation")
+		return
+	if countries_after_20.size() < maxi(5, int(float(initial_country_count) * 0.6)):
+		_fail("The world collapsed too quickly: too few countries remained after 20 turns")
+		return
+	if final_province_count > 0 and float(largest_country_provinces) / float(final_province_count) > 0.55:
+		_fail("The world collapsed into a single dominant country during the 60-turn simulation")
+		return
+	print("AI 60-TURN SUMMARY: wars=%d captures=%d alliances=%d countries=%d->%d" % [int(ai_metrics.get("wars_started", 0)), int(ai_metrics.get("provinces_captured", 0)), int(ai_metrics.get("alliances_formed", 0)), initial_country_count, final_owners.size()])
+	if int(ai_metrics.get("turns_simulated", 0)) < 60:
+		_fail("AI did not make a strategic decision every turn")
+		return
 	print("HEADLESS CAMPAIGN TESTS: PASS")
 	get_tree().quit(0)

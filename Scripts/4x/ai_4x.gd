@@ -108,21 +108,13 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 				news.push_front({"turn":turn,"year":year,"month":int(state.get("month", 1)),"category":"diplomacy","headline":"Мирные переговоры сорваны","body":"Государство %s отклонило предложение о мире." % str(relation.get("name", nation_id))})
 				state["world_news"] = news
 		if personality == "aggressor" and status == "peace":
-			var earliest_year := int({"DEU":1939,"ITA":1940,"SOV":1939,"JPN":1937}.get(nation_id, 1936))
-			var aggression := (power_ratio * 38.0 + float(100 - trust) * 0.42 + float(relation.get("tension", 0)) * 0.28) * (1.25 if str(state.get("difficulty", "normal")) == "hard" else (0.8 if str(state.get("difficulty", "normal")) == "easy" else 1.0))
-			if year >= earliest_year and aggression >= 58.0 and _deterministic_roll(nation_id, turn, "war") < clampi(roundi(aggression - 48.0), 3, 18):
-				relation["status"] = "war"
-				relation["war_started_turn"] = turn
-				relation["trust"] = maxi(0, trust - 35)
-				status = "war"
-				action = "Объявлена война"
-			else:
-				strategy = "military_buildup" if threat > 0.9 else "regional_pressure"
+			# War declarations are handled by the bilateral planner after evaluating borders and coalitions.
+			strategy = "military_buildup" if threat > 0.9 else "regional_pressure"
 		elif personality == "trader":
 			strategy = "economic_growth"
 			industry = minf(100.0, industry + (0.6 if treasury > 15.0 else 0.1))
 			science = minf(30.0, science + 0.08)
-			if not bool(relation.get("trade", false)) and trust >= 42 and status == "peace" and _deterministic_roll(nation_id, turn, "trade") < 12:
+			if not bool(relation.get("trade", false)) and trust >= 42 and status == "peace" and _seeded_roll(nation_id, turn, "trade", int(state.get("ai_seed", 1936))) < 12:
 				relation["trade"] = true
 				relation["trade_income"] = 1.5 + float(owned_count) * 0.2
 				relation["trust"] = mini(100, trust + 4)
@@ -140,7 +132,8 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 			treasury = maxf(0.0, treasury - 2.0)
 		if status == "war":
 			strategy = "wartime_mobilization"
-			if treasury > 28.0 and not capital_id.is_empty() and nation_armies < maxi(2, owned_count):
+			var legacy_army_limit := 3 if str(state.get("difficulty", "normal")) == "easy" else (6 if str(state.get("difficulty", "normal")) == "hard" else 5)
+			if treasury > 28.0 and not capital_id.is_empty() and nation_armies < legacy_army_limit:
 				var new_army_id := int(state.get("next_army_id", 1))
 				armies.append({
 					"id":new_army_id,"unit_id":"infantry","name":"Мобилизованная армия",
@@ -415,7 +408,436 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	state["armies"] = armies
 	state["army_count"] = armies.size()
 
-	# Armies at war advance toward adjacent player provinces; peaceful AI never trespasses.
+	_process_world_strategy(state, _data)
+
+static func _deterministic_roll(nation_id: String, turn: int, purpose: String) -> int:
+	return _seeded_roll(nation_id, turn, purpose, 1936)
+
+
+static func initialize_world(state: Dictionary) -> void:
+	var provinces: Array = state.get("provinces", [])
+	var relations: Array = state.get("relations", [])
+	var player_id := str(state.get("player_id", ""))
+	var known: Dictionary = {}
+	for relation_value in relations:
+		if typeof(relation_value) == TYPE_DICTIONARY:
+			known[str(relation_value.get("id", ""))] = true
+	var owners: Dictionary = {}
+	for province_value in provinces:
+		if typeof(province_value) != TYPE_DICTIONARY:
+			continue
+		var province: Dictionary = province_value
+		var owner := str(province.get("owner", ""))
+		if owner.is_empty() or owner == player_id:
+			continue
+		if not owners.has(owner):
+			owners[owner] = {"count":0,"population":0.0,"capital":"","name":str(province.get("country_name", owner))}
+		var info: Dictionary = owners[owner]
+		info["count"] = int(info["count"]) + 1
+		info["population"] = float(info["population"]) + float(province.get("population", 1.0))
+		if bool(province.get("capital", false)):
+			info["capital"] = str(province.get("id", ""))
+		owners[owner] = info
+	for owner_value in owners.keys():
+		var owner := str(owner_value)
+		if known.has(owner):
+			continue
+		var info: Dictionary = owners[owner]
+		var province_count := int(info.get("count", 1))
+		var estimated_power := clampf(18.0 + sqrt(float(province_count)) * 5.5 + float(info.get("population", 0.0)) * 0.25, 18.0, 100.0)
+		var personality_roll := _seeded_roll(owner, 0, "personality", int(state.get("ai_seed", 1936))) % 3
+		var personality: String = ["cautious", "trader", "aggressor"][personality_roll]
+		relations.append({
+			"id":owner,"name":str(info.get("name", owner)),"map_name":str(info.get("name", owner)),"status":"peace","trust":48,
+			"personality":personality,"power":estimated_power,"benefit":20.0,"trade":false,
+			"ai_treasury":clampf(35.0 + estimated_power * 0.8, 30.0, 150.0),
+			"ai_food":35.0,"ai_industry":estimated_power * 0.75,"ai_science":3.0,
+			"ai_research_progress":0.0,"ai_completed_technologies":[],"ai_strategy":"balanced",
+			"ai_last_action":"Государство включено в мировую симуляцию","ai_mobilization":0,
+			"ai_tax_rate":15.0,"ai_active_laws":[],"ai_unrest":35.0,"ai_happiness":65.0,
+			"ai_government_form":"parliamentary","ai_government_cooldown":0,
+			"ai_factions":{"people":35.0,"merchants":30.0,"nobility":35.0},
+			"ai_ideology_support":{"communism":7.0,"socialism":12.0,"social_democracy":20.0,"liberalism":18.0,"conservatism":17.0,"nationalism":10.0,"fascism":4.0,"agrarianism":8.0,"monarchism":4.0},
+			"ai_ruling_faction":"people","ai_months_to_election":48,
+			"ai_party_support":{"social_democrats":30.0,"liberals":22.0,"conservatives":22.0,"nationalists":16.0,"agrarians":10.0},
+			"ai_parliament":{},"ai_ruling_party":"social_democrats","ai_cabinet":{}
+		})
+		known[owner] = true
+	state["relations"] = relations
+	# Give every represented country a defensible capital even when the map data has no explicit capital marker.
+	var capital_by_owner: Dictionary = {}
+	for province_index in range(provinces.size()):
+		if typeof(provinces[province_index]) != TYPE_DICTIONARY:
+			continue
+		var province: Dictionary = provinces[province_index]
+		var owner := str(province.get("owner", ""))
+		if owner.is_empty() or owner == player_id:
+			continue
+		if bool(province.get("capital", false)):
+			capital_by_owner[owner] = str(province.get("id", ""))
+		elif not capital_by_owner.has(owner):
+			capital_by_owner[owner] = str(province.get("id", ""))
+		else:
+			var current_id := str(capital_by_owner[owner])
+			var current_province := _find_province_in(provinces, current_id)
+			if float(province.get("population", 0.0)) > float(current_province.get("population", 0.0)) and not bool(current_province.get("capital", false)):
+				capital_by_owner[owner] = str(province.get("id", ""))
+	for province_index in range(provinces.size()):
+		if typeof(provinces[province_index]) != TYPE_DICTIONARY:
+			continue
+		var province: Dictionary = provinces[province_index]
+		var owner := str(province.get("owner", ""))
+		if capital_by_owner.has(owner) and str(province.get("id", "")) == str(capital_by_owner[owner]):
+			province["capital"] = true
+			provinces[province_index] = province
+	state["provinces"] = provinces
+	state["ai_seed"] = int(state.get("ai_seed", 1936))
+	state["ai_player_grace_until"] = int(state.get("ai_player_grace_until", 18))
+	state["ai_diplomacy"] = state.get("ai_diplomacy", [])
+	state["ai_metrics"] = state.get("ai_metrics", {"wars_started":0,"provinces_captured":0,"alliances_formed":0,"turns_simulated":0})
+	state["ai_log"] = state.get("ai_log", [])
+
+static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void:
+	var turn := int(state.get("turn", 1))
+	var difficulty := str(state.get("difficulty", "normal"))
+	var player_id := str(state.get("player_id", ""))
+	var provinces: Array = state.get("provinces", [])
+	var relations: Array = state.get("relations", [])
+	var armies: Array = state.get("armies", [])
+	var seed := int(state.get("ai_seed", 1936))
+	var metrics: Dictionary = state.get("ai_metrics", {"wars_started":0,"provinces_captured":0,"alliances_formed":0,"turns_simulated":0})
+	metrics["turns_simulated"] = int(metrics.get("turns_simulated", 0)) + 1
+	var relation_by_id: Dictionary = {}
+	for relation_value in relations:
+		if typeof(relation_value) == TYPE_DICTIONARY:
+			relation_by_id[str(relation_value.get("id", ""))] = relation_value
+	var province_by_id: Dictionary = {}
+	var owner_counts: Dictionary = {}
+	var owner_power: Dictionary = {}
+	var capital_by_owner: Dictionary = {}
+	for province_value in provinces:
+		if typeof(province_value) != TYPE_DICTIONARY:
+			continue
+		var province: Dictionary = province_value
+		var province_id := str(province.get("id", ""))
+		var owner := str(province.get("owner", ""))
+		province_by_id[province_id] = province
+		if owner.is_empty():
+			continue
+		owner_counts[owner] = int(owner_counts.get(owner, 0)) + 1
+		if bool(province.get("capital", false)):
+			capital_by_owner[owner] = province_id
+	# Ensure each AI country has a capital garrison. One defensive army remains behind at the capital.
+	var army_counts: Dictionary = {}
+	for army_value in armies:
+		if typeof(army_value) == TYPE_DICTIONARY:
+			var army: Dictionary = army_value
+			var owner := str(army.get("owner", ""))
+			army_counts[owner] = int(army_counts.get(owner, 0)) + 1
+	for owner_value in owner_counts.keys():
+		var owner := str(owner_value)
+		if owner == player_id or not relation_by_id.has(owner) or int(army_counts.get(owner, 0)) > 0:
+			continue
+		var capital_id := str(capital_by_owner.get(owner, ""))
+		if capital_id.is_empty():
+			continue
+		var relation: Dictionary = relation_by_id[owner]
+		var new_id := int(state.get("next_army_id", 1))
+		armies.append({"id":new_id,"unit_id":"infantry","name":"Армия обороны","owner":owner,"strength":clampf(62.0 + float(relation.get("power", 30.0)) * 0.2, 65.0, 90.0),"morale":62,"supplied":true,"location":capital_id,"destination":"","movement_progress":0})
+		state["next_army_id"] = new_id + 1
+		army_counts[owner] = 1
+	# Derive actual military power from the field, not just the scenario's starting score.
+	for army_value in armies:
+		if typeof(army_value) != TYPE_DICTIONARY:
+			continue
+		var army: Dictionary = army_value
+		var owner := str(army.get("owner", ""))
+		owner_power[owner] = float(owner_power.get(owner, 0.0)) + float(army.get("strength", 0.0)) * (0.65 + float(army.get("morale", 50)) / 200.0)
+	# Discover real land borders from the generated map adjacency graph.
+	var border_pairs: Dictionary = {}
+	for province_value in provinces:
+		if typeof(province_value) != TYPE_DICTIONARY:
+			continue
+		var province: Dictionary = province_value
+		var owner := str(province.get("owner", ""))
+		for neighbor_value in province.get("neighbors", []):
+			var neighbor_id := str(neighbor_value)
+			if not province_by_id.has(neighbor_id):
+				continue
+			var other_owner := str(province_by_id[neighbor_id].get("owner", ""))
+			if owner.is_empty() or other_owner.is_empty() or owner == other_owner:
+				continue
+			if owner != player_id and not relation_by_id.has(owner):
+				continue
+			if other_owner != player_id and not relation_by_id.has(other_owner):
+				continue
+			var key := _pair_key(owner, other_owner)
+			border_pairs[key] = {"a":(owner if owner < other_owner else other_owner),"b":(other_owner if owner < other_owner else owner)}
+	var ai_pairs: Array = state.get("ai_diplomacy", [])
+	var pair_indices: Dictionary = {}
+	for index in range(ai_pairs.size()):
+		if typeof(ai_pairs[index]) == TYPE_DICTIONARY:
+			pair_indices[_pair_key(str(ai_pairs[index].get("a", "")), str(ai_pairs[index].get("b", "")))] = index
+	for key_value in border_pairs.keys():
+		var key := str(key_value)
+		if pair_indices.has(key):
+			continue
+		var border: Dictionary = border_pairs[key]
+		var a := str(border["a"])
+		var b := str(border["b"])
+		var trust := 48
+		if a == player_id or b == player_id:
+			var other := b if a == player_id else a
+			trust = int(relation_by_id.get(other, {}).get("trust", 48))
+		ai_pairs.append({"a":a,"b":b,"status":"peace","trust":trust,"tension":0,"trade":false,"non_aggression":false,"alliance":false,"war_started_turn":0,"war_score":0})
+		pair_indices[key] = ai_pairs.size() - 1
+	# Keep the player-facing relation state and the AI bilateral treaty record in sync.
+	for pair_index in range(ai_pairs.size()):
+		if typeof(ai_pairs[pair_index]) != TYPE_DICTIONARY:
+			continue
+		var pair: Dictionary = ai_pairs[pair_index]
+		var a := str(pair.get("a", ""))
+		var b := str(pair.get("b", ""))
+		if a != player_id and b != player_id:
+			continue
+		var other := b if a == player_id else a
+		if not relation_by_id.has(other):
+			continue
+		var relation: Dictionary = relation_by_id[other]
+		var player_grace_active := turn < int(state.get("ai_player_grace_until", 18))
+		if player_grace_active and str(relation.get("war_initiated_by", "ai")) != "player":
+			pair["status"] = "peace"
+			pair["war_score"] = 0
+			pair["truce_until"] = int(state.get("ai_player_grace_until", 18))
+			relation["status"] = "peace"
+		elif str(relation.get("status", "peace")) == "war" and str(pair.get("status", "peace")) != "war":
+			pair["status"] = "war"
+			pair["war_started_turn"] = int(relation.get("war_started_turn", turn))
+		elif str(relation.get("status", "peace")) == "alliance" and str(pair.get("status", "peace")) == "peace":
+			pair["status"] = "alliance"
+			pair["alliance"] = true
+		elif str(pair.get("status", "peace")) == "war" and str(relation.get("status", "peace")) == "peace":
+			pair["status"] = "peace"
+			pair["war_score"] = 0
+			pair["truce_until"] = turn + 8
+		ai_pairs[pair_index] = pair
+		relation_by_id[other] = relation
+	# Economic, diplomatic and military decisions are made once per country each turn.
+	var active_wars: Dictionary = {}
+	for pair_value in ai_pairs:
+		if typeof(pair_value) == TYPE_DICTIONARY and str(pair_value.get("status", "peace")) == "war":
+			active_wars[str(pair_value.get("a", ""))] = int(active_wars.get(str(pair_value.get("a", "")), 0)) + 1
+			active_wars[str(pair_value.get("b", ""))] = int(active_wars.get(str(pair_value.get("b", "")), 0)) + 1
+	var wars_started_this_turn := 0
+	for pair_index in range(ai_pairs.size()):
+		if typeof(ai_pairs[pair_index]) != TYPE_DICTIONARY:
+			continue
+		var pair: Dictionary = ai_pairs[pair_index]
+		var a := str(pair.get("a", ""))
+		var b := str(pair.get("b", ""))
+		var status := str(pair.get("status", "peace"))
+		var trust := int(pair.get("trust", 48))
+		var tension := int(pair.get("tension", 0))
+		var a_relation: Dictionary = relation_by_id.get(a, {})
+		var b_relation: Dictionary = relation_by_id.get(b, {})
+		var a_personality := str(a_relation.get("personality", "cautious"))
+		var b_personality := str(b_relation.get("personality", "cautious"))
+		var a_power := (float(state.get("military_power", 45.0)) if a == player_id else float(a_relation.get("power", 35.0))) + float(owner_power.get(a, 0.0)) * 0.12 + _allied_power(ai_pairs, a, relation_by_id, owner_power)
+		var b_power := (float(state.get("military_power", 45.0)) if b == player_id else float(b_relation.get("power", 35.0))) + float(owner_power.get(b, 0.0)) * 0.12 + _allied_power(ai_pairs, b, relation_by_id, owner_power)
+		var a_threat := float(active_wars.get(a, 0))
+		var b_threat := float(active_wars.get(b, 0))
+		if status == "war":
+			var age := turn - int(pair.get("war_started_turn", turn))
+			var occupied_by_a := _occupied_count_for(provinces, a, b)
+			var occupied_by_b := _occupied_count_for(provinces, b, a)
+			if age >= 5 and (occupied_by_a > 0 or occupied_by_b > 0 or age >= 9):
+				var transferred := 0
+				var winner := a if occupied_by_a > occupied_by_b else b
+				var loser := b if winner == a else a
+				var loser_count := int(owner_counts.get(loser, 0))
+				for province_index in range(provinces.size()):
+					if transferred >= 2 or loser_count <= 1:
+						break
+					if typeof(provinces[province_index]) != TYPE_DICTIONARY:
+						continue
+					var occupied: Dictionary = provinces[province_index]
+					if str(occupied.get("owner", "")) == loser and str(occupied.get("occupied_by", "")) == winner:
+						occupied["owner"] = winner
+						occupied["province_of"] = winner
+						occupied["occupied_by"] = ""
+						provinces[province_index] = occupied
+						transferred += 1
+						loser_count -= 1
+						owner_counts[winner] = int(owner_counts.get(winner, 0)) + 1
+						owner_counts[loser] = loser_count
+				# Release any occupied territory not included in the limited peace settlement.
+				for province_index in range(provinces.size()):
+					if typeof(provinces[province_index]) != TYPE_DICTIONARY:
+						continue
+					var occupied: Dictionary = provinces[province_index]
+					if (str(occupied.get("owner", "")) == a or str(occupied.get("owner", "")) == b) and (str(occupied.get("occupied_by", "")) == a or str(occupied.get("occupied_by", "")) == b):
+						occupied["occupied_by"] = ""
+						provinces[province_index] = occupied
+				pair["status"] = "alliance" if bool(pair.get("war_alliance", false)) else "peace"
+				pair["alliance"] = bool(pair.get("war_alliance", false))
+				pair.erase("war_alliance")
+				pair["war_score"] = 0
+				pair["trust"] = maxi(0, trust - 8)
+				pair["truce_until"] = turn + 8
+				active_wars[a] = maxi(0, int(active_wars.get(a, 1)) - 1)
+				active_wars[b] = maxi(0, int(active_wars.get(b, 1)) - 1)
+				metrics["provinces_captured"] = int(metrics.get("provinces_captured", 0)) + transferred
+				_add_ai_news(state, "Мирный договор", "%s и %s завершили войну. Передано провинций: %d." % [_country_name(a_relation, a), _country_name(b_relation, b), transferred])
+			else:
+				pair["war_score"] = int(pair.get("war_score", 0)) + int(occupied_by_a - occupied_by_b)
+				pair["tension"] = mini(100, tension + 1)
+			ai_pairs[pair_index] = pair
+			continue
+		# A country never opens a new front while already fighting; a defender may face two fronts at most.
+		var a_is_player := a == player_id
+		var b_is_player := b == player_id
+		var truce_active := turn < int(pair.get("truce_until", 0))
+		var border_threat := int(owner_counts.get(a, 0)) > 0 and int(owner_counts.get(b, 0)) > 0
+		var common_threat := a_threat > 0.0 or b_threat > 0.0
+		if trust < 100:
+			trust = mini(100, trust + (2 if bool(pair.get("trade", false)) else 1))
+		if not truce_active and border_threat:
+			if a_personality == "trader" or b_personality == "trader":
+				if not bool(pair.get("trade", false)) and trust >= 52 and _seeded_roll(a, turn, "trade:" + b, seed) < (18 if a_personality == "trader" or b_personality == "trader" else 5):
+					pair["trade"] = true
+					trust = mini(100, trust + 4)
+			if trust >= 65 and not bool(pair.get("non_aggression", false)) and _seeded_roll(a, turn, "pact:" + b, seed) < 8:
+				pair["non_aggression"] = true
+				trust = mini(100, trust + 3)
+			if trust >= 76 and common_threat and not bool(pair.get("alliance", false)) and _seeded_roll(a, turn, "alliance:" + b, seed) < (12 if difficulty == "hard" else 8):
+				pair["alliance"] = true
+				pair["status"] = "alliance"
+				metrics["alliances_formed"] = int(metrics.get("alliances_formed", 0)) + 1
+				_add_ai_news(state, "Военный союз", "%s и %s заключили оборонительный союз." % [_country_name(a_relation, a), _country_name(b_relation, b)])
+			# Aggressive states seek limited wars only when they have a local advantage.
+			var attacker := ""
+			var defender := ""
+			var attacker_personality := ""
+			if a_personality == "aggressor":
+				attacker = a
+				defender = b
+				attacker_personality = a_personality
+			elif b_personality == "aggressor":
+				attacker = b
+				defender = a
+				attacker_personality = b_personality
+			elif difficulty == "hard" and (a_personality == "cautious" or b_personality == "cautious") and common_threat and trust < 22:
+				attacker = a if a_power > b_power else b
+				defender = b if attacker == a else a
+				attacker_personality = "cautious"
+			if not attacker.is_empty() and not truce_active and not bool(pair.get("alliance", false)) and not bool(pair.get("non_aggression", false)):
+				var attacker_relation: Dictionary = relation_by_id.get(attacker, {})
+				var defender_relation: Dictionary = relation_by_id.get(defender, {})
+				var attacker_power := a_power if attacker == a else b_power
+				var defender_power := b_power if attacker == a else a_power
+				var attacker_wars := int(active_wars.get(attacker, 0))
+				var defender_wars := int(active_wars.get(defender, 0))
+				var difficulty_gate := 1.15 if difficulty == "easy" else (0.72 if difficulty == "hard" else 0.88)
+				var personality_gate := 0.0 if attacker_personality == "aggressor" else 0.12
+				var power_advantage := attacker_power / maxf(1.0, defender_power)
+				var can_start := attacker_wars == 0 and defender_wars < 2 and power_advantage >= difficulty_gate + personality_gate
+				if attacker == player_id:
+					can_start = false
+				if attacker_relation.is_empty():
+					can_start = false
+				if defender == player_id:
+					defender_relation = {"name":str(state.get("player_name", player_id))}
+					if turn < 18:
+						can_start = false
+				elif defender_relation.is_empty():
+					can_start = false
+				if can_start and wars_started_this_turn < 1 and turn % 3 == 0:
+					var chance := 9 if difficulty == "hard" else (3 if difficulty == "normal" else 1)
+					if attacker_personality == "aggressor":
+						chance += 6
+					if trust < 35:
+						chance += 3
+					if common_threat:
+						chance += 2
+					if _seeded_roll(attacker, turn, "declare:" + defender, seed) < chance:
+						pair["status"] = "war"
+						pair["alliance"] = false
+						pair["war_started_turn"] = turn
+						pair["war_score"] = 0
+						pair["trust"] = maxi(0, trust - 28)
+						active_wars[attacker] = attacker_wars + 1
+						active_wars[defender] = defender_wars + 1
+						metrics["wars_started"] = int(metrics.get("wars_started", 0)) + 1
+						wars_started_this_turn += 1
+						_join_allied_wars(ai_pairs, attacker, defender, turn, player_id)
+						_add_ai_news(state, "Началась война", "%s объявило войну государству %s." % [_country_name(attacker_relation, attacker), _country_name(defender_relation, defender)])
+						if defender == player_id and relation_by_id.has(attacker):
+							var player_relation: Dictionary = relation_by_id[attacker]
+							player_relation["status"] = "war"
+							player_relation["war_initiated_by"] = "ai"
+							player_relation["war_started_turn"] = turn
+							player_relation["trust"] = maxi(0, int(player_relation.get("trust", 50)) - 25)
+							relation_by_id[attacker] = player_relation
+			pair["trust"] = trust
+			pair["tension"] = tension
+		ai_pairs[pair_index] = pair
+	# Commit pair records and player-facing diplomacy updates.
+	for relation_index in range(relations.size()):
+		if typeof(relations[relation_index]) != TYPE_DICTIONARY:
+			continue
+		var relation: Dictionary = relations[relation_index]
+		var nation_id := str(relation.get("id", ""))
+		for pair_value in ai_pairs:
+			if typeof(pair_value) != TYPE_DICTIONARY:
+				continue
+			var pair: Dictionary = pair_value
+			if str(pair.get("a", "")) != player_id and str(pair.get("b", "")) != player_id:
+				continue
+			var other := str(pair.get("b", "")) if str(pair.get("a", "")) == player_id else str(pair.get("a", ""))
+			if other != nation_id:
+				continue
+			if str(pair.get("status", "peace")) == "war" and str(relation.get("status", "peace")) != "war":
+				relation["status"] = "war"
+				relation["war_started_turn"] = int(pair.get("war_started_turn", turn))
+			elif str(pair.get("status", "peace")) == "alliance":
+				relation["status"] = "alliance"
+			elif str(pair.get("status", "peace")) == "peace" and str(relation.get("status", "peace")) == "war" and int(pair.get("truce_until", 0)) > turn:
+				relation["status"] = "peace"
+			relation["trust"] = int(pair.get("trust", relation.get("trust", 50)))
+			relation["trade"] = bool(pair.get("trade", relation.get("trade", false)))
+			relation["non_aggression"] = bool(pair.get("non_aggression", relation.get("non_aggression", false)))
+			relation["alliance"] = bool(pair.get("alliance", relation.get("alliance", false)))
+			break
+		# AI construction queue: economy chooses food, industry or border defense according to conditions.
+		var treasury := float(relation.get("ai_treasury", 0.0))
+		var queue_value: Variant = relation.get("ai_build_queue", {})
+		var queue: Dictionary = queue_value if typeof(queue_value) == TYPE_DICTIONARY else {}
+		if not queue.is_empty():
+			queue["months_remaining"] = maxi(0, int(queue.get("months_remaining", 1)) - 1)
+			if int(queue["months_remaining"]) == 0:
+				_apply_ai_building(provinces, str(queue.get("province_id", "")), str(queue.get("building_id", "")))
+				relation["ai_last_construction"] = str(queue.get("building_id", ""))
+				queue = {}
+		elif treasury >= 58.0 and int(owner_counts.get(nation_id, 0)) > 0:
+			var building_id := "factory"
+			if float(relation.get("ai_food", 25.0)) < 16.0:
+				building_id = "farm"
+			elif str(relation.get("status", "peace")) == "war":
+				building_id = "fortification"
+			elif str(relation.get("personality", "cautious")) == "trader":
+				building_id = "factory"
+			var build_province := _best_build_province(provinces, nation_id, building_id)
+			var gold_cost := 24.0 if building_id == "farm" else (34.0 if building_id == "factory" else 28.0)
+			var build_reserve := 42.0 if difficulty == "hard" else (65.0 if difficulty == "easy" else 20.0)
+			if not build_province.is_empty() and treasury >= gold_cost + build_reserve:
+				treasury -= gold_cost
+				queue = {"building_id":building_id,"province_id":str(build_province.get("id", "")),"months_remaining":2}
+				relation["ai_last_action"] = "Начато строительство: " + building_id
+		relation["ai_build_queue"] = queue
+		relation["ai_treasury"] = treasury
+		relations[relation_index] = relation
+	# AI war armies pick the best adjacent front, leaving one capital guard in place.
+	var capital_guard_reserved: Dictionary = {}
 	for army_index in range(armies.size()):
 		if typeof(armies[army_index]) != TYPE_DICTIONARY:
 			continue
@@ -423,34 +845,272 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		var owner := str(army.get("owner", ""))
 		if owner.is_empty() or owner == player_id or not str(army.get("destination", "")).is_empty():
 			continue
-		var at_war := false
-		for relation_value in relations:
-			if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("id", "")) == owner and (str(relation_value.get("status", "peace")) == "war" or not str(relation_value.get("joined_war_target", "")).is_empty()):
-				at_war = true
-				break
-		if not at_war:
+		var war_targets: Array[String] = _war_opponents(ai_pairs, owner)
+		if war_targets.is_empty():
 			continue
 		var current := str(army.get("location", ""))
-		var war_target := player_id
-		for relation_value in relations:
-			if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("id", "")) == owner and not str(relation_value.get("joined_war_target", "")).is_empty():
-				war_target = str(relation_value.get("joined_war_target", ""))
-				break
-		var candidates: Array = []
-		for next_id in Military4X.ADJACENCY.get(current, []):
-			for province_value in provinces:
-				if typeof(province_value) != TYPE_DICTIONARY:
-					continue
-				var province: Dictionary = province_value
-				if str(province.get("id", "")) == str(next_id) and str(province.get("owner", "")) == war_target:
-					candidates.append(str(next_id))
-					break
-		if not candidates.is_empty():
-			candidates.sort()
-			army["destination"] = str(candidates[0])
+		var current_province: Dictionary = province_by_id.get(current, {})
+		if current_province.is_empty():
+			continue
+		var capital_id := str(capital_by_owner.get(owner, ""))
+		if current == capital_id and not capital_guard_reserved.has(owner):
+			capital_guard_reserved[owner] = true
+			continue
+		var best_target := ""
+		var best_step := ""
+		var best_score := -INF
+		for target_value in provinces:
+			if typeof(target_value) != TYPE_DICTIONARY:
+				continue
+			var target: Dictionary = target_value
+			var target_id := str(target.get("id", ""))
+			if not war_targets.has(str(target.get("owner", ""))):
+				continue
+			var next_step := _next_step_to_front(province_by_id, current, target_id, owner)
+			if next_step.is_empty():
+				continue
+			var enemy_owner := str(target.get("owner", ""))
+			var enemy_strength := float(owner_power.get(enemy_owner, 0.0))
+			var our_strength := float(owner_power.get(owner, 0.0))
+			var score := float(target.get("population", 1.0)) * 1.5 + float(target.get("gold", 1.0)) * 2.0
+			score += 24.0 if bool(target.get("capital", false)) else 0.0
+			score += 4.0 if str(target.get("resource", "none")) != "none" else 0.0
+			score += 6.0 if enemy_strength <= our_strength else -10.0
+			score -= float(_path_distance(province_by_id, current, target_id, owner)) * 1.4
+			score += float(_seeded_roll(owner, turn, "front:" + target_id, seed)) * 0.001
+			if score > best_score:
+				best_score = score
+				best_target = target_id
+				best_step = next_step
+		if not best_step.is_empty():
+			army["destination"] = best_step
 			army["movement_progress"] = 0
 			armies[army_index] = army
+	# Recruit reserves for active wars, but cap the army count to prevent runaway mobilization.
+	for relation_index in range(relations.size()):
+		if typeof(relations[relation_index]) != TYPE_DICTIONARY:
+			continue
+		var relation: Dictionary = relations[relation_index]
+		var nation_id := str(relation.get("id", ""))
+		var enemies := _war_opponents(ai_pairs, nation_id)
+		if enemies.is_empty():
+			relations[relation_index] = relation
+			continue
+		var count := 0
+		var capital_id := str(capital_by_owner.get(nation_id, ""))
+		for army_value in armies:
+			if typeof(army_value) == TYPE_DICTIONARY and str(army_value.get("owner", "")) == nation_id:
+				count += 1
+		var difficulty_army_limit := 3 if difficulty == "easy" else (6 if difficulty == "hard" else 5)
+		var max_armies := mini(difficulty_army_limit, maxi(1, int(owner_counts.get(nation_id, 1)) / 2))
+		var treasury := float(relation.get("ai_treasury", 0.0))
+		if count < max_armies and treasury >= 42.0 and not capital_id.is_empty():
+			var new_id := int(state.get("next_army_id", 1))
+			armies.append({"id":new_id,"unit_id":"infantry","name":"Резервная армия","owner":nation_id,"strength":clampf(58.0 + float(relation.get("power", 30.0)) * 0.25, 65.0, 90.0),"morale":65,"supplied":true,"location":capital_id,"destination":"","movement_progress":0})
+			state["next_army_id"] = new_id + 1
+			relation["ai_treasury"] = treasury - 24.0
+			relation["ai_last_action"] = "Сформирован военный резерв"
+		relations[relation_index] = relation
+	state["relations"] = relations
+	state["ai_diplomacy"] = ai_pairs
+	state["provinces"] = provinces
 	state["armies"] = armies
+	state["army_count"] = armies.size()
+	state["ai_metrics"] = metrics
+	var log: Array = state.get("ai_log", [])
+	if turn % 12 == 0:
+		log.push_front({"turn":turn,"wars":_count_ai_wars(ai_pairs),"controlled_countries":owner_counts.size(),"alliances":int(metrics.get("alliances_formed", 0)),"captures":int(metrics.get("provinces_captured", 0))})
+		while log.size() > 20:
+			log.pop_back()
+	state["ai_log"] = log
 
-static func _deterministic_roll(nation_id: String, turn: int, purpose: String) -> int:
-	return posmod(absi(hash(nation_id + ":" + str(turn) + ":" + purpose)), 100)
+static func _next_step_to_front(provinces: Dictionary, start: String, target: String, owner: String) -> String:
+	if start == target:
+		return ""
+	var queue: Array[String] = [start]
+	var previous: Dictionary = {start:""}
+	while not queue.is_empty():
+		var current: String = queue.pop_front()
+		var province: Dictionary = provinces.get(current, {})
+		for neighbor_value in province.get("neighbors", []):
+			var neighbor_id := str(neighbor_value)
+			if previous.has(neighbor_id) or not provinces.has(neighbor_id):
+				continue
+			var neighbor: Dictionary = provinces[neighbor_id]
+			if neighbor_id != target and str(neighbor.get("owner", "")) != owner:
+				continue
+			previous[neighbor_id] = current
+			if neighbor_id == target:
+				var step := target
+				while str(previous.get(step, "")) != start and not str(previous.get(step, "")).is_empty():
+					step = str(previous[step])
+				return step
+			queue.append(neighbor_id)
+	return ""
+
+static func _path_distance(provinces: Dictionary, start: String, target: String, owner: String) -> int:
+	if start == target:
+		return 0
+	var queue: Array[String] = [start]
+	var distance: Dictionary = {start:0}
+	while not queue.is_empty():
+		var current: String = queue.pop_front()
+		var province: Dictionary = provinces.get(current, {})
+		for neighbor_value in province.get("neighbors", []):
+			var neighbor_id := str(neighbor_value)
+			if distance.has(neighbor_id) or not provinces.has(neighbor_id):
+				continue
+			var neighbor: Dictionary = provinces[neighbor_id]
+			if neighbor_id != target and str(neighbor.get("owner", "")) != owner:
+				continue
+			distance[neighbor_id] = int(distance[current]) + 1
+			if neighbor_id == target:
+				return int(distance[neighbor_id])
+			queue.append(neighbor_id)
+	return 999
+
+static func _allied_power(pairs: Array, owner: String, relations: Dictionary, army_power: Dictionary) -> float:
+	var total := 0.0
+	for pair_value in pairs:
+		if typeof(pair_value) != TYPE_DICTIONARY:
+			continue
+		var pair: Dictionary = pair_value
+		if str(pair.get("status", "peace")) != "alliance":
+			continue
+		var ally := str(pair.get("b", "")) if str(pair.get("a", "")) == owner else (str(pair.get("a", "")) if str(pair.get("b", "")) == owner else "")
+		if ally.is_empty():
+			continue
+		var relation: Dictionary = relations.get(ally, {})
+		total += float(relation.get("power", 20.0)) * 0.45 + float(army_power.get(ally, 0.0)) * 0.08
+	return total
+
+static func _join_allied_wars(pairs: Array, attacker: String, defender: String, turn: int, player_id: String) -> void:
+	var attacker_allies: Array[String] = []
+	var defender_allies: Array[String] = []
+	for pair_value in pairs:
+		if typeof(pair_value) != TYPE_DICTIONARY:
+			continue
+		var pair: Dictionary = pair_value
+		if str(pair.get("status", "peace")) != "alliance":
+			continue
+		if str(pair.get("a", "")) == attacker:
+			attacker_allies.append(str(pair.get("b", "")))
+		elif str(pair.get("b", "")) == attacker:
+			attacker_allies.append(str(pair.get("a", "")))
+		if str(pair.get("a", "")) == defender:
+			defender_allies.append(str(pair.get("b", "")))
+		elif str(pair.get("b", "")) == defender:
+			defender_allies.append(str(pair.get("a", "")))
+	for index in range(pairs.size()):
+		if typeof(pairs[index]) != TYPE_DICTIONARY:
+			continue
+		var pair: Dictionary = pairs[index]
+		if str(pair.get("status", "peace")) == "war":
+			continue
+		var a := str(pair.get("a", ""))
+		var b := str(pair.get("b", ""))
+		if turn < 18 and (a == player_id or b == player_id):
+			continue
+		var joins_attacker := (attacker_allies.has(a) and b == defender) or (attacker_allies.has(b) and a == defender)
+		var joins_defender := (defender_allies.has(a) and b == attacker) or (defender_allies.has(b) and a == attacker)
+		if joins_attacker or joins_defender:
+			pair["status"] = "war"
+			pair["war_started_turn"] = turn
+			pair["war_score"] = 0
+			pair["war_alliance"] = true
+			pair["war_side"] = "attacker" if joins_attacker else "defender"
+			pairs[index] = pair
+
+static func _war_opponents(pairs: Array, owner: String) -> Array[String]:
+	var result: Array[String] = []
+	for pair_value in pairs:
+		if typeof(pair_value) != TYPE_DICTIONARY:
+			continue
+		var pair: Dictionary = pair_value
+		if str(pair.get("status", "peace")) != "war":
+			continue
+		if str(pair.get("a", "")) == owner:
+			result.append(str(pair.get("b", "")))
+		elif str(pair.get("b", "")) == owner:
+			result.append(str(pair.get("a", "")))
+	return result
+
+static func _occupied_count_for(provinces: Array, occupier: String, defender: String) -> int:
+	var count := 0
+	for province_value in provinces:
+		if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("occupied_by", "")) == occupier and str(province_value.get("owner", "")) == defender:
+			count += 1
+	return count
+
+static func _count_ai_wars(pairs: Array) -> int:
+	var count := 0
+	for pair_value in pairs:
+		if typeof(pair_value) == TYPE_DICTIONARY and str(pair_value.get("status", "peace")) == "war":
+			count += 1
+	return count
+
+static func _pair_key(a: String, b: String) -> String:
+	return (a if a < b else b) + "|" + (b if a < b else a)
+
+static func _country_name(relation: Dictionary, fallback: String) -> String:
+	return str(relation.get("name", fallback))
+
+static func _find_province_in(provinces: Array, province_id: String) -> Dictionary:
+	for province_value in provinces:
+		if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("id", "")) == province_id:
+			return province_value
+	return {}
+
+static func _best_build_province(provinces: Array, owner: String, building_id: String) -> Dictionary:
+	var best: Dictionary = {}
+	var best_score := -INF
+	for province_value in provinces:
+		if typeof(province_value) != TYPE_DICTIONARY:
+			continue
+		var province: Dictionary = province_value
+		if str(province.get("owner", "")) != owner or str(province.get("occupied_by", "")) != "":
+			continue
+		var score := float(province.get("population", 1.0)) + float(province.get("gold", 1.0))
+		if building_id == "fortification" and bool(province.get("capital", false)):
+			score += 100.0
+		elif building_id == "factory":
+			score += float(province.get("materials", 1.0)) * 2.0
+		elif building_id == "farm":
+			score += float(province.get("food", 1.0)) * 2.0
+		if score > best_score:
+			best_score = score
+			best = province
+	return best
+
+static func _apply_ai_building(provinces: Array, province_id: String, building_id: String) -> void:
+	for index in range(provinces.size()):
+		if typeof(provinces[index]) != TYPE_DICTIONARY or str(provinces[index].get("id", "")) != province_id:
+			continue
+		var province: Dictionary = provinces[index]
+		var buildings: Array = province.get("buildings", [])
+		buildings.append({"id":building_id,"name":building_id,"upkeep":0.45,"ai_built":true})
+		province["buildings"] = buildings
+		match building_id:
+			"farm":
+				province["food"] = float(province.get("food", 1.0)) + 1.0
+			"factory":
+				province["gold"] = float(province.get("gold", 1.0)) + 0.8
+				province["materials"] = float(province.get("materials", 1.0)) + 0.6
+			"fortification":
+				province["fort_level"] = mini(5, int(province.get("fort_level", 0)) + 1)
+		provinces[index] = province
+		return
+
+static func _add_ai_news(state: Dictionary, headline: String, body: String) -> void:
+	var news: Array = state.get("world_news", [])
+	news.push_front({"turn":int(state.get("turn", 1)),"year":int(state.get("year", 1936)),"month":int(state.get("month", 1)),"category":"world","headline":headline,"body":body})
+	while news.size() > 60:
+		news.pop_back()
+	state["world_news"] = news
+
+static func _seeded_roll(nation_id: String, turn: int, purpose: String, seed: int) -> int:
+	var value := posmod(seed, 2147483647)
+	var source := nation_id + ":" + str(turn) + ":" + purpose
+	for index in range(source.length()):
+		value = posmod(value * 31 + source.unicode_at(index), 2147483647)
+	return posmod(value, 100)
