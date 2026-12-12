@@ -463,10 +463,10 @@ func get_render_shapes(map_size: Vector2) -> Array[Dictionary]:
 		var triangles: Array[PackedVector2Array] = []
 		for i in range(0, indices.size(), 3):
 			if i + 2 < indices.size():
-				triangles.append(PackedVector2Array([screen_points[indices[i]], screen_points[indices[i + 1]], screen_points[indices[i + 2]]]))
+				_append_render_triangle(triangles, screen_points[indices[i]], screen_points[indices[i + 1]], screen_points[indices[i + 2]])
 		if triangles.is_empty():
 			for i in range(1, screen_points.size() - 1):
-				triangles.append(PackedVector2Array([screen_points[0], screen_points[i], screen_points[i + 1]]))
+				_append_render_triangle(triangles, screen_points[0], screen_points[i], screen_points[i + 1])
 		if triangles.is_empty():
 			continue
 		var border := screen_points.duplicate()
