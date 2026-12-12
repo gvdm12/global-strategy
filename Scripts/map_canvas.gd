@@ -368,7 +368,8 @@ func _create_cached_map() -> void:
 	renderer.set_script(MAP_RENDERER_SCRIPT)
 	renderer.set("map_size", map_size)
 	renderer.set("render_shapes", shapes_for_renderer)
-	renderer.set("province_shapes", provinces_for_renderer)
+	 renderer.set("province_shapes", provinces_for_renderer)
+	renderer.set("owner_colors", WorldMapData.country_color_by_iso2)
 	renderer.set("map_metrics", country_metrics)
 	renderer.set("map_mode", map_mode)
 	map_viewport.add_child(renderer)
@@ -415,12 +416,21 @@ func _refresh_historical_province_shapes() -> void:
 		return
 	var states: Dictionary = {}
 	if Historical4X.initialized:
+		var countries_at_war: Dictionary = {}
+		for relation_value in Historical4X.state.get("relations", []):
+			if typeof(relation_value) == TYPE_DICTIONARY:
+				var relation: Dictionary = relation_value
+				if str(relation.get("status", "")) == "war":
+					countries_at_war[str(relation.get("id", ""))] = true
 		for province_value in Historical4X.state.get("provinces", []):
 			if typeof(province_value) == TYPE_DICTIONARY:
 				var province: Dictionary = province_value
-				states[str(province.get("id", ""))] = province
+				var province_state: Dictionary = province.duplicate(true)
+				province_state["at_war"] = countries_at_war.has(str(province.get("owner", "")))
+				states[str(province.get("id", ""))] = province_state
 	var renderer = map_viewport.get_child(0)
 	renderer.set("province_states", states)
+	renderer.set("owner_colors", WorldMapData.country_color_by_iso2)
 	renderer.set("map_metrics", country_metrics)
 	renderer.set("map_mode", map_mode)
 	map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
