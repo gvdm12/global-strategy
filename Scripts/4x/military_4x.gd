@@ -374,8 +374,11 @@ static func merge_armies(state: Dictionary, first_id: int, second_id: int) -> bo
 	var second: Dictionary = armies[second_index]
 	if str(first.get("location", "")) != str(second.get("location", "")) or not str(first.get("destination", "")).is_empty() or not str(second.get("destination", "")).is_empty():
 		return false
-	first["strength"] = minf(200.0, float(first.get("strength", 0.0)) + float(second.get("strength", 0.0)))
-	first["morale"] = roundi((float(first.get("morale", 50)) * float(first.get("strength", 0.0)) + float(second.get("morale", 50)) * float(second.get("strength", 0.0))) / maxf(1.0, float(first.get("strength", 0.0)) + float(second.get("strength", 0.0))))
+	var first_strength := float(first.get("strength", 0.0))
+	var second_strength := float(second.get("strength", 0.0))
+	var combined_strength := first_strength + second_strength
+	first["strength"] = minf(200.0, combined_strength)
+	first["morale"] = roundi((float(first.get("morale", 50)) * first_strength + float(second.get("morale", 50)) * second_strength) / maxf(1.0, combined_strength))
 	first["name"] = str(first.get("name", "Армия")) + " • объединённая"
 	armies[first_index] = first
 	armies.remove_at(second_index)
