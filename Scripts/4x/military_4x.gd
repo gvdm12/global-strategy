@@ -343,6 +343,20 @@ static func recruit(state: Dictionary, unit: Dictionary) -> bool:
 	state["army_count"] = armies.size()
 	return true
 
+static func disband(state: Dictionary, army_id: int) -> bool:
+	var armies: Array = state.get("armies", [])
+	for index in range(armies.size() - 1, -1, -1):
+		if typeof(armies[index]) != TYPE_DICTIONARY:
+			continue
+		var army: Dictionary = armies[index]
+		if int(army.get("id", -1)) != army_id or str(army.get("owner", state.get("player_id", ""))) != str(state.get("player_id", "")):
+			continue
+		armies.remove_at(index)
+		state["armies"] = armies
+		state["army_count"] = armies.size()
+		return true
+	return false
+
 static func resolve_battle(attacker: Dictionary, defender: Dictionary) -> Dictionary:
 	var attack_power := float(attacker.get("attack", 10.0)) * float(attacker.get("strength", 100.0)) * (1.0 + float(attacker.get("morale", 50)) / 100.0)
 	var defense_power := float(defender.get("defense", 10.0)) * float(defender.get("strength", 100.0)) * (1.0 + float(defender.get("morale", 50)) / 100.0)
