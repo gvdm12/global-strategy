@@ -406,6 +406,8 @@ func _build_historical_4x() -> void:
 			var province_inspector := _card("ВЫБРАННАЯ ПРОВИНЦИЯ • " + str(selected_province.get("name", "")))
 			province_inspector.add_child(_label("ID: %s  •  Владелец: %s  •  Население: %.1f млн" % [selected_historical_province_id, selected_owner, float(selected_province.get("population", 0.0))], 11, "#e4e9e1"))
 			province_inspector.add_child(_label("Ресурсы: золото %.1f  •  продовольствие %.1f  •  материалы %.1f  •  укрепления %d" % [float(selected_province.get("gold", 0.0)), float(selected_province.get("food", 0.0)), float(selected_province.get("materials", 0.0)), int(selected_province.get("fort_level", 0))], 10, "#c7d0c8"))
+			if bool(selected_province.get("revolt_active", false)):
+				province_inspector.add_child(_label("ВОССТАНИЕ: действует повстанческий отряд • сила %.0f" % float(selected_province.get("revolt_strength", 0.0)), 10, "#e5a078"))
 			if selected_owner == str(campaign.get("player_id", "")):
 				province_inspector.add_child(_label("Эта провинция находится под вашим контролем. Армии можно направлять сюда из соседних областей.", 10, "#d9c58f"))
 			else:
