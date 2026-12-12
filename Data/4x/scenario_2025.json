@@ -1,0 +1,22 @@
+{
+  "id": "world_2025",
+  "name": "Современный мир",
+  "start_date": "2025-01-01",
+  "start_year": 2025,
+  "starting_month": 1,
+  "starting_day": 1,
+  "data_status": "partial",
+  "historical_accuracy": "mixed_source_data",
+  "nations": "source:Data/world_country_profiles.json",
+  "province_owners": "source:Data/world_provinces.json",
+  "leaders": "source:Data/current_leaders.json",
+  "relations": "unknown",
+  "armies": "unknown",
+  "goals": "unknown",
+  "start_events": "unknown",
+  "notes": [
+    "Текущая география и владельцы берутся из локальной базы провинций; точная дата среза этой базы должна быть проверена отдельно.",
+    "Справочник руководителей содержит данные с разными датами обновления; отсутствующие записи остаются unknown.",
+    "Военные силы, двусторонние отношения и национальные цели не реконструируются без подтверждённых источников."
+  ]
+}
