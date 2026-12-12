@@ -25,6 +25,32 @@ func _run() -> void:
 	if str(WorldMapData.get_province_at(sample_center).get("id", "")) != str(sample_province.get("id", "")):
 		_fail("Province spatial grid did not resolve a known province center")
 		return
+	print("TEST: scenario catalog metadata")
+	for scenario_path in ["res://Data/4x/scenario_1914.json", "res://Data/4x/scenario_2025.json"]:
+		if not FileAccess.file_exists(scenario_path):
+			_fail("Missing scenario catalog file: " + scenario_path)
+			return
+		var scenario_file := FileAccess.open(scenario_path, FileAccess.READ)
+		var scenario_json = JSON.parse_string(scenario_file.get_as_text())
+		if typeof(scenario_json) != TYPE_DICTIONARY:
+			_fail("Scenario catalog JSON is invalid: " + scenario_path)
+			return
+		for required_field in ["id", "start_date", "province_owners", "leaders", "relations", "armies", "goals", "start_events"]:
+			if not scenario_json.has(required_field):
+				_fail("Scenario field is missing: " + required_field + " in " + scenario_path)
+				return
+	GameState.pending_scenario_id = "world_1914"
+	historical._load_data()
+	if str(historical.data.get("scenario", {}).get("id", "")) != "world_1914" or int(historical.data.get("scenario", {}).get("start_year", 0)) != 1914:
+		_fail("1914 scenario was not selected by the scenario loader")
+		return
+	GameState.pending_scenario_id = "world_2025"
+	historical._load_data()
+	if str(historical.data.get("scenario", {}).get("id", "")) != "world_2025" or int(historical.data.get("scenario", {}).get("start_year", 0)) != 2025:
+		_fail("2025 scenario was not selected by the scenario loader")
+		return
+	GameState.pending_scenario_id = "world_1936"
+	historical._load_data()
 	print("TEST: start scenario")
 	var profile := {
 		"id": "DE",
