@@ -317,17 +317,24 @@ func _check_outcome() -> void:
 	if not str(state.get("outcome", "")).is_empty():
 		return
 	var victory: Dictionary = data.get("scenario", {}).get("victory", {})
-	if int(state.get("owned_provinces", 0)) >= int(state.get("victory_province_control", victory.get("province_control", 24))) or int(state.get("prestige", 0)) >= int(victory.get("prestige", 180)):
+	if int(state.get("owned_provinces", 0)) >= int(state.get("victory_province_control", victory.get("province_control", 24))):
 		state["outcome"] = "victory"
+		state["victory_reason"] = "Победа: под вашим контролем %d провинций — выполнено условие территориального влияния." % int(state.get("owned_provinces", 0))
+		return
+	if int(state.get("prestige", 0)) >= int(victory.get("prestige", 180)):
+		state["outcome"] = "victory"
+		state["victory_reason"] = "Победа: достигнут престиж %d — государство признано ведущей мировой державой." % int(state.get("prestige", 0))
 		return
 	if int(state.get("bankruptcy_months", 0)) >= int(victory.get("bankruptcy_months", 6)):
 		state["outcome"] = "defeat"
+		state["defeat_reason"] = "Поражение: казна оставалась пустой слишком долго, а государство не смогло обслуживать расходы и долг."
 		return
 	var player_capital_id := str(state.get("player_capital_id", ""))
 	if not player_capital_id.is_empty():
 		for province in state.get("provinces", []):
 			if str(province.get("id", "")) == player_capital_id and str(province.get("owner", "")) != str(state.get("player_id", "")):
 				state["outcome"] = "defeat"
+				state["defeat_reason"] = "Поражение: столица потеряна. Без контроля над столицей правительство больше не может управлять государством."
 				return
 
 func outcome_description() -> String:
