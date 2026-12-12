@@ -320,12 +320,16 @@ def main() -> None:
             right = country_provinces.get(neighbor_iso3, [])
             if not left or not right or iso3 >= neighbor_iso3:
                 continue
-            best = min(((math.dist(a["center"], b["center"]), a, b) for a in left for b in right), key=lambda x: x[0])
-            _, a, b = best
-            if b["id"] not in a["neighbors"]:
-                a["neighbors"].append(b["id"])
-            if a["id"] not in b["neighbors"]:
-                b["neighbors"].append(a["id"])
+            candidate_pairs = sorted(
+                ((math.dist(a["center"], b["center"]), a, b) for a in left for b in right),
+                key=lambda item: item[0]
+            )
+            link_count = min(3, max(1, math.ceil(min(len(left), len(right)) / 5.0)))
+            for _, a, b in candidate_pairs[:link_count]:
+                if b["id"] not in a["neighbors"]:
+                    a["neighbors"].append(b["id"])
+                if a["id"] not in b["neighbors"]:
+                    b["neighbors"].append(a["id"])
 
     for province in provinces:
         province["neighbors"] = sorted(set(province["neighbors"]))
