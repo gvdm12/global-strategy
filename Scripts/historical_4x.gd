@@ -54,6 +54,7 @@ func _load_data() -> void:
 
 func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> void:
 	var legacy_state: Dictionary = GameState.campaign_state.get("legacy", {}).duplicate(true)
+	var previous_relations: Array = GameState.campaign_state.get("relations", []).duplicate(true)
 	var country_seed: Dictionary = GameState.country_state.to_dictionary() if GameState.country_state != null else {}
 	if data.is_empty():
 		_load_data()
@@ -206,6 +207,30 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 			if str(province.get("owner", "")) == player_id and bool(province.get("capital", false)):
 				state["player_capital_id"] = str(province.get("id", ""))
 				break
+	# Keep one diplomatic relation array: merge legacy UI fields into the
+	# scenario/AI relations instead of maintaining a second relation model.
+	var scenario_relations: Array = state.get("relations", [])
+	for old_value in previous_relations:
+		if typeof(old_value) != TYPE_DICTIONARY:
+			continue
+		var old_relation: Dictionary = old_value
+		var found := false
+		for index in range(scenario_relations.size()):
+			if typeof(scenario_relations[index]) != TYPE_DICTIONARY:
+				continue
+			var relation: Dictionary = scenario_relations[index]
+			if str(relation.get("id", "")) != str(old_relation.get("id", "")):
+				continue
+			for key in old_relation.keys():
+				relation[key] = old_relation[key]
+			relation["trust"] = int(old_relation.get("relation", relation.get("trust", 50)))
+			scenario_relations[index] = relation
+			found = true
+			break
+		if not found:
+			scenario_relations.append(old_relation.duplicate(true))
+	state["relations"] = scenario_relations
+	legacy_state.erase("legacy_relations")
 	state["legacy"] = legacy_state
 	state["campaign_initialized"] = true
 	state["auto_turn_enabled"] = false
@@ -214,6 +239,35 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 	MILITARY_SCRIPT.initialize_armies(state)
 	_sync_player_provinces()
 	campaign_changed.emit()
+
+func absorb_legacy_relations() -> void:
+	var legacy: Dictionary = GameState.campaign_state.get("legacy", {})
+	var previous_relations: Array = legacy.get("legacy_relations", [])
+	if previous_relations.is_empty():
+		return
+	var scenario_relations: Array = GameState.campaign_state.get("relations", [])
+	for old_value in previous_relations:
+		if typeof(old_value) != TYPE_DICTIONARY:
+			continue
+		var old_relation: Dictionary = old_value
+		var found := false
+		for index in range(scenario_relations.size()):
+			if typeof(scenario_relations[index]) != TYPE_DICTIONARY:
+				continue
+			var relation: Dictionary = scenario_relations[index]
+			if str(relation.get("id", "")) != str(old_relation.get("id", "")):
+				continue
+			for key in old_relation.keys():
+				relation[key] = old_relation[key]
+			relation["trust"] = int(old_relation.get("relation", relation.get("trust", 50)))
+			scenario_relations[index] = relation
+			found = true
+			break
+		if not found:
+			scenario_relations.append(old_relation.duplicate(true))
+	GameState.campaign_state["relations"] = scenario_relations
+	legacy.erase("legacy_relations")
+	GameState.campaign_state["legacy"] = legacy
 
 func _sync_player_provinces() -> void:
 	var count := 0
