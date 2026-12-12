@@ -485,17 +485,6 @@ func get_world_state_for_map_name(map_name: String) -> Dictionary:
 			return state_value
 	return {}
 
-func _apply_pending_conquests(country_id: String) -> void:
-	var state: Dictionary = world_states.get(country_id, {})
-	var pending: Array = state.get("pending_conquests", [])
-	if pending.is_empty():
-		return
-	for winner_value in pending:
-		if _capture_world_province(country_id, str(winner_value)):
-			continue
-	state["pending_conquests"] = []
-	world_states[country_id] = state
-
 func _number_or(value: Variant, fallback: float) -> float:
 	var value_type := typeof(value)
 	if value_type == TYPE_INT or value_type == TYPE_FLOAT:
@@ -600,7 +589,6 @@ func initialize_regions(country_map_name: String, regions: Array, cities: Array)
 			"buildings": []
 		}
 		added_count += 1
-	_apply_pending_conquests(owner_id)
 	if added_count > 0:
 		_redistribute_region_population(owner_id)
 		region_country_id = owner_id
