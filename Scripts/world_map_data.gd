@@ -407,6 +407,16 @@ func get_province_render_shapes(map_size: Vector2) -> Array[Dictionary]:
 			screen_points.append(Vector2((point.x + 180.0) / 360.0 * map_size.x, (90.0 - point.y) / 180.0 * map_size.y))
 		if screen_points.size() < 3:
 			continue
+		var indices := Geometry2D.triangulate_polygon(screen_points)
+		var triangles: Array[PackedVector2Array] = []
+		for i in range(0, indices.size(), 3):
+			if i + 2 < indices.size():
+				triangles.append(PackedVector2Array([screen_points[indices[i]], screen_points[indices[i + 1]], screen_points[indices[i + 2]]]))
+		if triangles.is_empty():
+			for i in range(1, screen_points.size() - 1):
+				triangles.append(PackedVector2Array([screen_points[0], screen_points[i], screen_points[i + 1]]))
+		if triangles.is_empty():
+			continue
 		var border := screen_points.duplicate()
 		border.append(border[0])
 		var country_name := str(province.get("country_name", ""))
@@ -424,7 +434,7 @@ func get_province_render_shapes(map_size: Vector2) -> Array[Dictionary]:
 			"capital": bool(province.get("capital", false)),
 			"center": province.get("center_point", Vector2.ZERO),
 			"area_km2": _number_or(province.get("area_km2", 0.0)),
-			"polygon": screen_points,
+			"triangles": triangles,
 			"border": border,
 			"color": owner_color
 		})
@@ -442,11 +452,21 @@ func get_render_shapes(map_size: Vector2) -> Array[Dictionary]:
 			screen_points.append(Vector2((point.x + 180.0) / 360.0 * map_size.x, (90.0 - point.y) / 180.0 * map_size.y))
 		if screen_points.size() < 3:
 			continue
+		var indices := Geometry2D.triangulate_polygon(screen_points)
+		var triangles: Array[PackedVector2Array] = []
+		for i in range(0, indices.size(), 3):
+			if i + 2 < indices.size():
+				triangles.append(PackedVector2Array([screen_points[indices[i]], screen_points[indices[i + 1]], screen_points[indices[i + 2]]]))
+		if triangles.is_empty():
+			for i in range(1, screen_points.size() - 1):
+				triangles.append(PackedVector2Array([screen_points[0], screen_points[i], screen_points[i + 1]]))
+		if triangles.is_empty():
+			continue
 		var border := screen_points.duplicate()
 		border.append(border[0])
 		render_shapes_cache.append({
 			"name": str(country.get("name", "")),
-			"polygon": screen_points,
+			"triangles": triangles,
 			"border": border,
 			"color": country["color"]
 		})
