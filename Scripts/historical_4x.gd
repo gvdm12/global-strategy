@@ -108,8 +108,8 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 			var relation_id := nation_iso3 if str(scenario.get("id", "")) == "world_1914" else str(nation.get("province_owner_id", nation_profile.get("id", nation_iso3)))
 			relations.append({
 				"id": relation_id,
-				"name": str(nation_profile.get("name", nation.get("name", "Государство"))),
-				"map_name": str(nation_profile.get("map_name", nation_profile.get("name", ""))),
+				"name": str(nation.get("name", nation_profile.get("name", "Государство"))) if str(scenario.get("id", "")) == "world_1914" else str(nation_profile.get("name", nation.get("name", "Государство"))),
+				"map_name": str(nation.get("name", nation_profile.get("map_name", ""))) if str(scenario.get("id", "")) == "world_1914" else str(nation_profile.get("map_name", nation_profile.get("name", ""))),
 				"status": "peace",
 				"trust": 50,
 				"personality": str(nation.get("personality", "cautious")),
@@ -238,6 +238,12 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 			var historical_id := str(historical_province.get("id", ""))
 			var historical_owner := str(owner_lookup.get(historical_id, ""))
 			historical_province["owner"] = historical_owner
+			historical_province["country"] = historical_owner
+			historical_province["country_name"] = "unknown"
+			for owner_nation_value in scenario.get("nations", []):
+				if typeof(owner_nation_value) == TYPE_DICTIONARY and str(owner_nation_value.get("id", "")) == historical_owner:
+					historical_province["country_name"] = str(owner_nation_value.get("name", "unknown"))
+					break
 			historical_province["province_of"] = historical_owner
 			historical_province["original_owner"] = historical_owner
 			historical_province["owner_unknown"] = historical_owner.is_empty()
