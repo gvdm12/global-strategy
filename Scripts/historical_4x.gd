@@ -303,6 +303,7 @@ func advance_month() -> void:
 			state["era"] = str(era_value.get("id", "industrial"))
 	_sync_player_provinces()
 	STAGE3_SCRIPT.process_month(state)
+	_sync_player_provinces()
 	if float(state.get("resources", {}).get("gold", 0.0)) <= 0.0:
 		state["bankruptcy_months"] = int(state.get("bankruptcy_months", 0)) + 1
 	else:
