@@ -1566,5 +1566,33 @@
     "AFG-01-018": "AFG",
     "AFG-01-019": "AFG",
     "SXM-01-001": "SAINT_MA"
-  }
+  },
+  "capital_province_ids": {
+    "DEU": "DEU-01-006",
+    "AUT": "AUT-01-006",
+    "RUS": "FIN-01-008",
+    "GBR": "GBR-01-001",
+    "FRA": "FRA-02-012",
+    "ITA": "ITA-01-001",
+    "JPN": "JPN-26-001",
+    "CHN": "CHN-12-020",
+    "IRN": "IRN-02-012",
+    "THA": "THA-04-007",
+    "SRB": "XKX-01-002",
+    "ROU": "ROU-01-001",
+    "BGR": "BGR-01-010",
+    "GRC": "GRC-07-001",
+    "BEL": "BEL-01-005",
+    "PRT": "PRT-02-002",
+    "ESP": "ESP-05-001",
+    "SWE": "SWE-03-007",
+    "DNK": "DNK-07-001",
+    "NOR": "NOR-01-001",
+    "CHE": "CHE-01-002",
+    "MNE": "MNE-01-003",
+    "ALB": "ALB-01-002",
+    "AFG": "AFG-01-012",
+    "ETH": "ETH-01-006"
+  },
+  "capital_assignment_method": "nearest province center owned by the historical polity to the documented historical capital; approximate gameplay marker"
 }
