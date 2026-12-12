@@ -25,4 +25,4 @@ jobs:
         run: godot --headless --path . --quit-after 5
       - name: Run campaign integration tests
         timeout-minutes: 2
-        run: godot --headless --path . res://Tests/headless_campaign_test.tscn
+        run: godot --headless --path . res://Tests/headless_campaign_test.tscn --quit-after 300
