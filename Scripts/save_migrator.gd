@@ -11,7 +11,7 @@ const LEGACY_KEYS := [
 	"buildings", "city_buildings", "world_states",
 	"head_of_state_title", "head_of_government_name",
 	"head_of_government_title", "region_states", "region_country_id",
-	"event_log", "auto_turn_enabled", "auto_turn_speed"
+	"event_log"
 ]
 
 static func migrate(source: Dictionary) -> Dictionary:
