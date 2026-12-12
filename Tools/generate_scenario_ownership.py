@@ -112,7 +112,7 @@ def confidence_rank(properties: dict[str, Any], year: int) -> int:
     return {"A": 4, "B": 3, "C": 2, "D": 1}.get(str(properties.get("conf_grade", "")).upper(), 0)
 
 
-def feature_owner(properties: dict[str, Any], year: int, historical_ids: dict[str, str]) -> str:
+def feature_owner(properties: dict[str, Any], year: int, historical_ids: dict[str, str], iso2_by_iso3: dict[str, str]) -> str:
     if year == 1914:
         return historical_ids.get(str(properties.get("SUBJECTO", "")).strip(), "")
     if str(properties.get("geom_origin", "")) == "current_carried_back":
@@ -121,7 +121,8 @@ def feature_owner(properties: dict[str, Any], year: int, historical_ids: dict[st
     license_lower = license_name.lower()
     if not license_name or "gadm" in license_lower or "non-commercial" in license_lower or "noncommercial" in license_lower:
         return ""
-    return str(properties.get("iso3", "")).strip().upper()
+    iso3 = str(properties.get("iso3", "")).strip().upper()
+    return iso2_by_iso3.get(iso3, "")
 
 
 def main() -> int:
@@ -129,6 +130,7 @@ def main() -> int:
     parser.add_argument("--year", type=int, choices=(1914, 2025), required=True)
     parser.add_argument("--boundaries", type=Path, required=True, help="Source GeoJSON downloaded from the cited dataset")
     parser.add_argument("--provinces", type=Path, default=PROVINCES_PATH)
+    parser.add_argument("--profiles", type=Path, default=ROOT / "Data" / "world_country_profiles.json")
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()
     if not args.boundaries.is_file() or not args.provinces.is_file():
@@ -139,13 +141,19 @@ def main() -> int:
     features = source.get("features", [])
     provinces = province_data.get("provinces", [])
     historical_ids = build_historical_ids(features) if args.year == 1914 else {}
+    profile_data = json.loads(args.profiles.read_text(encoding="utf-8"))
+    iso2_by_iso3 = {
+        str(profile.get("iso3", "")).upper(): str(profile.get("id", ""))
+        for profile in profile_data.get("profiles", [])
+        if profile.get("iso3") and profile.get("id")
+    }
 
     indexed: list[tuple[dict[str, Any], str, int]] = []
     provenance: dict[str, dict[str, str]] = {}
     skipped_source_features = 0
     for feature in features:
         properties = feature.get("properties", {})
-        owner = feature_owner(properties, args.year, historical_ids)
+        owner = feature_owner(properties, args.year, historical_ids, iso2_by_iso3)
         rank = confidence_rank(properties, args.year)
         if not owner or rank <= 0:
             skipped_source_features += 1
