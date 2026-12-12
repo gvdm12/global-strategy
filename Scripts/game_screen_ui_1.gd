@@ -1,5 +1,4 @@
 extends "res://Scripts/game_screen_base.gd"
-
 func _build_historical_4x() -> void:
 	if not Historical4X.initialized:
 		page_body.add_child(_label("Сценарий 1936 не инициализирован. Начни новую кампанию через выбор государства.", 12, "#d0bd8e"))
@@ -156,7 +155,6 @@ func _build_historical_4x() -> void:
 		diplomacy.add_child(_label("Партии ИИ: социал-дем. %.0f%% • либералы %.0f%% • консерваторы %.0f%% • национальный блок %.0f%% • аграрии %.0f%%" % [float(ai_party_support.get("social_democrats", 0.0)), float(ai_party_support.get("liberals", 0.0)), float(ai_party_support.get("conservatives", 0.0)), float(ai_party_support.get("nationalists", 0.0)), float(ai_party_support.get("agrarians", 0.0))], 9, "#aebfbd"))
 		var ai_cabinet: Dictionary = relation.get("ai_cabinet", {})
 		diplomacy.add_child(_label("Кабинет ИИ: экономика %d/3 • внутренние дела %d/3 • дипломатия %d/3 • оборона %d/3" % [int(ai_cabinet.get("economy", {}).get("skill", 0)), int(ai_cabinet.get("interior", {}).get("skill", 0)), int(ai_cabinet.get("foreign", {}).get("skill", 0)), int(ai_cabinet.get("defense", {}).get("skill", 0))], 9, "#aebfbd"))
-
 		if bool(relation.get("ai_political_crisis", false)):
 			diplomacy.add_child(_label("У ИИ политический кризис — кабинет пытается его урегулировать.", 9, "#e5a078"))
 		elif str(relation.get("ai_government_form", "parliamentary")) == "authoritarian" and float(relation.get("ai_military_influence", 28.0)) >= 70.0:
@@ -244,7 +242,9 @@ func _build_historical_4x() -> void:
 		)
 		diplomacy.add_child(war_button)
 		if str(relation.get("status", "peace")) == "war":
-			var peace_select := OptionButton.new()
+			var peace_select := ItemList.new()
+			peace_select.select_mode = ItemList.SELECT_MULTI
+			peace_select.custom_minimum_size.y = 90
 			peace_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			var occupied_ids: Array[String] = []
 			for occupied_value in campaign.get("provinces", []):
@@ -253,14 +253,18 @@ func _build_historical_4x() -> void:
 				var occupied: Dictionary = occupied_value
 				if str(occupied.get("owner", "")) == target_id and str(occupied.get("occupied_by", "")) == str(campaign.get("player_id", "")):
 					peace_select.add_item(str(occupied.get("name", occupied.get("id", "Провинция"))))
+					peace_select.set_item_metadata(peace_select.get_item_count() - 1, str(occupied.get("id", "")))
 					occupied_ids.append(str(occupied.get("id", "")))
 			diplomacy.add_child(peace_select)
-			var peace_button := _button("ПРЕДЛОЖИТЬ МИР • ВЫБРАННАЯ ПРОВИНЦИЯ: " + relation_name)
+			var peace_button := _button("ПРЕДЛОЖИТЬ МИР • ВЫБРАННЫЕ ПРОВИНЦИИ: " + relation_name)
 			peace_button.disabled = occupied_ids.is_empty()
 			peace_button.pressed.connect(func():
-				if peace_select.selected >= 0 and peace_select.selected < occupied_ids.size():
-					if Historical4X.offer_peace(target_id, [occupied_ids[peace_select.selected]], 0.0):
-						_refresh_4x_page()
+				var selected_indices := peace_select.get_selected_items()
+				var selected_ids: Array = []
+				for selected_index in selected_indices:
+					selected_ids.append(occupied_ids[selected_index])
+				if not selected_ids.is_empty() and Historical4X.offer_peace(target_id, selected_ids, 0.0):
+					_refresh_4x_page()
 			)
 			diplomacy.add_child(peace_button)
 	var society := _card("НАСЕЛЕНИЕ И ВНУТРЕННЯЯ СТАБИЛЬНОСТЬ")
@@ -550,7 +554,6 @@ func _build_historical_4x() -> void:
 			event_button.disabled = float(resources.get("gold", 0.0)) < float(event_costs.get(event_choice, 0.0))
 			event_button.pressed.connect(_resolve_4x_political_event.bind(event_choice))
 			factions_card.add_child(event_button)
-
 	factions_card.add_child(_label("До очередных выборов: %d мес. • политическое доверие: %d/100" % [int(campaign.get("months_to_election", 48)), int(campaign.get("government_trust", 50))], 10, "#d9c58f"))
 	factions_card.add_child(_label("Легитимность правительства: %.1f/100 • влияние армии: %.1f/100 • смен режима за кампанию: %d" % [float(campaign.get("political_legitimacy", 52.3)), float(campaign.get("military_influence", 30.0)), int(campaign.get("regime_change_count", 0))], 10, "#c7d0c8"))
 	if str(campaign.get("government_form", "parliamentary")) == "parliamentary":
