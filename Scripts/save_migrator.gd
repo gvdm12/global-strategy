@@ -8,7 +8,7 @@ const LEGACY_KEYS := [
 	"armies", "next_army_id", "conflicts",
 	"president_name", "government_name", "political_course",
 	"trade_bonus", "policy_expense_modifier",
-	"world_states",
+	"buildings", "city_buildings", "world_states",
 	"head_of_state_title", "head_of_government_name",
 	"head_of_government_title", "region_states", "region_country_id",
 	"event_log", "auto_turn_enabled", "auto_turn_speed"
@@ -116,11 +116,19 @@ static func migrate(source: Dictionary) -> Dictionary:
 			continue
 		var province: Dictionary = province_list[target_index]
 		var province_buildings: Array = province.get("buildings", [])
-		province_buildings.append({
-			"id": str(building.get("id", "road")),
-			"name": str(building.get("name", "Постройка")),
-			"upkeep": float(building.get("upkeep", 0.0))
-		})
+		var building_id := str(building.get("id", "road"))
+		var building_name := str(building.get("name", "Постройка"))
+		var already_present := false
+		for existing_value in province_buildings:
+			if typeof(existing_value) == TYPE_DICTIONARY and str(existing_value.get("id", "")) == building_id and str(existing_value.get("name", "")) == building_name:
+				already_present = true
+				break
+		if not already_present:
+			province_buildings.append({
+				"id": building_id,
+				"name": building_name,
+				"upkeep": float(building.get("upkeep", 0.0))
+			})
 		province["buildings"] = province_buildings
 		province_list[target_index] = province
 	campaign["provinces"] = province_list
@@ -128,6 +136,7 @@ static func migrate(source: Dictionary) -> Dictionary:
 		legacy["unmapped_legacy_buildings"] = unmapped_buildings
 	legacy.erase("buildings")
 	legacy.erase("city_buildings")
+	legacy.erase("country_state")
 
 	var old_queue: Array = legacy.get("construction_queue", [])
 	var canonical_queue: Array = campaign.get("construction_queue", [])
