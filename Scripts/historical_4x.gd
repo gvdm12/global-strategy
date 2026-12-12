@@ -279,7 +279,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 			var province: Dictionary = province_value
 			province["province_of"] = str(province.get("owner", ""))
 			province["original_owner"] = str(province.get("owner", ""))
-	if is_new_scenario and typeof(scenario.get("start_events", [])) == TYPE_ARRAY:
+	if typeof(scenario.get("start_events", [])) == TYPE_ARRAY:
 		for start_event_value in scenario.get("start_events", []):
 			if typeof(start_event_value) != TYPE_DICTIONARY:
 				continue
@@ -287,7 +287,9 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 			var event_date := str(start_event.get("date", ""))
 			var event_title := str(start_event.get("title", "Историческое событие"))
 			var event_description := str(start_event.get("description", ""))
-			GameState.event_log.append("%s — %s: %s" % [event_date, event_title, event_description])
+			var event_entry := "%s — %s: %s" % [event_date, event_title, event_description]
+			if not GameState.event_log.has(event_entry):
+				GameState.event_log.append(event_entry)
 		while GameState.event_log.size() > 250:
 			GameState.event_log.pop_back()
 	state["player_capital_id"] = ""
