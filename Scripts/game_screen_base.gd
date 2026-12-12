@@ -45,6 +45,7 @@ var turn_timer: Timer
 var turn_speed := 1
 var auto_turn_button: Button
 var speed_button: Button
+var outcome_dialog_shown := false
 
 func _number_or(value: Variant, fallback: float) -> float:
 	var value_type := typeof(value)
@@ -67,6 +68,9 @@ func _ready() -> void:
 	_load_cities()
 	_build_interface()
 	_refresh_header()
+	if not GameState.state_changed.is_connected(_show_campaign_outcome):
+		GameState.state_changed.connect(_show_campaign_outcome)
+	_show_campaign_outcome()
 
 func _load_cities() -> void:
 	var capital := str(GameState.country_profile.get("capital", "Столица"))
@@ -467,3 +471,33 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_5:
 			_select_map_mode("war")
 			get_viewport().set_input_as_handled()
+
+
+func _show_campaign_outcome() -> void:
+	if outcome_dialog_shown or GameState.campaign_state.is_empty():
+		return
+	var outcome := str(GameState.campaign_state.get("outcome", ""))
+	if outcome.is_empty():
+		return
+	outcome_dialog_shown = true
+	if turn_timer != null:
+		turn_timer.stop()
+		GameState.auto_turn_enabled = false
+	var owned := int(GameState.campaign_state.get("owned_provinces", 0))
+	var armies := GameState.campaign_state.get("armies", []).size()
+	var wars := 0
+	for relation_value in GameState.campaign_state.get("relations", []):
+		if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("status", "")) == "war":
+			wars += 1
+	var title_text := "ПОБЕДА" if outcome == "victory" else "ПОРАЖЕНИЕ"
+	var details := Historical4X.outcome_description()
+	details += "\n\nСТАТИСТИКА КАМПАНИИ"
+	details += "\nДата: %02d.%04d" % [int(GameState.campaign_state.get("month", 1)), int(GameState.campaign_state.get("year", 1936))]
+	details += "\nХодов: %d\nПровинций под контролем: %d\nАрмий: %d\nАктивных войн: %d" % [int(GameState.campaign_state.get("turn", 1)), owned, armies, wars]
+	var dialog := AcceptDialog.new()
+	dialog.title = title_text
+	dialog.dialog_text = details
+	dialog.ok_button_text = "В ГЛАВНОЕ МЕНЮ"
+	dialog.confirmed.connect(func(): get_tree().change_scene_to_file(MAIN_MENU_SCENE))
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(560, 420))
