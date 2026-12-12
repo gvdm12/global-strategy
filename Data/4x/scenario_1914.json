@@ -134,7 +134,7 @@
       "province_count": 68,
       "gameplay_baseline": "neutral_default",
       "historical_military_strength": "unknown",
-      "leader": "unknown"
+      "leader": "Franz Joseph I"
     },
     {
       "id": "AZE",
@@ -338,7 +338,7 @@
       "province_count": 62,
       "gameplay_baseline": "neutral_default",
       "historical_military_strength": "unknown",
-      "leader": "unknown"
+      "leader": "Wilhelm II"
     },
     {
       "id": "DNK",
@@ -434,7 +434,7 @@
       "province_count": 183,
       "gameplay_baseline": "neutral_default",
       "historical_military_strength": "unknown",
-      "leader": "unknown"
+      "leader": "Raymond Poincaré"
     },
     {
       "id": "FRENCH_G",
@@ -470,7 +470,7 @@
       "province_count": 418,
       "gameplay_baseline": "neutral_default",
       "historical_military_strength": "unknown",
-      "leader": "unknown"
+      "leader": "George V"
     },
     {
       "id": "GEO",
@@ -998,7 +998,7 @@
       "province_count": 183,
       "gameplay_baseline": "neutral_default",
       "historical_military_strength": "unknown",
-      "leader": "unknown"
+      "leader": "Nicholas II"
     },
     {
       "id": "SAINT_BA",
