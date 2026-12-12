@@ -633,18 +633,8 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 		var b_personality := str(b_relation.get("personality", "cautious"))
 		var a_power := (float(state.get("military_power", 45.0)) if a == player_id else float(a_relation.get("power", 35.0))) + float(owner_power.get(a, 0.0)) * 0.12 + _allied_power(ai_pairs, a, relation_by_id, owner_power)
 		var b_power := (float(state.get("military_power", 45.0)) if b == player_id else float(b_relation.get("power", 35.0))) + float(owner_power.get(b, 0.0)) * 0.12 + _allied_power(ai_pairs, b, relation_by_id, owner_power)
-		var a_threat := 0.0
-		var b_threat := 0.0
-		for other_pair_value in ai_pairs:
-			if typeof(other_pair_value) != TYPE_DICTIONARY:
-				continue
-			var other_pair: Dictionary = other_pair_value
-			if str(other_pair.get("status", "peace")) != "war":
-				continue
-			if str(other_pair.get("a", "")) == a or str(other_pair.get("b", "")) == a:
-				a_threat += 1.0
-			if str(other_pair.get("a", "")) == b or str(other_pair.get("b", "")) == b:
-				b_threat += 1.0
+		var a_threat := float(active_wars.get(a, 0))
+		var b_threat := float(active_wars.get(b, 0))
 		if status == "war":
 			var age := turn - int(pair.get("war_started_turn", turn))
 			var occupied_by_a := _occupied_count_for(provinces, a, b)
