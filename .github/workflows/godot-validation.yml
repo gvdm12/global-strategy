@@ -9,6 +9,7 @@ on:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -22,3 +23,6 @@ jobs:
         run: godot --headless --path . --editor --quit
       - name: Launch main scene headlessly
         run: godot --headless --path . --quit-after 5
+      - name: Run campaign integration tests
+        timeout-minutes: 2
+        run: godot --headless --path . res://Tests/headless_campaign_test.tscn

@@ -19,7 +19,11 @@ const EVENT_SCRIPT = preload("res://Scripts/4x/event_system_4x.gd")
 const ECONOMY_SCRIPT = preload("res://Scripts/4x/economy_4x.gd")
 
 var data: Dictionary = {}
-var state: Dictionary = {}
+var state: Dictionary:
+	get:
+		return GameState.campaign_state
+	set(value):
+		GameState.campaign_state = value
 var initialized := false
 
 func _ready() -> void:
@@ -507,8 +511,8 @@ func to_dictionary() -> Dictionary:
 	return {"initialized": initialized, "state": state.duplicate(true)}
 
 func from_dictionary(payload: Dictionary) -> void:
-	initialized = bool(payload.get("initialized", false))
-	var saved_state = payload.get("state", {})
+	var saved_state = payload.get("state", payload)
+	initialized = bool(payload.get("initialized", not saved_state.is_empty()))
 	state = saved_state.duplicate(true) if typeof(saved_state) == TYPE_DICTIONARY else {}
 	if initialized:
 		if data.is_empty():

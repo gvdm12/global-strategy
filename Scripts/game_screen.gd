@@ -139,14 +139,14 @@ func _build_interface() -> void:
 	top_stats.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	stats_panel.add_child(top_stats)
 
-	var advance_button := _button("СЛЕДУЮЩИЙ ДЕНЬ  ▶")
+	var advance_button := _button("СЛЕДУЮЩИЙ ХОД  ▶")
 	advance_button.custom_minimum_size = Vector2(150, 40)
-	advance_button.tooltip_text = "Перейти на следующий игровой день"
-	advance_button.pressed.connect(func(): GameState.advance_day())
+	advance_button.tooltip_text = "Продвинуть кампанию на один месяц"
+	advance_button.pressed.connect(func(): GameState.advance_turn())
 	header_row.add_child(advance_button)
-	auto_turn_button = _button("АВТО: ВЫКЛ")
+	auto_turn_button = _button("▶ АВТО")
 	auto_turn_button.custom_minimum_size = Vector2(94, 40)
-	auto_turn_button.tooltip_text = "Включить или остановить автоматическое продвижение времени"
+	auto_turn_button.tooltip_text = "Запустить автоход или поставить игру на паузу"
 	auto_turn_button.pressed.connect(_toggle_auto_turns)
 	header_row.add_child(auto_turn_button)
 	speed_button = _button("x1")
@@ -156,8 +156,8 @@ func _build_interface() -> void:
 	header_row.add_child(speed_button)
 
 	turn_timer = Timer.new()
-	turn_timer.wait_time = 1.0
-	turn_timer.timeout.connect(func(): GameState.advance_day())
+	turn_timer.wait_time = 3.0
+	turn_timer.timeout.connect(func(): GameState.advance_turn())
 	add_child(turn_timer)
 
 	var navigation_panel := PanelContainer.new()
@@ -1614,18 +1614,20 @@ func _build_army() -> void:
 func _toggle_auto_turns() -> void:
 	if turn_timer == null:
 		return
-	if turn_timer.is_stopped():
+	GameState.auto_turn_enabled = not GameState.auto_turn_enabled
+	if GameState.auto_turn_enabled:
 		turn_timer.start()
-		auto_turn_button.text = "Ⅱ АВТО"
+		auto_turn_button.text = "Ⅱ ПАУЗА"
 	else:
 		turn_timer.stop()
-		auto_turn_button.text = "АВТО: ВЫКЛ"
+		auto_turn_button.text = "▶ АВТО"
 
 func _cycle_turn_speed() -> void:
 	turn_speed = 1 if turn_speed == 5 else (2 if turn_speed == 1 else 5)
+	GameState.auto_turn_speed = turn_speed
 	speed_button.text = "x%d" % turn_speed
 	if turn_timer != null:
-		turn_timer.wait_time = 1.0 / float(turn_speed)
+		turn_timer.wait_time = 3.0 / float(turn_speed)
 
 
 func _build_scenarios() -> void:
@@ -1728,8 +1730,12 @@ func _select_map_mode(mode: String) -> void:
 func _refresh_header() -> void:
 	if top_stats == null:
 		return
-	date_label.text = "%02d.%02d.%d  •  ХОД %d" % [GameState.current_day, GameState.current_month, GameState.current_year, GameState.current_turn]
-	top_stats.text = "КАЗНА %.0f млн   •   БЮДЖЕТ %+.1f   •   НАСЕЛЕНИЕ %s" % [GameState.country_state.treasury, GameState.monthly_income - GameState.monthly_expenses, _format_number(GameState.country_state.population)]
+	date_label.text = "%02d.%d  •  ХОД %d" % [GameState.current_month, GameState.current_year, GameState.current_turn]
+	var campaign: Dictionary = GameState.campaign_state
+	var resources: Dictionary = campaign.get("resources", {})
+	var economy: Dictionary = campaign.get("last_economy", {})
+	var population := float(campaign.get("population", 0.0))
+	top_stats.text = "КАЗНА %.1f   •   БАЛАНС %+.1f   •   НАСЕЛЕНИЕ %.1f млн" % [float(resources.get("gold", 0.0)), float(economy.get("balance", 0.0)), population]
 
 func _refresh_log() -> void:
 	if log_body == null:
