@@ -45,7 +45,7 @@ var selected_historical_province_id := ""
 var initialized_region_countries: Dictionary = {}
 
 
-func _number_or(value: Variant, fallback: float) -> float:
+func _number_or(value: Variant, fallback: float = 0.0) -> float:
 	var value_type := typeof(value)
 	if value_type == TYPE_INT or value_type == TYPE_FLOAT:
 		return value
