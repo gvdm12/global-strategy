@@ -104,7 +104,6 @@ func _run() -> void:
 		_fail("Legacy country profile was lost during migration")
 		return
 	var debug_army_location := str(migrated_state.get("armies", [])[0].get("location", "")) if not migrated_state.get("armies", []).is_empty() else "EMPTY"
-	print("MIGRATED LEGACY ARMY LOCATION: ", debug_army_location, " / player=", str(migrated_state.get("player_id", "")), " / world=", int(migrated_state.get("world_map_version", 0)))
 	if migrated_state.get("armies", []).is_empty() or not debug_army_location.begins_with("DEU-"):
 		_fail("Legacy army was not mapped to the generated German province: " + debug_army_location)
 		return
@@ -159,11 +158,9 @@ func _run() -> void:
 	game_state.relations.pop_back()
 
 	print("TEST: advance 12 monthly turns")
-	print("TURN DEBUG BEFORE: turn=", int(game_state.campaign_state.get("turn", 0)), " owned=", int(game_state.campaign_state.get("owned_provinces", 0)), " prestige=", int(game_state.campaign_state.get("prestige", 0)), " gold=", float(game_state.campaign_state.get("resources", {}).get("gold", 0.0)), " outcome=", str(game_state.campaign_state.get("outcome", "")))
 	var initial_turn := int(game_state.campaign_state.get("turn", 0))
 	for _index in range(12):
 		game_state.advance_turn()
-	print("TURN DEBUG AFTER: turn=", int(game_state.campaign_state.get("turn", 0)), " owned=", int(game_state.campaign_state.get("owned_provinces", 0)), " prestige=", int(game_state.campaign_state.get("prestige", 0)), " gold=", float(game_state.campaign_state.get("resources", {}).get("gold", 0.0)), " outcome=", str(game_state.campaign_state.get("outcome", "")), " bankruptcy=", int(game_state.campaign_state.get("bankruptcy_months", 0)))
 	if int(game_state.campaign_state.get("turn", 0)) != initial_turn + 12:
 		_fail("12 strategic turns did not advance")
 		return
