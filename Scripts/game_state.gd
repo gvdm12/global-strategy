@@ -1122,6 +1122,10 @@ func load_game() -> bool:
 	if typeof(saved_campaign) != TYPE_DICTIONARY or saved_campaign.is_empty():
 		return false
 	campaign_state = saved_campaign.duplicate(true)
+	pending_scenario_id = str(campaign_state.get("scenario_id", "world_1936"))
+	pending_difficulty = str(campaign_state.get("difficulty", "normal"))
+	pending_historicity = str(campaign_state.get("historicity", "historical"))
+	Historical4X._load_data()
 	_country_state = COUNTRY_STATE_MODEL.new()
 	_country_state.bind_state(campaign_state)
 	if bool(parsed.get("campaign_initialized", campaign_state.get("campaign_initialized", false))):
