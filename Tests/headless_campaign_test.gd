@@ -103,8 +103,10 @@ func _run() -> void:
 	if str(migrated_state.get("legacy", {}).get("country_profile", {}).get("id", "")) != "DE":
 		_fail("Legacy country profile was lost during migration")
 		return
-	if migrated_state.get("armies", []).is_empty() or not str(migrated_state["armies"][0].get("location", "")).begins_with("DEU-"):
-		_fail("Legacy army was not mapped to the generated German province")
+	var debug_army_location := str(migrated_state.get("armies", [])[0].get("location", "")) if not migrated_state.get("armies", []).is_empty() else "EMPTY"
+	print("MIGRATED LEGACY ARMY LOCATION: ", debug_army_location, " / player=", str(migrated_state.get("player_id", "")), " / world=", int(migrated_state.get("world_map_version", 0)))
+	if migrated_state.get("armies", []).is_empty() or not debug_army_location.begins_with("DEU-"):
+		_fail("Legacy army was not mapped to the generated German province: " + debug_army_location)
 		return
 	if migrated_state.get("legacy", {}).has("armies"):
 		_fail("A second legacy army collection remains after migration")
