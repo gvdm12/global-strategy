@@ -203,19 +203,20 @@ func _build_historical_4x() -> void:
 				_refresh_4x_page()
 		)
 		diplomacy.add_child(justify_button)
-		var trade_button := _button("Торговое соглашение: " + relation_name)
+		var trade_button := _button("Торговля • 3 очка: " + relation_name)
+		trade_button.disabled = int(campaign.get("diplomacy_points", 0)) < 3 or str(relation.get("status", "peace")) == "war" or bool(relation.get("trade", false))
 		trade_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "trade"))
 		diplomacy.add_child(trade_button)
-		var pact_button := _button("Пакт о ненападении: " + relation_name)
-		pact_button.disabled = bool(relation.get("non_aggression", false)) or str(relation.get("status", "peace")) == "war"
+		var pact_button := _button("Пакт о ненападении • 2 очка: " + relation_name)
+		pact_button.disabled = int(campaign.get("diplomacy_points", 0)) < 2 or bool(relation.get("non_aggression", false)) or str(relation.get("status", "peace")) == "war"
 		pact_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "non_aggression"))
 		diplomacy.add_child(pact_button)
-		var alliance_button := _button("Предложить союз: " + relation_name)
-		alliance_button.disabled = int(relation.get("trust", 50)) < 65 or str(relation.get("status", "peace")) != "peace" or not bool(relation.get("non_aggression", false))
+		var alliance_button := _button("Предложить союз • 5 очков: " + relation_name)
+		alliance_button.disabled = int(campaign.get("diplomacy_points", 0)) < 5 or int(relation.get("trust", 50)) < 65 or str(relation.get("status", "peace")) != "peace" or not bool(relation.get("non_aggression", false))
 		alliance_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "alliance"))
 		diplomacy.add_child(alliance_button)
-		var guarantee_button := _button("Гарантировать независимость: " + relation_name)
-		guarantee_button.disabled = bool(relation.get("guaranteed", false)) or int(relation.get("trust", 50)) < 50 or str(relation.get("status", "peace")) == "war"
+		var guarantee_button := _button("Гарантировать независимость • 3 очка: " + relation_name)
+		guarantee_button.disabled = int(campaign.get("diplomacy_points", 0)) < 3 or bool(relation.get("guaranteed", false)) or int(relation.get("trust", 50)) < 50 or str(relation.get("status", "peace")) == "war"
 		guarantee_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "guarantee"))
 		diplomacy.add_child(guarantee_button)
 		var access_button := _button("Договор о военном доступе: " + relation_name)
