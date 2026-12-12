@@ -412,6 +412,23 @@ func _build_historical_4x() -> void:
 				province_inspector.add_child(_label("Эта провинция находится под вашим контролем. Армии можно направлять сюда из соседних областей.", 10, "#d9c58f"))
 			else:
 				province_inspector.add_child(_label("Чужая территория. Перемещение возможно только при объявленной войне и из соседней провинции.", 10, "#d9c58f"))
+				var player_id := str(campaign.get("player_id", ""))
+				var at_war := false
+				for relation_value in campaign.get("relations", []):
+					if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("id", "")) == selected_owner and str(relation_value.get("status", "peace")) == "war":
+						at_war = true
+				var adjacent_army := false
+				for army_value in campaign.get("armies", []):
+					if typeof(army_value) == TYPE_DICTIONARY and str(army_value.get("owner", "")) == player_id and Military4X.neighbor_ids(campaign, str(army_value.get("location", ""))).has(selected_historical_province_id):
+						adjacent_army = true
+						break
+				var siege_button := _button("НАЧАТЬ ОСАДУ")
+				siege_button.disabled = not at_war or not adjacent_army or int(selected_province.get("fort_level", 0)) <= 0
+				siege_button.pressed.connect(func():
+					Historical4X.start_siege(selected_historical_province_id)
+					_refresh_4x_page()
+				)
+				province_inspector.add_child(siege_button)
 			break
 	if not selected_historical_province_id.is_empty():
 		var selected_build_province: Dictionary = {}
