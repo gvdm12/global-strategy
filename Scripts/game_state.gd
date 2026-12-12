@@ -50,11 +50,11 @@ var days_elapsed: int:
 	set(_value): pass
 
 var armies: Array[Dictionary]:
-	get: return _legacy_dict_array("armies")
-	set(value): _legacy_set("armies", value)
+	get: return _campaign_dict_array("armies")
+	set(value): campaign_state["armies"] = value
 var next_army_id: int:
-	get: return int(_legacy_get("next_army_id", 1))
-	set(value): _legacy_set("next_army_id", maxi(1, value))
+	get: return int(campaign_state.get("next_army_id", 1))
+	set(value): campaign_state["next_army_id"] = maxi(1, value)
 var conflicts: Array[Dictionary]:
 	get: return _legacy_dict_array("conflicts")
 	set(value): _legacy_set("conflicts", value)
@@ -1216,56 +1216,15 @@ func build_in_city(city_name: String, building: Dictionary) -> bool:
 
 
 func get_conflict_for_country(country_id: String) -> Dictionary:
-	for conflict in conflicts:
-		if str(conflict.get("country_id", "")) == country_id and str(conflict.get("status", "")) == "active":
-			return conflict
+	for relation in relations:
+		if str(relation.get("id", "")) == country_id and str(relation.get("status", "peace")) == "war":
+			return relation
 	return {}
 
 func declare_conflict(country_id: String) -> void:
-	if country_state == null:
-		return
-	if not get_conflict_for_country(country_id).is_empty():
-		_add_log("С этим государством уже идёт конфликт.")
+	if not Historical4X.diplomatic_action(country_id, "war"):
+		_add_log("Невозможно объявить войну: проверьте статус отношений и действующие союзы.")
 		state_changed.emit()
-		return
-	var relation_index := -1
-	for index in range(relations.size()):
-		if str(relations[index].get("id", "")) == country_id:
-			relation_index = index
-			break
-	if relation_index < 0:
-		return
-	var total_soldiers := 0
-	for army in armies:
-		total_soldiers += roundi(_number_or(army.get("soldiers", 0), 0.0))
-	if total_soldiers < 1000:
-		_add_log("Для начала конфликта требуется хотя бы одна сформированная армия.")
-		state_changed.emit()
-		return
-	var relation: Dictionary = relations[relation_index]
-	var opponent_state := get_world_state_for_map_name(str(relation.get("map_name", "")))
-	var opponent_economy := _number_or(opponent_state.get("economy_index", 45.0), 45.0)
-	var opponent_stability := _number_or(opponent_state.get("stability", 50.0), 50.0)
-	var opponent_population := minf(100.0, _number_or(opponent_state.get("population", 0), 0.0) / 1000000.0)
-	var our_strength := float(total_soldiers) / 1000.0 * 2.0 + float(country_state.development) * 0.5 + float(country_state.stability) * 0.2
-	var opponent_army_size := _number_or(opponent_state.get("army_size", 1000), 1000.0)
-	var opponent_strength := opponent_army_size / 1000.0 * 1.8 + opponent_economy * 0.25 + opponent_stability * 0.2 + opponent_population * 0.1
-	conflicts.append({
-		"country_id": country_id,
-		"country_name": str(relation.get("name", "Государство")),
-		"status": "active",
-		"score": 0.0,
-		"our_strength": our_strength,
-		"opponent_strength": opponent_strength,
-		"days": 0,
-		"next_capture_threshold": 25,
-		"captured_provinces": []
-	})
-	relation["relation"] = maxi(0, roundi(_number_or(relation.get("relation", 50), 50.0)) - 25)
-	relation["last_action"] = "Государственный конфликт"
-	relations[relation_index] = relation
-	_add_log("Начался абстрактный государственный конфликт с %s. Итог зависит от силы армий и устойчивости стран." % str(relation.get("name", "государством")))
-	state_changed.emit()
 
 func _process_conflicts() -> void:
 	for index in range(conflicts.size()):
@@ -1324,24 +1283,9 @@ func _capture_conflict_province(conflict: Dictionary, previous_owner_id: String,
 	return true
 
 func propose_peace(country_id: String) -> void:
-	for index in range(conflicts.size()):
-		var conflict: Dictionary = conflicts[index]
-		if str(conflict.get("country_id", "")) != country_id or str(conflict.get("status", "")) != "active":
-			continue
-		var relation_score := 50
-		for relation in relations:
-			if str(relation.get("id", "")) == country_id:
-				relation_score = roundi(_number_or(relation.get("relation", 50), 50.0))
-				break
-		var score := _number_or(conflict.get("score", 0.0), 0.0)
-		var acceptance := clampi(roundi(50.0 + score * 0.45 + float(relation_score - 50) * 0.2), 5, 95)
-		var roll := posmod(absi(hash(country_id + "peace" + str(current_turn))), 100)
-		if roll < acceptance:
-			_finish_conflict(index, true)
-		else:
-			_add_log("%s отклонило предложение о мире. Переговоры можно повторить позже." % str(conflict.get("country_name", "Государство")))
-			state_changed.emit()
-		return
+	if not Historical4X.offer_peace(country_id):
+		_add_log("Не удалось отправить предложение о мире.")
+		state_changed.emit()
 
 func _finish_conflict(index: int, treaty_signed: bool) -> void:
 	if index < 0 or index >= conflicts.size():
@@ -1378,58 +1322,21 @@ func get_city_defense(city_name: String) -> int:
 			fortifications += 1
 	return clampi(roundi(float(garrison) / 1000.0 * 2.0) + fortifications * 15, 0, 100)
 
-func recruit_army(city_name: String, soldiers: int) -> bool:
-	if country_state == null:
-		return false
-	var count := clampi(soldiers, 1000, 100000)
-	count = int(ceil(float(count) / 1000.0)) * 1000
-	var cost := float(count) / 1000.0 * 25.0
-	var city_building_list: Array = city_buildings.get(city_name, [])
-	for city_building in city_building_list:
-		if str(city_building.get("id", "")) == "barracks":
-			cost *= 0.85
-	if country_state.treasury < cost:
-		_add_log("Недостаточно средств для формирования армии.")
+func recruit_army(_city_name: String, _soldiers: int) -> bool:
+	# Compatibility wrapper: new recruitment always creates a province-based
+	# unit through the canonical 4X military system.
+	var result := Historical4X.recruit("infantry")
+	if result:
 		state_changed.emit()
-		return false
-	country_state.treasury -= cost
-	var army_name := "Армия %d" % next_army_id
-	armies.append({
-		"id": next_army_id,
-		"name": army_name,
-		"location": city_name,
-		"destination": "",
-		"soldiers": count,
-		"morale": 70,
-		"movement_days": 0
-	})
-	next_army_id += 1
-	_calculate_budget()
-	_add_log("%s сформирована в городе %s: %s военнослужащих." % [army_name, city_name, str(count)])
-	state_changed.emit()
-	return true
+	return result
 
 func move_army(army_id: int, destination: String) -> void:
-	for army in armies:
-		if int(army.get("id", -1)) != army_id:
-			continue
-		if destination.is_empty() or destination == str(army.get("location", "")):
-			return
-		army["destination"] = destination
-		army["movement_days"] = 3
-		_add_log("%s начала передислокацию: %s → %s (3 дня)." % [str(army.get("name", "Армия")), str(army.get("location", "")), destination])
+	if Historical4X.move_army(army_id, destination):
 		state_changed.emit()
-		return
 
 func disband_army(army_id: int) -> void:
-	for index in range(armies.size()):
-		if int(armies[index].get("id", -1)) == army_id:
-			var army_name := str(armies[index].get("name", "Армия"))
-			armies.remove_at(index)
-			_calculate_budget()
-			_add_log("Расформирована %s." % army_name)
-			state_changed.emit()
-			return
+	if Historical4X.disband_army(army_id):
+		state_changed.emit()
 
 func establish_trade(country_id: String) -> void:
 	for relation in relations:
