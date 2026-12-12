@@ -4,6 +4,7 @@ signal state_changed
 signal log_added(message: String)
 
 const COUNTRY_STATE_MODEL = preload("res://Scripts/country_state.gd")
+const SAVE_MIGRATOR = preload("res://Scripts/save_migrator.gd")
 const LEADERS_PATH := "res://Data/current_leaders.json"
 
 var country_state: CountryState
@@ -51,6 +52,11 @@ var research_progress: int = 0
 var completed_research: Array[String] = []
 var technologies: Array[Dictionary] = []
 var event_log: Array[String] = []
+
+# Canonical campaign model shared with the Historical4X systems facade.
+var campaign_state: Dictionary = {}
+var auto_turn_enabled: bool = false
+var auto_turn_speed: int = 1
 
 const SAVE_PATH := "user://global_strategy_save.json"
 
@@ -134,6 +140,14 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	_build_world_states()
 	_build_world_diplomacy()
 	Historical4X.start_campaign(country_state.country_id, country_profile)
+	campaign_state = Historical4X.state
+	current_turn = int(campaign_state.get("turn", 1))
+	current_year = int(campaign_state.get("year", 1936))
+	current_month = int(campaign_state.get("month", 1))
+	current_day = 1
+	days_elapsed = 0
+	auto_turn_enabled = false
+	auto_turn_speed = 1
 	_add_log("Начало нового государства: %s." % country_state.country_name)
 	state_changed.emit()
 
@@ -1420,107 +1434,42 @@ func start_research(technology_id: String) -> void:
 			state_changed.emit()
 			return
 
-	# One strategic turn represents one calendar day. Monthly systems settle every 30 days.
+	# Compatibility entry point: one strategic turn represents one calendar month.
 func advance_day() -> void:
-	if country_state == null:
-		return
-	current_day += 1
-	days_elapsed += 1
-	current_turn += 1
-	_process_construction_queue()
-	for army in armies:
-		var remaining := roundi(_number_or(army.get("movement_days", 0), 0.0))
-		if remaining > 0:
-			remaining -= 1
-			army["movement_days"] = remaining
-			if remaining == 0 and str(army.get("destination", "")) != "":
-				army["location"] = str(army.get("destination", ""))
-				army["destination"] = ""
-				_add_log("Армия %s прибыла в %s." % [str(army.get("name", "")), str(army.get("location", ""))])
-	if days_elapsed % 5 == 0:
-		_process_conflicts()
-	if current_day > 30:
-		current_day = 1
-		advance_month()
-	else:
-		state_changed.emit()
+	advance_turn()
 
-func advance_month() -> void:
-	if country_state == null:
+func advance_turn() -> void:
+	if country_state == null or campaign_state.is_empty():
 		return
-	# This is the monthly simulation pass, called once by advance_day()
-	# after day 30. The daily clock already advanced the turn and elapsed-day
-	# counters, so do not increment them a second time here.
-	_process_diplomatic_ai()
-	_calculate_budget()
-	var balance: float = monthly_income - monthly_expenses
-	if balance >= 0.0:
-		var surplus := balance
-		if public_debt > 0.0:
-			var repayment := minf(public_debt, surplus * 0.35)
-			public_debt -= repayment
-			surplus -= repayment
-		country_state.treasury += surplus
-	else:
-		var deficit := -balance
-		var available_cash := minf(country_state.treasury, deficit)
-		country_state.treasury -= available_cash
-		public_debt += deficit - available_cash
-	if education_budget >= 18 and current_month % 3 == 0:
-		country_state.development = mini(100, country_state.development + 1)
-	if healthcare_budget >= 18 and current_month % 3 == 0:
-		happiness = mini(100, happiness + 1)
-	if infrastructure_budget >= 18 and current_month % 4 == 0:
-		country_state.infrastructure = mini(100, country_state.infrastructure + 1)
-	if balance >= 0.0:
-		government_trust = mini(100, government_trust + 1)
-	else:
-		government_trust = maxi(0, government_trust - 2)
-		happiness = maxi(0, happiness - 1)
-	if tax_rate > 25:
-		happiness = maxi(0, happiness - 1)
-	elif tax_rate < 12:
-		happiness = mini(100, happiness + 1)
-	if country_state.stability < 40:
-		government_trust = maxi(0, government_trust - 1)
-	var monthly_growth_rate: float = 0.000025
-	if happiness >= 70:
-		monthly_growth_rate += 0.000025
-	elif happiness < 40:
-		monthly_growth_rate = -0.00001
-	if country_state.development >= 70:
-		monthly_growth_rate += 0.00001
-	var population_growth: int = roundi(country_state.population * monthly_growth_rate)
-	country_state.change_population(population_growth)
-	_redistribute_region_population()
-	var economic_growth := 0.015 + float(country_state.industry) * 0.00035 + float(country_state.development) * 0.0002
-	if happiness < 35:
-		economic_growth -= 0.025
-	if balance < 0.0:
-		economic_growth -= 0.01
-	country_state.apply_gdp_growth(economic_growth)
-	if country_state.unemployment_percent >= 0.0:
-		var employment_change := -0.03 if balance >= 0.0 and country_state.industry >= 45 else 0.04
-		country_state.unemployment_percent = clampf(country_state.unemployment_percent + employment_change, 0.5, 35.0)
-	_process_foreign_turn()
-	_advance_world_simulation()
-	_process_world_diplomacy()
-	_process_world_events()
-	_process_domestic_events()
+	if not str(campaign_state.get("outcome", "")).is_empty():
+		return
 	Historical4X.advance_month()
-	if active_research != "":
-		research_progress += 25
-		if research_progress >= 100:
-			_complete_research()
-	current_month += 1
-	if current_month > 12:
-		current_month = 1
-		current_year += 1
-	_add_log("Месячный баланс бюджета: %s%.1f млн игровых единиц." % [
-		"+" if balance >= 0.0 else "", balance
-	])
-	_calculate_budget()
+	campaign_state = Historical4X.state
+	current_turn = int(campaign_state.get("turn", current_turn + 1))
+	current_year = int(campaign_state.get("year", current_year))
+	current_month = int(campaign_state.get("month", current_month))
+	current_day = 1
+	days_elapsed = (current_turn - 1) * 30
+	_sync_legacy_snapshot_from_campaign()
+	_add_log("Завершён стратегический ход: %02d.%04d." % [current_month, current_year])
 	state_changed.emit()
+
+# Compatibility alias; all time progression goes through advance_turn().
+func advance_month() -> void:
+	advance_turn()
+
+func _sync_legacy_snapshot_from_campaign() -> void:
+	if country_state == null or campaign_state.is_empty():
+		return
+	var resources: Dictionary = campaign_state.get("resources", {})
+	country_state.treasury = float(resources.get("gold", country_state.treasury))
+	var population_millions := float(campaign_state.get("population", 0.0))
+	if population_millions > 0.0:
+		country_state.population = roundi(population_millions * 1000000.0)
+	country_state.stability = clampi(int(campaign_state.get("stability", country_state.stability)) * 20 + 50, 0, 100)
+	happiness = clampi(int(campaign_state.get("happiness", happiness)), 0, 100)
+	government_trust = clampi(int(campaign_state.get("government_trust", government_trust)), 0, 100)
+	_calculate_budget()
 
 func _process_domestic_events() -> void:
 	# A small, deterministic event system keeps each campaign reproducible.
@@ -1647,8 +1596,8 @@ func save_game() -> bool:
 	if country_state == null:
 		return false
 	var payload := {
-		"version": 2,
-		"campaign_4x": Historical4X.to_dictionary(),
+		"version": 3,
+		"campaign_state": campaign_state.duplicate(true),
 		"country_profile": country_profile.duplicate(true),
 		"country_profiles": country_profiles.duplicate(true),
 		"country_state": country_state.to_dictionary(),
@@ -1710,6 +1659,7 @@ func load_game() -> bool:
 	var parsed = JSON.parse_string(file.get_as_text())
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return false
+	parsed = SAVE_MIGRATOR.migrate(parsed)
 	var saved_profile = parsed.get("country_profile", {})
 	var saved_state = parsed.get("country_state", {})
 	if typeof(saved_profile) != TYPE_DICTIONARY or typeof(saved_state) != TYPE_DICTIONARY:
@@ -1828,16 +1778,18 @@ func load_game() -> bool:
 	for item in parsed.get("event_log", []):
 		event_log.append(str(item))
 	_calculate_budget()
-	var saved_campaign = parsed.get("campaign_4x", {})
+	var saved_campaign = parsed.get("campaign_state", {})
 	if typeof(saved_campaign) == TYPE_DICTIONARY and not saved_campaign.is_empty():
-		Historical4X.from_dictionary(saved_campaign)
+		Historical4X.from_dictionary({"initialized": true, "state": saved_campaign})
 	else:
 		Historical4X.start_campaign(country_state.country_id)
-		if roundi(_number_or(parsed.get("version", 1), 1.0)) < 2:
-			current_year = 1936
-			current_month = 1
-			current_day = 1
-			current_turn = 1
+	campaign_state = Historical4X.state
+	current_turn = int(campaign_state.get("turn", current_turn))
+	current_year = int(campaign_state.get("year", current_year))
+	current_month = int(campaign_state.get("month", current_month))
+	current_day = 1
+	days_elapsed = (current_turn - 1) * 30
+	_sync_legacy_snapshot_from_campaign()
 	state_changed.emit()
 	return true
 
