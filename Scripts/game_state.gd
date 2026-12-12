@@ -56,11 +56,34 @@ var next_army_id: int:
 	get: return int(campaign_state.get("next_army_id", 1))
 	set(value): campaign_state["next_army_id"] = maxi(1, value)
 var world_diplomacy: Dictionary:
-	get: return _legacy_dict("world_diplomacy")
-	set(value): _legacy_set("world_diplomacy", value)
+	get:
+		var result: Dictionary = {}
+		var player_id := str(campaign_state.get("player_id", ""))
+		for relation in relations:
+			var country_id := str(relation.get("id", ""))
+			if country_id.is_empty():
+				continue
+			result[player_id + "|" + country_id] = {
+				"a": player_id,
+				"b": country_id,
+				"relation": int(relation.get("trust", relation.get("relation", 50))),
+				"trade": bool(relation.get("trade", false)),
+				"alliance": str(relation.get("status", "peace")) == "alliance"
+			}
+		return result
+	set(_value):
+		pass
 var world_conflicts: Array[Dictionary]:
-	get: return _legacy_dict_array("world_conflicts")
-	set(value): _legacy_set("world_conflicts", value)
+	get:
+		var result: Array[Dictionary] = []
+		var player_id := str(campaign_state.get("player_id", ""))
+		for relation in relations:
+			if str(relation.get("status", "peace")) != "war":
+				continue
+			result.append({"a": player_id, "b": str(relation.get("id", "")), "status": "active", "score": float(relation.get("war_score", 0.0))})
+		return result
+	set(_value):
+		pass
 
 var tax_rate: int:
 	get: return roundi(float(campaign_state.get("tax_rate", 15)))
@@ -303,8 +326,6 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	armies.clear()
 	next_army_id = 1
 	conflicts.clear()
-	world_diplomacy.clear()
-	world_conflicts.clear()
 	tax_rate = 15
 	happiness = 62
 	government_trust = 55
@@ -333,7 +354,6 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	_calculate_budget()
 	_build_relations()
 	_build_world_states()
-	_build_world_diplomacy()
 	Historical4X.start_campaign(country_state.country_id, country_profile)
 	current_turn = int(campaign_state.get("turn", 1))
 	current_year = int(campaign_state.get("year", 1936))
@@ -438,35 +458,6 @@ func get_world_state_for_map_name(map_name: String) -> Dictionary:
 		if typeof(state_value) == TYPE_DICTIONARY and str(state_value.get("map_name", "")) == map_name:
 			return state_value
 	return {}
-
-func _build_world_diplomacy() -> void:
-	world_diplomacy.clear()
-	var known_ids: Dictionary = {}
-	for profile_value in country_profiles:
-		if typeof(profile_value) == TYPE_DICTIONARY:
-			var profile: Dictionary = profile_value
-			known_ids[str(profile.get("id", ""))] = true
-	for profile_value in country_profiles:
-		if typeof(profile_value) != TYPE_DICTIONARY:
-			continue
-		var profile: Dictionary = profile_value
-		var country_id := str(profile.get("id", ""))
-		var neighbors: Array = profile.get("neighbors", [])
-		for neighbor_value in neighbors:
-			var neighbor_id := str(neighbor_value)
-			if neighbor_id.is_empty() or not known_ids.has(neighbor_id) or neighbor_id == country_id:
-				continue
-			var first_id := country_id if country_id < neighbor_id else neighbor_id
-			var second_id := neighbor_id if country_id < neighbor_id else country_id
-			var pair_key := first_id + "|" + second_id
-			if not world_diplomacy.has(pair_key):
-				world_diplomacy[pair_key] = {
-					"a": first_id,
-					"b": second_id,
-					"relation": 50,
-					"trade": false,
-					"alliance": false
-				}
 
 func _apply_pending_conquests(country_id: String) -> void:
 	var state: Dictionary = world_states.get(country_id, {})
