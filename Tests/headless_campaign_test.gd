@@ -1,5 +1,7 @@
 extends Node
 
+const MIGRATOR = preload("res://Scripts/save_migrator.gd")
+
 func _ready() -> void:
 	call_deferred("_run")
 
@@ -31,6 +33,69 @@ func _run() -> void:
 	if game_state.campaign_state.get("provinces", []).is_empty():
 		_fail("Scenario provinces did not load")
 		return
+	if not game_state.campaign_state.has("legacy"):
+		_fail("Legacy UI state was not namespaced under canonical campaign")
+		return
+
+	print("TEST: single-source aliases")
+	game_state.campaign_state["shared_probe"] = "visible"
+	if str(historical.state.get("shared_probe", "")) != "visible":
+		_fail("Historical4X is not reading the same campaign Dictionary")
+		return
+	game_state.campaign_state.erase("shared_probe")
+	var initial_gold := float(game_state.campaign_state.get("resources", {}).get("gold", 0.0))
+	game_state.country_state.treasury = initial_gold + 1.0
+	if not is_equal_approx(float(game_state.campaign_state.get("resources", {}).get("gold", 0.0)), initial_gold + 1.0):
+		_fail("CountryState treasury is not backed by campaign resources")
+		return
+	game_state.country_state.treasury = initial_gold
+	game_state.auto_turn_speed = 5
+	game_state.auto_turn_enabled = true
+	if int(game_state.campaign_state.get("auto_turn_speed", 0)) != 5 or not bool(game_state.campaign_state.get("auto_turn_enabled", false)):
+		_fail("Auto-turn settings are not stored in canonical campaign")
+		return
+	game_state.auto_turn_enabled = false
+
+	print("TEST: migrate legacy v3 save")
+	var legacy_save := {
+		"version": 3,
+		"current_turn": 4,
+		"current_year": 1936,
+		"current_month": 4,
+		"country_profile": profile,
+		"country_state": {
+			"id": "DEU", "name": "Germany", "population": 83000000,
+			"area_km2": 357000, "development": 60, "industry": 55,
+			"agriculture": 45, "infrastructure": 50, "stability": 62,
+			"treasury": 125.0, "resources": []
+		},
+		"armies": [{"id": 7, "name": "1-я армия", "location": "Berlin", "soldiers": 3000, "morale": 65}],
+		"relations": [{"id": "FRA", "name": "France", "map_name": "France", "relation": 70, "trade": true}],
+		"campaign_state": {
+			"turn": 4, "year": 1936, "month": 4, "player_id": "DEU", "player_name": "Germany",
+			"resources": {"gold": 80.0, "food": 40.0, "materials": 20.0},
+			"provinces": [{"id": "P01", "name": "Berlin", "owner": "DEU", "capital": true}],
+			"relations": [{"id": "FRA", "name": "France", "status": "peace", "trust": 50}],
+			"armies": []
+		}
+	}
+	var migrated: Dictionary = MIGRATOR.migrate(legacy_save)
+	var migrated_state: Dictionary = migrated.get("campaign_state", {})
+	if int(migrated.get("version", 0)) != MIGRATOR.CURRENT_VERSION:
+		_fail("Legacy save version was not upgraded")
+		return
+	if str(migrated_state.get("legacy", {}).get("country_profile", {}).get("id", "")) != "DEU":
+		_fail("Legacy country profile was lost during migration")
+		return
+	if migrated_state.get("armies", []).is_empty() or str(migrated_state["armies"][0].get("location", "")) != "P01":
+		_fail("Legacy city army was not converted to a province army")
+		return
+	if migrated_state.get("legacy", {}).has("armies"):
+		_fail("A second legacy army collection remains after migration")
+		return
+	if migrated_state.get("legacy", {}).get("legacy_relations", []).is_empty():
+		_fail("Legacy diplomatic fields were not preserved for relation merge")
+		return
 
 	print("TEST: advance 12 monthly turns")
 	var initial_turn := int(game_state.campaign_state.get("turn", 0))
@@ -42,15 +107,27 @@ func _run() -> void:
 	if int(game_state.current_day) != 1:
 		_fail("Strategic clock must not simulate individual days")
 		return
+	if game_state.current_turn != int(game_state.campaign_state.get("turn", 0)):
+		_fail("Legacy clock property is not an alias of the canonical turn")
+		return
 
-	print("TEST: save and reload")
+	print("TEST: save and reload canonical payload")
 	if not game_state.save_game():
 		_fail("Save failed")
 		return
+	var save_file := FileAccess.open("user://global_strategy_save.json", FileAccess.READ)
+	if save_file == null:
+		_fail("Save file was not created")
+		return
+	var saved_payload = JSON.parse_string(save_file.get_as_text())
+	if typeof(saved_payload) != TYPE_DICTIONARY or int(saved_payload.get("version", 0)) != 4:
+		_fail("Save payload is not version 4")
+		return
+	if saved_payload.has("country_state") or saved_payload.has("armies") or saved_payload.has("relations"):
+		_fail("Save payload still contains parallel top-level legacy state")
+		return
 	var saved_turn := int(game_state.campaign_state.get("turn", 0))
-	# Mutate without emitting state_changed, so autosave cannot overwrite the checkpoint.
 	game_state.campaign_state["turn"] = saved_turn + 1
-	game_state.current_turn = saved_turn + 1
 	if not game_state.load_game():
 		_fail("Load failed")
 		return
@@ -59,6 +136,13 @@ func _run() -> void:
 		return
 	if game_state.campaign_state != historical.state:
 		_fail("GameState and Historical4X do not share the canonical state")
+		return
+	var restored_gold := float(game_state.campaign_state.get("resources", {}).get("gold", 0.0))
+	if not is_equal_approx(game_state.country_state.treasury, restored_gold):
+		_fail("CountryState view was not rebound after loading")
+		return
+	if game_state.relations.size() != game_state.campaign_state.get("relations", []).size():
+		_fail("Legacy diplomacy UI is not using the canonical relation array")
 		return
 
 	print("HEADLESS CAMPAIGN TESTS: PASS")
