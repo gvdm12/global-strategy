@@ -89,6 +89,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 				player_iso3 = str(profile_value.get("iso3", ""))
 				break
 	var scenario: Dictionary = data.get("scenario", {})
+	var is_new_scenario := str(GameState.campaign_state.get("scenario_id", "")) != str(scenario.get("id", ""))
 	var nations: Array = scenario.get("nations", [])
 	var player: Dictionary = {}
 	var relations: Array = []
@@ -158,6 +159,10 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		"version": 2,
 		"world_map_version": 1,
 		"scenario_id": str(scenario.get("id", "world_1936")),
+		"historical_accuracy": str(scenario.get("historical_accuracy", "unknown")),
+		"scenario_data_status": str(scenario.get("data_status", "unknown")),
+		"scenario_leaders": scenario.get("leaders", "unknown"),
+		"scenario_start_events": scenario.get("start_events", "unknown"),
 		"difficulty": GameState.pending_difficulty,
 		"historicity": GameState.pending_historicity,
 		"player_id": player_id,
@@ -186,7 +191,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		"building_upkeep": 0.0,
 		"provinces": WorldMapData.get_campaign_provinces(),
 		"relations": relations,
-		"world_news": [],
+		"world_news": scenario.get("start_events", []) if typeof(scenario.get("start_events", [])) == TYPE_ARRAY else [],
 		"armies": [],
 		"next_army_id": 1,
 		"active_technology": "",
@@ -263,6 +268,17 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 			var province: Dictionary = province_value
 			province["province_of"] = str(province.get("owner", ""))
 			province["original_owner"] = str(province.get("owner", ""))
+	if is_new_scenario and typeof(scenario.get("start_events", [])) == TYPE_ARRAY:
+		for start_event_value in scenario.get("start_events", []):
+			if typeof(start_event_value) != TYPE_DICTIONARY:
+				continue
+			var start_event: Dictionary = start_event_value
+			var event_date := str(start_event.get("date", ""))
+			var event_title := str(start_event.get("title", "Историческое событие"))
+			var event_description := str(start_event.get("description", ""))
+			GameState.event_log.append("%s — %s: %s" % [event_date, event_title, event_description])
+		while GameState.event_log.size() > 250:
+			GameState.event_log.pop_back()
 	state["player_capital_id"] = ""
 	for province_value in state.get("provinces", []):
 		if typeof(province_value) == TYPE_DICTIONARY:
