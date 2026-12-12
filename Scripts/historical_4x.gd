@@ -42,12 +42,21 @@ func _load_json(path: String) -> Dictionary:
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
 	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
 
+func _scenario_path() -> String:
+	match GameState.pending_scenario_id:
+		"world_1914":
+			return "res://Data/4x/scenario_1914.json"
+		"world_2025":
+			return "res://Data/4x/scenario_2025.json"
+		_:
+			return SCENARIO_PATH
+
 func _load_data() -> void:
 	var events: Array = _load_json(EVENT_PATH).get("events", [])
 	var conditional_events: Array = _load_json(CONDITIONAL_EVENT_PATH).get("events", [])
 	events.append_array(conditional_events)
 	data = {
-		"scenario": _load_json(SCENARIO_PATH),
+		"scenario": _load_json(_scenario_path()),
 		"technologies": _load_json(TECH_PATH).get("technologies", []),
 		"laws": _load_json(LAW_PATH).get("laws", []),
 		"events": events,
@@ -136,6 +145,8 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		"version": 2,
 		"world_map_version": 1,
 		"scenario_id": str(scenario.get("id", "world_1936")),
+		"difficulty": GameState.pending_difficulty,
+		"historicity": GameState.pending_historicity,
 		"player_id": player_id,
 		"player_name": str(player.get("name", player_id)),
 		"capital": str(player.get("capital", "Столица")),
