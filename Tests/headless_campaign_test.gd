@@ -48,7 +48,9 @@ func _run() -> void:
 		_fail("Save failed")
 		return
 	var saved_turn := int(game_state.campaign_state.get("turn", 0))
-	game_state.advance_turn()
+	# Mutate without emitting state_changed, so autosave cannot overwrite the checkpoint.
+	game_state.campaign_state["turn"] = saved_turn + 1
+	game_state.current_turn = saved_turn + 1
 	if not game_state.load_game():
 		_fail("Load failed")
 		return
