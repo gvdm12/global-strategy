@@ -252,7 +252,7 @@ func _build_historical_4x() -> void:
 				var occupied: Dictionary = occupied_value
 				if str(occupied.get("owner", "")) == target_id and str(occupied.get("occupied_by", "")) == str(campaign.get("player_id", "")):
 					peace_select.add_item(str(occupied.get("name", occupied.get("id", "Провинция"))))
-							occupied_ids.append(str(occupied.get("id", "")))
+					occupied_ids.append(str(occupied.get("id", "")))
 			diplomacy.add_child(peace_select)
 			var peace_button := _button("ПРЕДЛОЖИТЬ МИР • ВЫБРАННЫЕ ПРОВИНЦИИ: " + relation_name)
 			peace_button.disabled = occupied_ids.is_empty()
