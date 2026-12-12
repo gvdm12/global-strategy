@@ -74,7 +74,6 @@ static func _migrate_world_provinces(campaign: Dictionary) -> void:
 		province["population"] = float(province.get("population_millions", 0.0))
 		province.erase("polygon")
 		province.erase("population_millions")
-		province.erase("center")
 		province["buildings"] = province.get("buildings", []).duplicate(true)
 		migrated_provinces.append(province)
 	var old_id_to_new_id: Dictionary = {}
