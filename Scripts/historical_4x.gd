@@ -318,6 +318,9 @@ func _check_outcome() -> void:
 				state["outcome"] = "defeat"
 				return
 
+func building_catalog() -> Dictionary:
+	return ECONOMY_SCRIPT.building_catalog()
+
 func queue_construction(province_id: String, building_id: String) -> bool:
 	if not initialized:
 		return false
