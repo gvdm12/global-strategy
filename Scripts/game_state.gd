@@ -459,9 +459,10 @@ func _build_world_states() -> void:
 func _sync_player_world_state() -> void:
 	if country_state == null:
 		return
-	var player_army_size := 0
+	var player_army_strength := 0.0
 	for army in armies:
-		player_army_size += roundi(_number_or(army.get("soldiers", 0), 0.0))
+		if str(army.get("owner", country_state.country_id)) == country_state.country_id:
+			player_army_strength += float(army.get("strength", 0.0))
 	world_states[country_state.country_id] = {
 		"id": country_state.country_id,
 		"name": country_state.country_name,
@@ -473,10 +474,27 @@ func _sync_player_world_state() -> void:
 		"happiness": happiness,
 		"economy_index": clampf(float(country_state.development) * 0.45 + float(country_state.industry) * 0.55, 1.0, 100.0),
 		"treasury": country_state.treasury,
-		"army_size": player_army_size,
+		"army_size": roundi(player_army_strength * 1000.0),
 		"army_readiness": 70
 	}
-
+	for relation in relations:
+		var country_id := str(relation.get("id", ""))
+		if country_id.is_empty():
+			continue
+		var foreign: Dictionary = world_states.get(country_id, {})
+		if foreign.is_empty():
+			foreign = {"id":country_id,"name":str(relation.get("name", country_id)),"map_name":str(relation.get("map_name", ""))}
+		var industry := float(relation.get("ai_industry", foreign.get("industry", 40.0)))
+		var treasury := float(relation.get("ai_treasury", foreign.get("treasury", 20.0)))
+		var unrest := float(relation.get("ai_unrest", 35.0))
+		foreign["industry"] = industry
+		foreign["stability"] = clampi(roundi(100.0 - unrest), 0, 100)
+		foreign["happiness"] = clampi(roundi(float(relation.get("ai_happiness", 65.0))), 0, 100)
+		foreign["treasury"] = treasury
+		foreign["economy_index"] = clampf(industry * 0.65 + float(relation.get("ai_food", 35.0)) * 0.35, 1.0, 100.0)
+		foreign["army_size"] = roundi(float(relation.get("power", 40.0)) * 1000.0)
+		foreign["army_readiness"] = 65
+		world_states[country_id] = foreign
 func get_world_state_for_map_name(map_name: String) -> Dictionary:
 	for state_value in world_states.values():
 		if typeof(state_value) == TYPE_DICTIONARY and str(state_value.get("map_name", "")) == map_name:
@@ -1020,6 +1038,7 @@ func _sync_legacy_snapshot_from_campaign() -> void:
 	# Keep only presentation aggregates derived from the canonical economy.
 	happiness = clampi(int(campaign_state.get("happiness", happiness)), 0, 100)
 	government_trust = clampi(int(campaign_state.get("government_trust", government_trust)), 0, 100)
+	_sync_player_world_state()
 	_calculate_budget()
 
 func list_scenarios() -> Array[String]:
