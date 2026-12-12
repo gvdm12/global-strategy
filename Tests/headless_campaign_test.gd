@@ -159,9 +159,11 @@ func _run() -> void:
 	game_state.relations.pop_back()
 
 	print("TEST: advance 12 monthly turns")
+	print("TURN DEBUG BEFORE: turn=", int(game_state.campaign_state.get("turn", 0)), " owned=", int(game_state.campaign_state.get("owned_provinces", 0)), " prestige=", int(game_state.campaign_state.get("prestige", 0)), " gold=", float(game_state.campaign_state.get("resources", {}).get("gold", 0.0)), " outcome=", str(game_state.campaign_state.get("outcome", "")))
 	var initial_turn := int(game_state.campaign_state.get("turn", 0))
 	for _index in range(12):
 		game_state.advance_turn()
+	print("TURN DEBUG AFTER: turn=", int(game_state.campaign_state.get("turn", 0)), " owned=", int(game_state.campaign_state.get("owned_provinces", 0)), " prestige=", int(game_state.campaign_state.get("prestige", 0)), " gold=", float(game_state.campaign_state.get("resources", {}).get("gold", 0.0)), " outcome=", str(game_state.campaign_state.get("outcome", "")), " bankruptcy=", int(game_state.campaign_state.get("bankruptcy_months", 0)))
 	if int(game_state.campaign_state.get("turn", 0)) != initial_turn + 12:
 		_fail("12 strategic turns did not advance")
 		return
