@@ -356,6 +356,10 @@ func get_campaign_provinces() -> Array[Dictionary]:
 	for source in provinces:
 		var province: Dictionary = source.duplicate(true)
 		var owner_id := str(province.get("owner", province.get("country", "")))
+		province.erase("points")
+		province.erase("bounds")
+		province.erase("center_point")
+		province.erase("polygon")
 		province["province_of"] = owner_id
 		province["original_owner"] = owner_id
 		province["owner"] = owner_id
