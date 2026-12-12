@@ -69,6 +69,8 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 	var country_seed: Dictionary = GameState.country_state.to_dictionary() if GameState.country_state != null else {}
 	if data.is_empty():
 		_load_data()
+	else:
+		data["scenario"] = _load_json(_scenario_path())
 	WorldMapData.ensure_loaded()
 	var player_iso3 := str(selected_profile.get("iso3", ""))
 	if player_iso3.is_empty():
