@@ -11,6 +11,7 @@ func _build_historical_4x() -> void:
 	overview.add_child(_label("%s  •  ЭПОХА: %s" % [str(campaign.get("player_name", "")), era_name], 12, "#e8d5a5"))
 	overview.add_child(_label("Провинции: %d / %d   •   Стабильность: %+d   •   Престиж: %d" % [int(campaign.get("owned_provinces", 0)), campaign.get("provinces", []).size(), int(campaign.get("stability", 0)), int(campaign.get("prestige", 0))], 11, "#d5d9cd"))
 	overview.add_child(_label("Золото: %.1f   •   Продовольствие: %.1f   •   Материалы: %.1f   •   Наука: %.1f" % [float(resources.get("gold", 0.0)), float(resources.get("food", 0.0)), float(resources.get("materials", 0.0)), float(campaign.get("science", 0.0))], 10, "#c7d0c8"))
+	overview.add_child(_label("Долг: %.1f золота • Очки дипломатии: %d • Недовольство: %.0f/100" % [float(campaign.get("debt", 0.0)), int(campaign.get("diplomacy_points", 0)), float(campaign.get("national_unrest", 0.0))], 10, "#d9c58f"))
 	var economy: Dictionary = campaign.get("last_economy", {})
 	overview.add_child(_label("Последний баланс: %+.1f  •  Доход: %.1f  •  Содержание: %.1f" % [float(economy.get("balance", 0.0)), float(economy.get("income", 0.0)), float(economy.get("upkeep", 0.0))], 10, "#c7d0c8"))
 	var military_report := str(campaign.get("last_military_report", ""))
@@ -77,6 +78,16 @@ func _build_historical_4x() -> void:
 		economy_controls.add_child(budget_row)
 	economy_controls.add_child(_label("Производство за месяц: продовольствие %.1f • материалы %.1f • нефть %.1f • уголь %.1f" % [float(last_economy.get("food_produced", 0.0)), float(last_economy.get("materials_produced", 0.0)), float(last_economy.get("oil_produced", 0.0)), float(last_economy.get("coal_produced", 0.0))], 10, "#aebfbd"))
 	economy_controls.add_child(_label("Потребление продовольствия: %.1f • содержание армии: %.1f" % [float(last_economy.get("food_consumed", 0.0)), float(last_economy.get("army_upkeep", 0.0))], 10, "#aebfbd"))
+	economy_controls.add_child(_label("Государственный долг: %.1f • ежемесячные проценты: %.2f" % [float(campaign.get("debt", 0.0)), float(last_economy.get("debt_interest", 0.0))], 10, "#e5a078"))
+	var loan_row := HBoxContainer.new()
+	var loan_button := _button("ВЗЯТЬ ЗАЁМ +50")
+	loan_button.pressed.connect(func(): Historical4X.take_loan(50.0))
+	loan_row.add_child(loan_button)
+	var repay_button := _button("ПОГАСИТЬ 50")
+	repay_button.disabled = float(campaign.get("debt", 0.0)) <= 0.0 or float(resources.get("gold", 0.0)) <= 0.0
+	repay_button.pressed.connect(func(): Historical4X.repay_debt(50.0))
+	loan_row.add_child(repay_button)
+	economy_controls.add_child(loan_row)
 	var research := _card("ТЕХНОЛОГИИ")
 	var active_tech := str(campaign.get("active_technology", ""))
 	research.add_child(_label("Текущее исследование: %s  •  %.1f очков" % [active_tech if not active_tech.is_empty() else "не выбрано", float(campaign.get("research_progress", 0.0))], 10, "#c7d0c8"))
@@ -111,7 +122,7 @@ func _build_historical_4x() -> void:
 		law_button.pressed.connect(_toggle_4x_law.bind(law_id))
 		politics.add_child(law_button)
 		law_count += 1
-	var diplomacy := _card("ДИПЛОМАТИЯ")
+	var diplomacy := _card("ДИПЛОМАТИЯ • ОЧКИ: %d" % int(campaign.get("diplomacy_points", 0)))
 	for relation in campaign.get("relations", []):
 		if typeof(relation) != TYPE_DICTIONARY:
 			continue
@@ -184,6 +195,14 @@ func _build_historical_4x() -> void:
 				_claim_4x_territory(target_id, str(claim_select.get_item_metadata(claim_select.selected)))
 		)
 		diplomacy.add_child(claim_button)
+		var justify_button := _button("ОБОСНОВАТЬ ВОЙНУ • 8 ОЧКОВ: " + relation_name)
+		justify_button.disabled = claim_count == 0 or int(campaign.get("diplomacy_points", 0)) < 8 or str(relation.get("status", "peace")) in ["war", "alliance", "vassal"]
+		justify_button.pressed.connect(func():
+			if claim_select.selected >= 0:
+				Historical4X.justify_war(target_id, "territorial_claim", str(claim_select.get_item_metadata(claim_select.selected)))
+				_refresh_4x_page()
+		)
+		diplomacy.add_child(justify_button)
 		var trade_button := _button("Торговое соглашение: " + relation_name)
 		trade_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "trade"))
 		diplomacy.add_child(trade_button)
@@ -203,12 +222,24 @@ func _build_historical_4x() -> void:
 		access_button.disabled = bool(relation.get("military_access", false)) or int(relation.get("trust", 50)) < 55 or str(relation.get("status", "peace")) == "war"
 		access_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "access"))
 		diplomacy.add_child(access_button)
+		var tribute_button := _button("ПОТРЕБОВАТЬ ДАНЬ • 4 ОЧКА: " + relation_name)
+		tribute_button.disabled = int(campaign.get("diplomacy_points", 0)) < 4 or str(relation.get("status", "peace")) == "war" or float(relation.get("ai_treasury", 0.0)) < 8.0
+		tribute_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "tribute"))
+		diplomacy.add_child(tribute_button)
+		var vassal_button := _button("ПРЕДЛОЖИТЬ ВАССАЛИТЕТ • 10 ОЧКОВ: " + relation_name)
+		vassal_button.disabled = int(campaign.get("diplomacy_points", 0)) < 10 or int(relation.get("trust", 50)) < 78 or str(relation.get("status", "peace")) in ["war", "alliance", "vassal"]
+		vassal_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "vassal"))
+		diplomacy.add_child(vassal_button)
 		var aid_button := _button("Отправить помощь (8 золота): " + relation_name)
 		aid_button.disabled = float(resources.get("gold", 0.0)) < 8.0 or str(relation.get("status", "peace")) == "war"
 		aid_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "aid"))
 		diplomacy.add_child(aid_button)
-		var war_button := _button("Объявить войну: " + relation_name)
-		war_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "war"))
+		var war_button := _button("ОБЪЯВИТЬ ВОЙНУ • 3 ОЧКА: " + relation_name)
+		war_button.disabled = int(campaign.get("diplomacy_points", 0)) < 3 or str(relation.get("casus_belli", {})).is_empty() or str(relation.get("status", "peace")) in ["war", "alliance", "vassal"]
+		war_button.pressed.connect(func():
+			Historical4X.declare_war(target_id)
+			_refresh_4x_page()
+		)
 		diplomacy.add_child(war_button)
 		if str(relation.get("status", "peace")) == "war":
 			var peace_button := _button("Переговоры о мире и территориях: " + relation_name)
@@ -299,6 +330,26 @@ func _build_historical_4x() -> void:
 				_move_4x_army(army_id, str(target_select.get_item_metadata(target_select.selected)))
 		)
 		army_row.add_child(move_button)
+		if str(army_data.get("owner", campaign.get("player_id", ""))) == str(campaign.get("player_id", "")):
+			var merge_select := OptionButton.new()
+			var merge_ids: Array[int] = []
+			for other_value in campaign_armies:
+				if typeof(other_value) != TYPE_DICTIONARY:
+					continue
+				var other: Dictionary = other_value
+				if int(other.get("id", -1)) == army_id or str(other.get("owner", "")) != str(campaign.get("player_id", "")) or str(other.get("location", "")) != location_id or not str(other.get("destination", "")).is_empty():
+					continue
+				merge_select.add_item(str(other.get("name", "Армия")) + " • #" + str(other.get("id", -1)))
+				merge_ids.append(int(other.get("id", -1)))
+			army_row.add_child(merge_select)
+			var merge_button := _button("ОБЪЕДИНИТЬ СТЕКИ")
+			merge_button.disabled = merge_ids.is_empty() or not str(army_data.get("destination", "")).is_empty()
+			merge_button.pressed.connect(func():
+				if merge_select.selected >= 0 and merge_select.selected < merge_ids.size():
+					Historical4X.merge_armies(army_id, merge_ids[merge_select.selected])
+					_refresh_4x_page()
+			)
+			army_row.add_child(merge_button)
 		var movement_status := str(army_data.get("destination", ""))
 		if not movement_status.is_empty():
 			army_row.add_child(_label("Приказано следовать в провинцию: " + movement_status, 10, "#d9c58f"))
@@ -505,3 +556,4 @@ func _build_historical_4x() -> void:
 	if not outcome.is_empty():
 		var outcome_card := _card("РЕЗУЛЬТАТ КАМПАНИИ")
 		outcome_card.add_child(_label("Победа!" if outcome == "victory" else "Поражение. Кампания завершена.", 13, "#e8d5a5"))
+		outcome_card.add_child(_label(Historical4X.outcome_description(), 11, "#d5d9cd"))
