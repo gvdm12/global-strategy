@@ -1071,17 +1071,16 @@ func save_scenario(name: String, year: int, month: int, day: int) -> bool:
 		return false
 	current_year = clampi(year, 1, 9999)
 	current_month = clampi(month, 1, 12)
-	current_day = clampi(day, 1, 30)
+	current_day = 1
+	campaign_state["scenario_name"] = scenario_name
+	campaign_state["scenario_date"] = "%04d-%02d-%02d" % [current_year, current_month, current_day]
 	_add_log("Сценарий сохранён: %s." % scenario_name)
-	save_game()
+	if not save_game():
+		return false
 	var payload_file := FileAccess.open(SAVE_PATH, FileAccess.READ)
 	if payload_file == null:
 		return false
-	var payload = JSON.parse_string(payload_file.get_as_text())
-	if typeof(payload) != TYPE_DICTIONARY:
-		return false
-	payload["scenario_name"] = scenario_name
-	payload["scenario_date"] = "%04d-%02d-%02d" % [current_year, current_month, current_day]
+	var payload := payload_file.get_as_text()
 	var root := DirAccess.open("user://")
 	if root == null:
 		return false
@@ -1089,7 +1088,7 @@ func save_scenario(name: String, year: int, month: int, day: int) -> bool:
 	var output := FileAccess.open("user://scenarios/%s.json" % safe_name, FileAccess.WRITE)
 	if output == null:
 		return false
-	output.store_string(JSON.stringify(payload))
+	output.store_string(payload)
 	state_changed.emit()
 	return true
 
@@ -1104,7 +1103,7 @@ func load_scenario(file_name: String) -> bool:
 		return false
 	var content := input.get_as_text()
 	var payload = JSON.parse_string(content)
-	if typeof(payload) != TYPE_DICTIONARY or not payload.has("country_state"):
+	if typeof(payload) != TYPE_DICTIONARY or (not payload.has("campaign_state") and not payload.has("country_state")):
 		return false
 	var output := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if output == null:
