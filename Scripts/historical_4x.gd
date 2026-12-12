@@ -76,7 +76,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		var nation_iso3 := str(nation.get("id", ""))
 		var nation_profile: Dictionary = {}
 		for profile_value in WorldMapData.country_profiles:
-			if str(profile_value.get("iso3", "")) == nation_iso3:
+			if str(profile_value.get("iso3", "")) == nation_iso3 or (nation_iso3 == "SOV" and str(profile_value.get("iso3", "")) == "RUS"):
 				nation_profile = profile_value
 				break
 		if nation_iso3 == player_iso3 or (nation_iso3 == "SOV" and player_iso3 == "RUS") or nation_iso3 == player_id:
