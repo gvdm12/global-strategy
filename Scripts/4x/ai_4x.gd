@@ -628,6 +628,7 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 		if typeof(pair_value) == TYPE_DICTIONARY and str(pair_value.get("status", "peace")) == "war":
 			active_wars[str(pair_value.get("a", ""))] = int(active_wars.get(str(pair_value.get("a", "")), 0)) + 1
 			active_wars[str(pair_value.get("b", ""))] = int(active_wars.get(str(pair_value.get("b", "")), 0)) + 1
+	var wars_started_this_turn := 0
 	for pair_index in range(ai_pairs.size()):
 		if typeof(ai_pairs[pair_index]) != TYPE_DICTIONARY:
 			continue
@@ -750,14 +751,14 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 						can_start = false
 				elif defender_relation.is_empty():
 					can_start = false
-				if can_start:
-					var chance := 13 if difficulty == "hard" else (5 if difficulty == "normal" else 1)
+				if can_start and wars_started_this_turn < 1 and turn % 3 == 0:
+					var chance := 9 if difficulty == "hard" else (3 if difficulty == "normal" else 1)
 					if attacker_personality == "aggressor":
-						chance += 9
+						chance += 6
 					if trust < 35:
-						chance += 5
-					if common_threat:
 						chance += 3
+					if common_threat:
+						chance += 2
 					if _seeded_roll(attacker, turn, "declare:" + defender, seed) < chance:
 						pair["status"] = "war"
 						pair["alliance"] = false
@@ -767,6 +768,7 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 						active_wars[attacker] = attacker_wars + 1
 						active_wars[defender] = defender_wars + 1
 						metrics["wars_started"] = int(metrics.get("wars_started", 0)) + 1
+						wars_started_this_turn += 1
 						_join_allied_wars(ai_pairs, attacker, defender, turn, player_id)
 						_add_ai_news(state, "Началась война", "%s объявило войну государству %s." % [_country_name(attacker_relation, attacker), _country_name(defender_relation, defender)])
 						if defender == player_id and relation_by_id.has(attacker):
