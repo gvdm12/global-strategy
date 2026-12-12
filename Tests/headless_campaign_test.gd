@@ -179,8 +179,8 @@ func _run() -> void:
 		_fail("Save file was not created")
 		return
 	var saved_payload = JSON.parse_string(save_file.get_as_text())
-	if typeof(saved_payload) != TYPE_DICTIONARY or int(saved_payload.get("version", 0)) != 4:
-		_fail("Save payload is not version 4")
+	if typeof(saved_payload) != TYPE_DICTIONARY or int(saved_payload.get("version", 0)) != 5:
+		_fail("Save payload is not version 5")
 		return
 	if saved_payload.has("country_state") or saved_payload.has("armies") or saved_payload.has("relations"):
 		_fail("Save payload still contains parallel top-level legacy state")
