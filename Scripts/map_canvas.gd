@@ -48,6 +48,7 @@ var country_iso3_by_map_name: Dictionary = {}
 var country_area_by_map_name: Dictionary = {}
 var game_state: Node
 var selected_historical_province_id := ""
+var initialized_region_countries: Dictionary = {}
 
 
 func _number_or(value: Variant, fallback: float) -> float:
@@ -659,6 +660,26 @@ func reset_view() -> void:
 	map_offset = Vector2.ZERO
 	queue_redraw()
 
+func _emit_local_regions(country_name: String) -> void:
+	if country_name.is_empty() or initialized_region_countries.has(country_name):
+		return
+	var local_regions: Array = []
+	for province in WorldMapData.provinces:
+		if str(province.get("country_name", "")) != country_name:
+			continue
+		local_regions.append({
+			"id": str(province.get("id", "")),
+			"map_country": country_name,
+			"name": str(province.get("name", "Провинция")),
+			"type": "Стратегическая провинция",
+			"area_km2": _number_or(province.get("area_km2", 0.0)),
+			"polygons": [province.get("points", PackedVector2Array())],
+			"label_position": province.get("center_point", Vector2.ZERO)
+		})
+	if not local_regions.is_empty():
+		initialized_region_countries[country_name] = true
+		regions_loaded.emit(country_name, local_regions)
+
 func _select_country_at(mouse_position: Vector2) -> void:
 	var map_size := _get_map_size()
 	var map_scale := _get_base_map_scale() * zoom_level
@@ -672,6 +693,7 @@ func _select_country_at(mouse_position: Vector2) -> void:
 	if not province.is_empty():
 		selected_historical_province_id = str(province.get("id", ""))
 		selected_country = str(province.get("country_name", ""))
+		_emit_local_regions(selected_country)
 		historical_province_selected.emit(selected_historical_province_id, str(province.get("name", "Провинция")))
 		queue_redraw()
 		return
@@ -687,6 +709,7 @@ func _select_country_at(mouse_position: Vector2) -> void:
 			continue
 		if Geometry2D.is_point_in_polygon(geographic_point, country.get("points", PackedVector2Array())):
 			selected_country = str(country.get("name", ""))
+			_emit_local_regions(selected_country)
 			country_selected.emit(selected_country)
 			queue_redraw()
 			return
