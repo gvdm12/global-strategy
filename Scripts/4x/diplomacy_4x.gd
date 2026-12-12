@@ -75,6 +75,7 @@ static func act(state: Dictionary, target_id: String, action: String) -> bool:
 				if status == "war" or status == "alliance":
 					return false
 				relation["status"] = "war"
+				relation["war_initiated_by"] = "player"
 				relation["alliance"] = false
 				relation["war_started_turn"] = int(state.get("turn", 1))
 				relation["war_score"] = 0
@@ -122,6 +123,7 @@ static func act(state: Dictionary, target_id: String, action: String) -> bool:
 						relations[ally_index].erase("joined_war_side")
 				state["relations"] = relations
 				relation["status"] = "peace"
+				relation.erase("war_initiated_by")
 				relation["alliance"] = false
 				relation["peace_offer"] = false
 				relation["peace_terms"] = {"territories_transferred": occupied_count, "accepted_turn": int(state.get("turn", 1))}
