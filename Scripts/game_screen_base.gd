@@ -473,6 +473,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+func _select_map_mode(mode: String) -> void:
+	if map_view != null:
+		map_view.call("set_map_mode", mode)
+	for mode_button in map_mode_buttons:
+		mode_button.button_pressed = str(mode_button.get_meta("map_mode", "")) == mode
+
 func _show_campaign_outcome() -> void:
 	if outcome_dialog_shown or GameState.campaign_state.is_empty():
 		return
@@ -484,7 +490,8 @@ func _show_campaign_outcome() -> void:
 		turn_timer.stop()
 		GameState.auto_turn_enabled = false
 	var owned := int(GameState.campaign_state.get("owned_provinces", 0))
-	var armies := GameState.campaign_state.get("armies", []).size()
+	var armies_value: Variant = GameState.campaign_state.get("armies", [])
+	var armies: int = armies_value.size() if armies_value is Array else 0
 	var wars := 0
 	for relation_value in GameState.campaign_state.get("relations", []):
 		if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("status", "")) == "war":
