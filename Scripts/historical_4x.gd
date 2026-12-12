@@ -633,6 +633,7 @@ func from_dictionary(payload: Dictionary) -> void:
 	initialized = bool(payload.get("initialized", not saved_state.is_empty()))
 	state = saved_state.duplicate(true) if typeof(saved_state) == TYPE_DICTIONARY else {}
 	if initialized:
+		STAGE3_SCRIPT.initialize(state)
 		if data.is_empty():
 			_load_data()
 		state["political_legitimacy"] = float(state.get("political_legitimacy", 52.3))
