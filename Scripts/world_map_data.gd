@@ -528,4 +528,3 @@ func get_render_shapes(map_size: Vector2) -> Array[Dictionary]:
 			"color": country["color"]
 		})
 	return render_shapes_cache
-
