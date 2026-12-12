@@ -84,6 +84,21 @@ func _run() -> void:
 	if german_provinces < 10 or unknown_provinces < 1:
 		_fail("1914 ownership was not applied or unknown territories were not preserved")
 		return
+	GameState.pending_scenario_id = "world_2025"
+	var modern_profile := {
+		"id": "DE", "iso3": "DEU", "name": "Germany", "map_name": "Germany",
+		"capital": "Berlin", "population": 0, "area_km2": 0
+	}
+	game_state.start_new_game(modern_profile, [])
+	if int(game_state.campaign_state.get("year", 0)) != 2025:
+		_fail("2025 scenario did not initialize at the requested date")
+		return
+	if game_state.campaign_state.get("relations", []).size() < 150:
+		_fail("2025 scenario did not initialize its country roster")
+		return
+	if str(game_state.campaign_state.get("player_id", "")) != "DE":
+		_fail("2025 scenario did not preserve the current map owner ID")
+		return
 	GameState.pending_scenario_id = "world_1936"
 	historical._load_data()
 	print("TEST: start scenario")
