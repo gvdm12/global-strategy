@@ -213,7 +213,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		"last_unlock": "",
 		"bankruptcy_months": 0,
 		"outcome": "",
-		"difficulty": "normal",
+		"difficulty": GameState.pending_difficulty,
 		"military_power": float(player.get("power", 45)),
 		"sieges": []
 	}
