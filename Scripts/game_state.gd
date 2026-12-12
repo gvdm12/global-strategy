@@ -8,6 +8,10 @@ const SAVE_MIGRATOR = preload("res://Scripts/save_migrator.gd")
 const LEADERS_PATH := "res://Data/current_leaders.json"
 const SAVE_PATH := "user://global_strategy_save.json"
 
+var pending_scenario_id: String = "world_1936"
+var pending_difficulty: String = "normal"
+var pending_historicity: String = "historical"
+
 # The campaign dictionary is the only mutable game-state root. Historical4X
 # exposes this exact Dictionary; legacy UI fields below are views into it.
 var campaign_state: Dictionary = {}
@@ -996,6 +1000,9 @@ func advance_turn() -> void:
 	# Dictionary once; no daily or secondary monthly clock is advanced here.
 	Historical4X.advance_month()
 	_sync_legacy_snapshot_from_campaign()
+	var autosave_interval := maxi(1, int(campaign_state.get("autosave_interval_turns", 5)))
+	if current_turn % autosave_interval == 0:
+		save_game()
 	_add_log("Завершён стратегический ход: %02d.%04d." % [current_month, current_year])
 	state_changed.emit()
 
@@ -1115,6 +1122,10 @@ func load_game() -> bool:
 	if typeof(saved_campaign) != TYPE_DICTIONARY or saved_campaign.is_empty():
 		return false
 	campaign_state = saved_campaign.duplicate(true)
+	pending_scenario_id = str(campaign_state.get("scenario_id", "world_1936"))
+	pending_difficulty = str(campaign_state.get("difficulty", "normal"))
+	pending_historicity = str(campaign_state.get("historicity", "historical"))
+	Historical4X._load_data()
 	_country_state = COUNTRY_STATE_MODEL.new()
 	_country_state.bind_state(campaign_state)
 	if bool(parsed.get("campaign_initialized", campaign_state.get("campaign_initialized", false))):
@@ -1150,6 +1161,6 @@ func load_game() -> bool:
 
 func _add_log(message: String) -> void:
 	event_log.push_front(message)
-	while event_log.size() > 12:
+	while event_log.size() > 250:
 		event_log.pop_back()
 	log_added.emit(message)

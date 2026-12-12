@@ -239,8 +239,37 @@ func _on_country_selected(country_name: String) -> void:
 func _start_game() -> void:
 	if selected_country_profile.is_empty():
 		return
-	GameState.start_new_game(selected_country_profile, country_profiles)
-	get_tree().change_scene_to_file(GAME_SCENE)
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "НАСТРОЙКИ КАМПАНИИ"
+	dialog.dialog_text = "Выбери сложность ИИ и степень историчности."
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 10)
+	var difficulty_label := Label.new()
+	difficulty_label.text = "Сложность ИИ"
+	content.add_child(difficulty_label)
+	var difficulty := OptionButton.new()
+	difficulty.add_item("Лёгкая", 0)
+	difficulty.add_item("Нормальная", 1)
+	difficulty.add_item("Сложная", 2)
+	difficulty.select(1)
+	content.add_child(difficulty)
+	var history_label := Label.new()
+	history_label.text = "Историчность"
+	content.add_child(history_label)
+	var historicity := OptionButton.new()
+	historicity.add_item("Историческая", 0)
+	historicity.add_item("Свободная", 1)
+	historicity.select(0)
+	content.add_child(historicity)
+	dialog.add_child(content)
+	dialog.confirmed.connect(func():
+		GameState.pending_difficulty = ["easy", "normal", "hard"][difficulty.selected]
+		GameState.pending_historicity = ["historical", "sandbox"][historicity.selected]
+		GameState.start_new_game(selected_country_profile, country_profiles)
+		get_tree().change_scene_to_file(GAME_SCENE)
+	)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(520, 260))
 
 func _role_name(role: String) -> String:
 	match role:

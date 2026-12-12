@@ -45,6 +45,7 @@ var turn_timer: Timer
 var turn_speed := 1
 var auto_turn_button: Button
 var speed_button: Button
+var outcome_dialog_shown := false
 
 func _number_or(value: Variant, fallback: float) -> float:
 	var value_type := typeof(value)
@@ -67,6 +68,9 @@ func _ready() -> void:
 	_load_cities()
 	_build_interface()
 	_refresh_header()
+	if not GameState.state_changed.is_connected(_show_campaign_outcome):
+		GameState.state_changed.connect(_show_campaign_outcome)
+	_show_campaign_outcome()
 
 func _load_cities() -> void:
 	var capital := str(GameState.country_profile.get("capital", "Столица"))
@@ -183,7 +187,7 @@ func _build_interface() -> void:
 	navigation.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	navigation.add_theme_constant_override("separation", 5)
 	navigation_scroll.add_child(navigation)
-	for page in ["Обзор", "Рейтинг", "Политика", "Экономика", "Города", "Регионы", "Строительство", "Армия", "Дипломатия", "Исследования", "Историческая 4X", "Сценарии", "Руководство"]:
+	for page in ["Обзор", "Рейтинг", "Политика", "Экономика", "Города", "Регионы", "Строительство", "Армия", "Дипломатия", "Исследования", "Историческая 4X", "Сценарии", "Журнал событий", "Руководство"]:
 		var nav_button := _button(page)
 		nav_button.toggle_mode = true
 		nav_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -354,6 +358,8 @@ func _show_page(page: String) -> void:
 			_build_historical_4x()
 		"Сценарии":
 			_build_scenarios()
+		"Журнал событий":
+			_build_event_journal()
 		"Руководство":
 			_build_guide()
 	_style_page_controls(page_body)
@@ -411,3 +417,87 @@ func _style_page_controls(root: Node) -> void:
 			child.add_theme_stylebox_override("background", progress_bg)
 			child.add_theme_stylebox_override("fill", progress_fill)
 		_style_page_controls(child)
+
+
+func _build_event_journal() -> void:
+	page_body.add_child(_label("ХРОНИКА КАМПАНИИ", 13, "#d4bd86"))
+	var entries: Array = GameState.event_log
+	if entries.is_empty():
+		page_body.add_child(_label("Событий пока нет. Продвигай ход, чтобы пополнять хронику.", 11, "#a9b3ad"))
+		return
+	for index in range(entries.size()):
+		var entry := PanelContainer.new()
+		_apply_panel_style(entry, "#17262b", "#435653")
+		var text_label := _label("%03d  %s" % [entries.size() - index, str(entries[index])], 11, "#e9e1cf")
+		text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		entry.add_child(text_label)
+		page_body.add_child(entry)
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	match event.keycode:
+		KEY_SPACE:
+			if turn_timer != null:
+				if turn_timer.is_stopped():
+					_toggle_auto_turns()
+				else:
+					turn_timer.stop()
+					GameState.auto_turn_enabled = false
+					if auto_turn_button != null:
+						auto_turn_button.text = "▶ АВТО"
+			get_viewport().set_input_as_handled()
+		KEY_KP_ADD, KEY_EQUAL:
+			_cycle_turn_speed()
+			get_viewport().set_input_as_handled()
+		KEY_KP_SUBTRACT, KEY_MINUS:
+			_cycle_turn_speed()
+			_cycle_turn_speed()
+			_cycle_turn_speed()
+			_cycle_turn_speed()
+			get_viewport().set_input_as_handled()
+		KEY_1:
+			_select_map_mode("political")
+			get_viewport().set_input_as_handled()
+		KEY_2:
+			_select_map_mode("population")
+			get_viewport().set_input_as_handled()
+		KEY_3:
+			_select_map_mode("income")
+			get_viewport().set_input_as_handled()
+		KEY_4:
+			_select_map_mode("diplomacy")
+			get_viewport().set_input_as_handled()
+		KEY_5:
+			_select_map_mode("war")
+			get_viewport().set_input_as_handled()
+
+
+func _show_campaign_outcome() -> void:
+	if outcome_dialog_shown or GameState.campaign_state.is_empty():
+		return
+	var outcome := str(GameState.campaign_state.get("outcome", ""))
+	if outcome.is_empty():
+		return
+	outcome_dialog_shown = true
+	if turn_timer != null:
+		turn_timer.stop()
+		GameState.auto_turn_enabled = false
+	var owned := int(GameState.campaign_state.get("owned_provinces", 0))
+	var armies := GameState.campaign_state.get("armies", []).size()
+	var wars := 0
+	for relation_value in GameState.campaign_state.get("relations", []):
+		if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("status", "")) == "war":
+			wars += 1
+	var title_text := "ПОБЕДА" if outcome == "victory" else "ПОРАЖЕНИЕ"
+	var details := Historical4X.outcome_description()
+	details += "\n\nСТАТИСТИКА КАМПАНИИ"
+	details += "\nДата: %02d.%04d" % [int(GameState.campaign_state.get("month", 1)), int(GameState.campaign_state.get("year", 1936))]
+	details += "\nХодов: %d\nПровинций под контролем: %d\nАрмий: %d\nАктивных войн: %d" % [int(GameState.campaign_state.get("turn", 1)), owned, armies, wars]
+	var dialog := AcceptDialog.new()
+	dialog.title = title_text
+	dialog.dialog_text = details
+	dialog.ok_button_text = "В ГЛАВНОЕ МЕНЮ"
+	dialog.confirmed.connect(func(): get_tree().change_scene_to_file(MAIN_MENU_SCENE))
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(560, 420))
