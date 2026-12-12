@@ -171,19 +171,41 @@ func _build_spatial_grid() -> void:
 				country_spatial_grid[key].append(shape_index)
 
 func _build_country_labels() -> void:
+	country_label_data.clear()
 	var largest: Dictionary = {}
 	for shape in country_shapes:
 		var name := str(shape.get("name", ""))
+		var points: PackedVector2Array = shape.get("points", PackedVector2Array())
+		if points.size() < 3:
+			continue
+		var cross_sum := 0.0
+		var centroid_x := 0.0
+		var centroid_y := 0.0
+		for index in range(points.size()):
+			var current: Vector2 = points[index]
+			var next: Vector2 = points[(index + 1) % points.size()]
+			var cross := current.x * next.y - next.x * current.y
+			cross_sum += cross
+			centroid_x += (current.x + next.x) * cross
+			centroid_y += (current.y + next.y) * cross
+		var area := absf(cross_sum) * 0.5
+		if area <= 0.0001:
+			continue
+		var center := Vector2(centroid_x / (3.0 * cross_sum), centroid_y / (3.0 * cross_sum))
+		if not Geometry2D.is_point_in_polygon(center, points):
+			var bounds: Rect2 = shape.get("bounds", Rect2())
+			center = bounds.get_center()
 		var bounds: Rect2 = shape.get("bounds", Rect2())
-		var area := bounds.size.x * bounds.size.y
-		if not largest.has(name) or area > _number_or(largest[name].get("area", 0.0)):
-			largest[name] = {"area": area, "bounds": bounds}
+		if not largest.has(name) or area > float(largest[name].get("area", 0.0)):
+			largest[name] = {"area": area, "bounds": bounds, "center": center}
 	for name in largest.keys():
-		var bounds: Rect2 = largest[name]["bounds"]
+		var entry: Dictionary = largest[name]
+		var bounds: Rect2 = entry["bounds"]
+		var center: Vector2 = entry["center"]
 		country_label_data.append({
 			"name": str(name),
-			"longitude": bounds.position.x + bounds.size.x * 0.5,
-			"latitude": bounds.position.y + bounds.size.y * 0.5,
+			"longitude": center.x,
+			"latitude": center.y,
 			"width": bounds.size.x,
 			"height": bounds.size.y
 		})
