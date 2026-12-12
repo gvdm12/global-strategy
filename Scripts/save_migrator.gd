@@ -170,6 +170,16 @@ static func _migrate_world_provinces(campaign: Dictionary) -> void:
 		project["province_id"] = str(old_id_to_new_id.get(old_province_id, old_province_id))
 		queue[project_index] = project
 		campaign["construction_queue"] = queue
+	var legacy_data: Dictionary = campaign.get("legacy", {})
+	var legacy_relations: Array = legacy_data.get("legacy_relations", [])
+	for legacy_index in range(legacy_relations.size()):
+		if typeof(legacy_relations[legacy_index]) != TYPE_DICTIONARY:
+			continue
+		var legacy_relation: Dictionary = legacy_relations[legacy_index]
+		legacy_relation["id"] = _normalize_country_id(str(legacy_relation.get("id", "")), iso3_to_iso2)
+		legacy_relations[legacy_index] = legacy_relation
+	legacy_data["legacy_relations"] = legacy_relations
+	campaign["legacy"] = legacy_data
 	campaign["player_capital_id"] = ""
 	for province_value in migrated_provinces:
 		if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("owner", "")) == player_id and bool(province_value.get("capital", false)):
@@ -435,8 +445,8 @@ static func migrate(source: Dictionary) -> Dictionary:
 	campaign["government_trust"] = clampi(int(campaign.get("government_trust", payload.get("government_trust", 50))), 0, 100)
 	for key in ["education_budget", "healthcare_budget", "infrastructure_budget", "defense_budget"]:
 		campaign[key] = clampf(float(campaign.get(key, payload.get(key, 8.0))), 0.0, 30.0)
-	_migrate_world_provinces(campaign)
 	campaign["legacy"] = legacy
+	_migrate_world_provinces(campaign)
 	campaign["campaign_initialized"] = bool(payload.get("campaign_initialized", had_4x_campaign))
 	campaign["auto_turn_enabled"] = bool(payload.get("auto_turn_enabled", false))
 	campaign["auto_turn_speed"] = clampi(int(payload.get("auto_turn_speed", 1)), 1, 5)
