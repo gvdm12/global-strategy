@@ -1154,6 +1154,6 @@ func load_game() -> bool:
 
 func _add_log(message: String) -> void:
 	event_log.push_front(message)
-	while event_log.size() > 12:
+	while event_log.size() > 250:
 		event_log.pop_back()
 	log_added.emit(message)
