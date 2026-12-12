@@ -91,7 +91,6 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 				player_iso3 = str(profile_value.get("iso3", ""))
 				break
 	var scenario: Dictionary = data.get("scenario", {})
-	var is_new_scenario := str(GameState.campaign_state.get("scenario_id", "")) != str(scenario.get("id", ""))
 	var nations: Array = scenario.get("nations", [])
 	var player: Dictionary = {}
 	var relations: Array = []
