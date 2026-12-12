@@ -739,6 +739,8 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 					can_start = false
 				if defender == player_id:
 					defender_relation = {"name":str(state.get("player_name", player_id))}
+					if turn < 18:
+						can_start = false
 				elif defender_relation.is_empty():
 					can_start = false
 				if can_start:
