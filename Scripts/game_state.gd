@@ -123,8 +123,8 @@ var city_buildings: Dictionary:
 	get: return _legacy_dict("city_buildings")
 	set(value): _legacy_set("city_buildings", value)
 var relations: Array[Dictionary]:
-	get: return _legacy_dict_array("legacy_relations")
-	set(value): _legacy_set("legacy_relations", value)
+	get: return _campaign_dict_array("relations")
+	set(value): campaign_state["relations"] = value
 var world_states: Dictionary:
 	get: return _legacy_dict("world_states")
 	set(value): _legacy_set("world_states", value)
@@ -202,6 +202,18 @@ func _legacy_dict_array(key: String) -> Array[Dictionary]:
 				result.append(item)
 	legacy[key] = result
 	campaign_state["legacy"] = legacy
+	return result
+
+func _campaign_dict_array(key: String) -> Array[Dictionary]:
+	var value = campaign_state.get(key, null)
+	if value is Array and value.is_typed():
+		return value
+	var result: Array[Dictionary] = []
+	if value is Array:
+		for item in value:
+			if typeof(item) == TYPE_DICTIONARY:
+				result.append(item)
+	campaign_state[key] = result
 	return result
 
 func _legacy_string_array(key: String) -> Array[String]:
