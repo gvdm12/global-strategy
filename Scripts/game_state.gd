@@ -367,6 +367,19 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	_build_world_states()
 	Historical4X.start_campaign(country_state.country_id, country_profile)
 	_sync_player_world_state()
+	var scenario_events: Variant = campaign_state.get("scenario_start_events", [])
+	if typeof(scenario_events) == TYPE_ARRAY:
+		for scenario_event_value in scenario_events:
+			if typeof(scenario_event_value) != TYPE_DICTIONARY:
+				continue
+			var scenario_event: Dictionary = scenario_event_value
+			var event_entry := "%s — %s: %s" % [
+				str(scenario_event.get("date", "")),
+				str(scenario_event.get("title", "Историческое событие")),
+				str(scenario_event.get("description", ""))
+			]
+			if not event_log.has(event_entry):
+				_add_log(event_entry)
 	current_turn = int(campaign_state.get("turn", 1))
 	current_year = int(campaign_state.get("year", 1936))
 	current_month = int(campaign_state.get("month", 1))
