@@ -258,20 +258,6 @@ func _legacy_array(key: String) -> Array:
 		campaign_state["legacy"] = legacy
 	return value
 
-func _legacy_dict_array(key: String) -> Array[Dictionary]:
-	var legacy := _legacy_state()
-	var value = legacy.get(key, null)
-	if value is Array and value.is_typed():
-		return value
-	var result: Array[Dictionary] = []
-	if value is Array:
-		for item in value:
-			if typeof(item) == TYPE_DICTIONARY:
-				result.append(item)
-	legacy[key] = result
-	campaign_state["legacy"] = legacy
-	return result
-
 func _campaign_dict_array(key: String) -> Array[Dictionary]:
 	var value = campaign_state.get(key, null)
 	if value is Array and value.is_typed():
