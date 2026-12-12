@@ -294,8 +294,6 @@ func _campaign_string_array(key: String) -> Array[String]:
 	campaign_state[key] = result
 	return result
 
-const SAVE_PATH := "user://global_strategy_save.json"
-
 func _ready() -> void:
 	_load_current_leaders()
 	if not state_changed.is_connected(save_game):
