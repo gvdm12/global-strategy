@@ -70,6 +70,8 @@ func _load_scenario_ownership() -> Dictionary:
 	if relative_path.is_empty() or relative_path == "unknown" or relative_path.begins_with("source:"):
 		return {}
 	var path := relative_path if relative_path.begins_with("res://") else "res://" + relative_path
+	if not FileAccess.file_exists(path):
+		return {}
 	return _load_json(path)
 
 func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> void:
@@ -234,35 +236,38 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		"sieges": []
 	}
 	var scenario_id := str(scenario.get("id", ""))
-	if scenario_id == "world_1914":
-		var owner_lookup: Dictionary = data.get("province_ownership", {}).get("owners", {})
-		var capital_lookup: Dictionary = data.get("province_ownership", {}).get("capital_province_ids", scenario.get("capital_province_ids", {}))
-		var historical_provinces: Array = state.get("provinces", [])
-		for province_index in range(historical_provinces.size()):
-			if typeof(historical_provinces[province_index]) != TYPE_DICTIONARY:
+	var owner_lookup: Dictionary = data.get("province_ownership", {}).get("owners", {})
+	var apply_scenario_owners := scenario_id == "world_1914" or (scenario_id == "world_2025" and not owner_lookup.is_empty())
+	if apply_scenario_owners:
+		var capital_lookup: Dictionary = data.get("province_ownership", {}).get("capital_province_ids", scenario.get("capital_province_ids", {})) if scenario_id == "world_1914" else {}
+		var owner_name_by_id: Dictionary = {}
+		for owner_nation_value in scenario.get("nations", []):
+			if typeof(owner_nation_value) != TYPE_DICTIONARY:
 				continue
-			var historical_province: Dictionary = historical_provinces[province_index]
-			var historical_id := str(historical_province.get("id", ""))
-			var historical_owner := str(owner_lookup.get(historical_id, ""))
-			historical_province["owner"] = historical_owner
-			historical_province["country"] = historical_owner
-			historical_province["country_name"] = "unknown"
-			for owner_nation_value in scenario.get("nations", []):
-				if typeof(owner_nation_value) == TYPE_DICTIONARY and str(owner_nation_value.get("id", "")) == historical_owner:
-					historical_province["country_name"] = str(owner_nation_value.get("name", "unknown"))
-					break
-			historical_province["province_of"] = historical_owner
-			historical_province["original_owner"] = historical_owner
-			historical_province["owner_unknown"] = historical_owner.is_empty()
-			historical_province["capital"] = str(capital_lookup.get(historical_owner, "")) == historical_id and not historical_owner.is_empty()
-			historical_province["capital_source"] = "approximate_historical_city_match" if historical_province["capital"] else "unknown"
-			if historical_province["capital"]:
-				for historical_nation_value in scenario.get("nations", []):
-					if typeof(historical_nation_value) == TYPE_DICTIONARY and str(historical_nation_value.get("id", "")) == historical_owner:
-						historical_province["capital_city"] = str(historical_nation_value.get("capital", "unknown"))
-						break
-			historical_provinces[province_index] = historical_province
-		state["provinces"] = historical_provinces
+			var owner_nation: Dictionary = owner_nation_value
+			owner_name_by_id[str(owner_nation.get("id", ""))] = str(owner_nation.get("name", "unknown"))
+			var province_owner_id := str(owner_nation.get("province_owner_id", ""))
+			if not province_owner_id.is_empty():
+				owner_name_by_id[province_owner_id] = str(owner_nation.get("name", "unknown"))
+		var scenario_provinces: Array = state.get("provinces", [])
+		for province_index in range(scenario_provinces.size()):
+			if typeof(scenario_provinces[province_index]) != TYPE_DICTIONARY:
+				continue
+			var scenario_province: Dictionary = scenario_provinces[province_index]
+			var province_id := str(scenario_province.get("id", ""))
+			var scenario_owner := str(owner_lookup.get(province_id, ""))
+			scenario_province["owner"] = scenario_owner
+			scenario_province["country"] = scenario_owner
+			scenario_province["country_name"] = str(owner_name_by_id.get(scenario_owner, "unknown"))
+			scenario_province["province_of"] = scenario_owner
+			scenario_province["original_owner"] = scenario_owner
+			scenario_province["owner_unknown"] = scenario_owner.is_empty()
+			scenario_province["capital"] = scenario_id == "world_1914" and str(capital_lookup.get(scenario_owner, "")) == province_id and not scenario_owner.is_empty()
+			scenario_province["capital_source"] = "approximate_historical_city_match" if bool(scenario_province["capital"]) else "unknown"
+			if bool(scenario_province["capital"]):
+				scenario_province["capital_city"] = str(owner_nation_by_id.get(scenario_owner, {}).get("capital", "unknown")) if owner_nation_by_id.has(scenario_owner) else "unknown"
+			scenario_provinces[province_index] = scenario_province
+		state["provinces"] = scenario_provinces
 	for province_value in state.get("provinces", []):
 		if typeof(province_value) == TYPE_DICTIONARY:
 			var province: Dictionary = province_value
