@@ -67,8 +67,9 @@ func _draw() -> void:
 		draw_line(Vector2(0, y), Vector2(map_size.x, y), grid_color, 1.0)
 
 	for shape in render_shapes:
-		for triangle in shape.get("triangles", []):
-			draw_colored_polygon(triangle, shape.get("color", Color("#aeb9c4")))
+		var polygon: PackedVector2Array = shape.get("polygon", PackedVector2Array())
+		if polygon.size() >= 3:
+			draw_colored_polygon(polygon, shape.get("color", Color("#aeb9c4")))
 
 	var max_population_log := 1.0
 	var max_income := 1.0
@@ -79,8 +80,9 @@ func _draw() -> void:
 		var province_id := str(shape.get("id", ""))
 		var state: Dictionary = province_states.get(province_id, {})
 		var fill_color := _province_color(shape, state, max_population_log, max_income)
-		for triangle in shape.get("triangles", []):
-			draw_colored_polygon(triangle, fill_color)
+		var polygon: PackedVector2Array = shape.get("polygon", PackedVector2Array())
+		if polygon.size() >= 3:
+			draw_colored_polygon(polygon, fill_color)
 
 	# Province borders stay subtle; country outlines are redrawn above them.
 	for shape in province_shapes:
