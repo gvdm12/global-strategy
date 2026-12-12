@@ -351,7 +351,6 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	days_elapsed = 0
 	armies.clear()
 	next_army_id = 1
-	conflicts.clear()
 	tax_rate = 15
 	happiness = 62
 	government_trust = 55
@@ -370,8 +369,6 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	construction_queue.clear()
 	trade_bonus = 0.0
 	policy_expense_modifier = 0.0
-	buildings.clear()
-	city_buildings.clear()
 	relations.clear()
 	active_research = ""
 	research_progress = 0
@@ -381,6 +378,7 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	_build_relations()
 	_build_world_states()
 	Historical4X.start_campaign(country_state.country_id, country_profile)
+	_sync_player_world_state()
 	current_turn = int(campaign_state.get("turn", 1))
 	current_year = int(campaign_state.get("year", 1936))
 	current_month = int(campaign_state.get("month", 1))
