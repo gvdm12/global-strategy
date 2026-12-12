@@ -395,6 +395,13 @@ func get_campaign_provinces() -> Array[Dictionary]:
 		result.append(province)
 	return result
 
+func _append_render_triangle(target: Array[PackedVector2Array], a: Vector2, b: Vector2, c: Vector2) -> void:
+	if not is_finite(a.x) or not is_finite(a.y) or not is_finite(b.x) or not is_finite(b.y) or not is_finite(c.x) or not is_finite(c.y):
+		return
+	if absf((b - a).cross(c - a)) < 0.0001:
+		return
+	target.append(PackedVector2Array([a, b, c]))
+
 func get_province_render_shapes(map_size: Vector2) -> Array[Dictionary]:
 	if not province_render_shapes_cache.is_empty() and province_render_cache_size == map_size:
 		return province_render_shapes_cache
@@ -411,10 +418,10 @@ func get_province_render_shapes(map_size: Vector2) -> Array[Dictionary]:
 		var triangles: Array[PackedVector2Array] = []
 		for i in range(0, indices.size(), 3):
 			if i + 2 < indices.size():
-				triangles.append(PackedVector2Array([screen_points[indices[i]], screen_points[indices[i + 1]], screen_points[indices[i + 2]]]))
+				_append_render_triangle(triangles, screen_points[indices[i]], screen_points[indices[i + 1]], screen_points[indices[i + 2]])
 		if triangles.is_empty():
 			for i in range(1, screen_points.size() - 1):
-				triangles.append(PackedVector2Array([screen_points[0], screen_points[i], screen_points[i + 1]]))
+				_append_render_triangle(triangles, screen_points[0], screen_points[i], screen_points[i + 1])
 		if triangles.is_empty():
 			continue
 		var border := screen_points.duplicate()
