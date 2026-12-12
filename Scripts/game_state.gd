@@ -55,9 +55,6 @@ var armies: Array[Dictionary]:
 var next_army_id: int:
 	get: return int(campaign_state.get("next_army_id", 1))
 	set(value): campaign_state["next_army_id"] = maxi(1, value)
-var conflicts: Array[Dictionary]:
-	get: return _legacy_dict_array("conflicts")
-	set(value): _legacy_set("conflicts", value)
 var world_diplomacy: Dictionary:
 	get: return _legacy_dict("world_diplomacy")
 	set(value): _legacy_set("world_diplomacy", value)
@@ -421,68 +418,6 @@ func get_world_state_for_map_name(map_name: String) -> Dictionary:
 			return state_value
 	return {}
 
-func _advance_world_simulation() -> void:
-	for country_id in world_states.keys():
-		if str(country_id) == country_state.country_id:
-			continue
-		var state: Dictionary = world_states[country_id]
-		var population := roundi(_number_or(state.get("population", 0), 0.0))
-		var development := roundi(_number_or(state.get("development", 45), 45.0))
-		var industry := roundi(_number_or(state.get("industry", 40), 40.0))
-		var stability := roundi(_number_or(state.get("stability", 50), 50.0))
-		var happiness_value := roundi(_number_or(state.get("happiness", 55), 55.0))
-		var growth_rate := 0.000015 + float(development) * 0.00000015
-		if happiness_value < 30:
-			growth_rate = -0.000005
-		population = maxi(0, population + roundi(float(population) * growth_rate))
-		var economic_index := _number_or(state.get("economy_index", 45.0), 45.0)
-		economic_index = clampf(economic_index + (float(industry) - 45.0) * 0.0008 + (float(stability) - 50.0) * 0.0003, 1.0, 100.0)
-		var treasury := _number_or(state.get("treasury", 10.0), 10.0)
-		treasury = maxf(0.0, treasury + float(population) / 1000000.0 * 0.025 + (economic_index - 45.0) * 0.015)
-		if current_month % 6 == 0 and treasury >= 20.0:
-			if stability < 38:
-				state["ai_policy"] = "stability"
-				stability = mini(100, stability + 2)
-				happiness_value = mini(100, happiness_value + 1)
-				treasury -= 12.0
-			elif happiness_value < 42:
-				state["ai_policy"] = "social"
-				happiness_value = mini(100, happiness_value + 3)
-				stability = mini(100, stability + 1)
-				treasury -= 14.0
-			elif economic_index < 60.0 and industry < 90:
-				state["ai_policy"] = "economic_growth"
-				industry += 1
-				economic_index = minf(100.0, economic_index + 0.8)
-				treasury -= 18.0
-			elif development < 90:
-				state["ai_policy"] = "education_and_development"
-				development += 1
-				treasury -= 15.0
-			else:
-				state["ai_policy"] = "balanced"
-		state["population"] = population
-		state["development"] = development
-		state["industry"] = industry
-		state["stability"] = stability
-		var army_size := roundi(_number_or(state.get("army_size", 1000), 1000.0))
-		if current_month % 6 == 0:
-			if treasury > 45.0 and stability >= 30:
-				army_size = mini(250000, army_size + 1000 + roundi(float(population) / 10000000.0) * 1000)
-				treasury = maxf(0.0, treasury - 8.0)
-				state["army_readiness"] = mini(100, roundi(_number_or(state.get("army_readiness", 65), 65.0)) + 2)
-			elif treasury < 8.0 or stability < 20:
-				army_size = maxi(1000, army_size - 1000)
-				state["army_readiness"] = maxi(20, roundi(_number_or(state.get("army_readiness", 65), 65.0)) - 3)
-		state["army_size"] = army_size
-		state["happiness"] = happiness_value
-		state["economy_index"] = economic_index
-		state["treasury"] = treasury
-		world_states[country_id] = state
-	_sync_player_world_state()
-
-
-
 func _build_world_diplomacy() -> void:
 	world_diplomacy.clear()
 	var known_ids: Dictionary = {}
@@ -512,105 +447,6 @@ func _build_world_diplomacy() -> void:
 					"alliance": false
 				}
 
-func _has_world_conflict(pair_key: String) -> bool:
-	for conflict in world_conflicts:
-		if str(conflict.get("pair_key", "")) == pair_key and str(conflict.get("status", "")) == "active":
-			return true
-	return false
-
-func _process_world_diplomacy() -> void:
-	for pair_key_value in world_diplomacy.keys():
-		var pair_key := str(pair_key_value)
-		var pair: Dictionary = world_diplomacy[pair_key]
-		var first_id := str(pair.get("a", ""))
-		var second_id := str(pair.get("b", ""))
-		if first_id == country_state.country_id or second_id == country_state.country_id:
-			continue
-		var first_state: Dictionary = world_states.get(first_id, {})
-		var second_state: Dictionary = world_states.get(second_id, {})
-		if first_state.is_empty() or second_state.is_empty():
-			continue
-		var relation_score := roundi(_number_or(pair.get("relation", 50), 50.0))
-		var stability_gap := absf(_number_or(first_state.get("stability", 50), 50.0) - _number_or(second_state.get("stability", 50), 50.0))
-		var trend_roll := posmod(absi(hash(pair_key + str(current_year) + str(current_month))), 100)
-		if stability_gap < 18.0 and trend_roll < 56:
-			relation_score += 1
-		elif trend_roll > 91:
-			relation_score -= 2
-		if bool(pair.get("trade", false)):
-			relation_score += 1
-		if bool(pair.get("alliance", false)):
-			relation_score += 1
-		relation_score = clampi(relation_score, 0, 100)
-		if relation_score >= 72:
-			pair["trade"] = true
-		if relation_score >= 88:
-			pair["alliance"] = true
-		if relation_score <= 18 and not _has_world_conflict(pair_key) and current_month % 3 == 0:
-			var conflict_roll := posmod(absi(hash(pair_key + "world_conflict" + str(current_turn))), 100)
-			if conflict_roll < 12:
-				world_conflicts.append({
-					"pair_key": pair_key,
-					"a": first_id,
-					"b": second_id,
-					"score": 0.0,
-					"days": 0,
-					"status": "active"
-				})
-				pair["trade"] = false
-				pair["alliance"] = false
-				_add_log("Мировые события: между %s и %s начался международный конфликт." % [str(first_state.get("name", first_id)), str(second_state.get("name", second_id))])
-		pair["relation"] = relation_score
-		world_diplomacy[pair_key] = pair
-	for index in range(world_conflicts.size()):
-		var conflict: Dictionary = world_conflicts[index]
-		if str(conflict.get("status", "")) != "active":
-			continue
-		var a_id := str(conflict.get("a", ""))
-		var b_id := str(conflict.get("b", ""))
-		var a_state: Dictionary = world_states.get(a_id, {})
-		var b_state: Dictionary = world_states.get(b_id, {})
-		if a_state.is_empty() or b_state.is_empty():
-			continue
-		var a_strength := _number_or(a_state.get("army_size", 1000), 1000.0) * 0.001 + _number_or(a_state.get("economy_index", 40), 40.0) * 0.25 + _number_or(a_state.get("stability", 50), 50.0) * 0.2
-		var b_strength := _number_or(b_state.get("army_size", 1000), 1000.0) * 0.001 + _number_or(b_state.get("economy_index", 40), 40.0) * 0.25 + _number_or(b_state.get("stability", 50), 50.0) * 0.2
-		var score := _number_or(conflict.get("score", 0.0), 0.0)
-		score = clampf(score + (a_strength - b_strength) / maxf(10.0, a_strength + b_strength) * 35.0, -100.0, 100.0)
-		conflict["score"] = score
-		conflict["days"] = roundi(_number_or(conflict.get("days", 0), 0.0)) + 30
-		if score >= 100.0 or score <= -100.0:
-			var winner_id := a_id if score >= 100.0 else b_id
-			var loser_id := b_id if score >= 100.0 else a_id
-			if not _capture_world_province(loser_id, winner_id):
-				var loser_state: Dictionary = world_states.get(loser_id, {})
-				var pending: Array = loser_state.get("pending_conquests", [])
-				pending.append(winner_id)
-				loser_state["pending_conquests"] = pending
-				world_states[loser_id] = loser_state
-			conflict["status"] = "peace"
-			conflict["winner"] = winner_id
-			var pair: Dictionary = world_diplomacy.get(str(conflict.get("pair_key", "")), {})
-			pair["relation"] = 30
-			pair["trade"] = false
-			pair["alliance"] = false
-			world_diplomacy[str(conflict.get("pair_key", ""))] = pair
-			_add_log("Мировой конфликт завершён: %s добилось преимущества над %s." % [str(world_states.get(winner_id, {}).get("name", winner_id)), str(world_states.get(loser_id, {}).get("name", loser_id))])
-		world_conflicts[index] = conflict
-
-func _capture_world_province(loser_id: String, winner_id: String) -> bool:
-	var candidates: Array[String] = []
-	for region_id_value in region_states.keys():
-		var region_id := str(region_id_value)
-		var region: Dictionary = region_states[region_id]
-		if str(region.get("owner_id", "")) == loser_id and str(region.get("province_of", "")) == loser_id:
-			candidates.append(region_id)
-	if candidates.is_empty():
-		return false
-	candidates.sort()
-	var selected_id := candidates[posmod(absi(hash(loser_id + winner_id + str(current_turn))), candidates.size())]
-	transfer_region_ownership(selected_id, winner_id, false)
-	return true
-
 func _apply_pending_conquests(country_id: String) -> void:
 	var state: Dictionary = world_states.get(country_id, {})
 	var pending: Array = state.get("pending_conquests", [])
@@ -620,37 +456,6 @@ func _apply_pending_conquests(country_id: String) -> void:
 		if _capture_world_province(country_id, str(winner_value)):
 			continue
 	state["pending_conquests"] = []
-	world_states[country_id] = state
-
-func _process_world_events() -> void:
-	if world_states.is_empty():
-		return
-	var foreign_ids: Array = []
-	for country_id in world_states.keys():
-		if str(country_id) != country_state.country_id:
-			foreign_ids.append(str(country_id))
-	if foreign_ids.is_empty():
-		return
-	var selector := posmod(absi(hash(str(current_year) + ":" + str(current_month) + ":world")), foreign_ids.size())
-	var country_id := str(foreign_ids[selector])
-	var state: Dictionary = world_states[country_id]
-	var roll := posmod(absi(hash(country_id + str(current_year) + str(current_month) + "event")), 100)
-	if roll >= 24:
-		return
-	match roll % 3:
-		0:
-			state["industry"] = mini(100, roundi(_number_or(state.get("industry", 40), 40.0)) + 2)
-			state["economy_index"] = minf(100.0, _number_or(state.get("economy_index", 45.0), 45.0) + 1.5)
-			state["treasury"] = maxf(0.0, _number_or(state.get("treasury", 0.0), 0.0) - 12.0)
-			_add_log("Мировые события: %s привлекло инвестиции и ускорило промышленный рост." % str(state.get("name", "Государство")))
-		1:
-			state["stability"] = maxi(0, roundi(_number_or(state.get("stability", 50), 50.0)) - 4)
-			state["happiness"] = maxi(0, roundi(_number_or(state.get("happiness", 55), 55.0)) - 3)
-			_add_log("Мировые события: политический кризис снизил стабильность в государстве %s." % str(state.get("name", "Государство")))
-		2:
-			state["development"] = mini(100, roundi(_number_or(state.get("development", 45), 45.0)) + 2)
-			state["happiness"] = mini(100, roundi(_number_or(state.get("happiness", 55), 55.0)) + 2)
-			_add_log("Мировые события: социальная реформа улучшила развитие в государстве %s." % str(state.get("name", "Государство")))
 	world_states[country_id] = state
 
 func _number_or(value: Variant, fallback: float) -> float:
@@ -712,81 +517,6 @@ func _calculate_budget() -> void:
 	monthly_income = maxf(0.0, total_income)
 	monthly_expenses = maxf(0.0, total_expenses)
 
-func _process_construction_queue() -> void:
-	var completed: Array[Dictionary] = []
-	for index in range(construction_queue.size() - 1, -1, -1):
-		var project: Dictionary = construction_queue[index]
-		project["days_remaining"] = maxi(0, roundi(_number_or(project.get("days_remaining", 1), 1.0)) - 1)
-		if int(project["days_remaining"]) <= 0:
-			completed.append(project)
-			construction_queue.remove_at(index)
-		else:
-			construction_queue[index] = project
-	for project in completed:
-		var building: Dictionary = project.get("building", {})
-		if str(project.get("target_type", "city")) == "region":
-			var region_id := str(project.get("region_id", ""))
-			if region_states.has(region_id):
-				var region: Dictionary = region_states[region_id]
-				var region_buildings: Array = region.get("buildings", [])
-				region_buildings.append(building)
-				region["buildings"] = region_buildings
-				match str(building.get("id", "")):
-					"road", "power":
-						region["infrastructure"] = mini(100, roundi(_number_or(region.get("infrastructure", 40), 40.0)) + 3)
-					"port":
-						region["industry"] = mini(100, roundi(_number_or(region.get("industry", 40), 40.0)) + 2)
-					"farm":
-						region["agriculture"] = mini(100, roundi(_number_or(region.get("agriculture", 40), 40.0)) + 4)
-					"factory":
-						region["industry"] = mini(100, roundi(_number_or(region.get("industry", 40), 40.0)) + 3)
-					"school", "university", "research":
-						region["development"] = mini(100, roundi(_number_or(region.get("development", 40), 40.0)) + 3)
-					"hospital", "housing":
-						region["happiness"] = mini(100, roundi(_number_or(region.get("happiness", 55), 55.0)) + 2)
-				region_states[region_id] = region
-				buildings.append(building)
-				_add_log("Завершено строительство в провинции %s: %s." % [str(region.get("name", "")), str(building.get("name", "объект"))])
-		else:
-			var city := str(project.get("city", ""))
-			if not city_buildings.has(city):
-				city_buildings[city] = []
-			city_buildings[city].append(building)
-			buildings.append(building)
-			_apply_building_effect(str(building.get("id", "")))
-			_add_log("Завершено строительство: %s — %s." % [city, str(building.get("name", "объект"))])
-	_calculate_budget()
-	if not completed.is_empty():
-		state_changed.emit()
-
-func _apply_building_effect(building_id: String) -> void:
-	match building_id:
-		"road":
-			country_state.infrastructure = mini(100, country_state.infrastructure + 4)
-		"school":
-			country_state.development = mini(100, country_state.development + 2)
-			government_trust = mini(100, government_trust + 1)
-		"university":
-			country_state.development = mini(100, country_state.development + 4)
-		"hospital":
-			happiness = mini(100, happiness + 3)
-		"housing":
-			happiness = mini(100, happiness + 2)
-		"factory":
-			country_state.industry = mini(100, country_state.industry + 4)
-		"farm":
-			country_state.agriculture = mini(100, country_state.agriculture + 4)
-		"port":
-			country_state.infrastructure = mini(100, country_state.infrastructure + 2)
-			country_state.industry = mini(100, country_state.industry + 2)
-		"power":
-			country_state.infrastructure = mini(100, country_state.infrastructure + 3)
-		"research":
-			country_state.development = mini(100, country_state.development + 2)
-		"civil_protection":
-			country_state.infrastructure = mini(100, country_state.infrastructure + 2)
-			happiness = mini(100, happiness + 1)
-
 func set_budget_allocation(category: String, value: int) -> void:
 	var allocation := clampi(value, 1, 40)
 	match category:
@@ -798,28 +528,6 @@ func set_budget_allocation(category: String, value: int) -> void:
 	_calculate_budget()
 	_add_log("Изменено финансирование: %s — %d пунктов." % [category, allocation])
 	state_changed.emit()
-
-func _process_diplomatic_ai() -> void:
-	for index in range(relations.size()):
-		var relation: Dictionary = relations[index]
-		var score := roundi(_number_or(relation.get("relation", 50), 50.0))
-		var conflict_active := not get_conflict_for_country(str(relation.get("id", ""))).is_empty()
-		if conflict_active:
-			score = maxi(0, score - 2)
-		elif bool(relation.get("alliance", false)) or bool(relation.get("trade", false)):
-			score = mini(100, score + 1)
-		var foreign := get_world_state_for_map_name(str(relation.get("map_name", "")))
-		if absf(float(country_state.stability) - _number_or(foreign.get("stability", 50), 50.0)) < 20.0:
-			score = mini(100, score + 1)
-		var roll := posmod(absi(hash(str(relation.get("id", "")) + str(current_year) + str(current_month) + "diplomacy")), 100)
-		if not conflict_active and not bool(relation.get("trade", false)) and score >= 62 and roll < 12:
-			relation["trade_offer"] = true
-			relation["last_action"] = "Предложение о торговом соглашении"
-		if not conflict_active and score >= 78 and not bool(relation.get("non_aggression", false)) and roll < 8:
-			relation["non_aggression"] = true
-			relation["last_action"] = "Пакт о ненападении предложен ИИ"
-		relation["relation"] = clampi(score, 0, 100)
-		relations[index] = relation
 
 func appoint_president(name: String) -> void:
 	var cleaned_name := name.strip_edges()
@@ -1226,86 +934,10 @@ func declare_conflict(country_id: String) -> void:
 		_add_log("Невозможно объявить войну: проверьте статус отношений и действующие союзы.")
 		state_changed.emit()
 
-func _process_conflicts() -> void:
-	for index in range(conflicts.size()):
-		var conflict: Dictionary = conflicts[index]
-		if str(conflict.get("status", "")) != "active":
-			continue
-		var total_soldiers := 0
-		for army in armies:
-			total_soldiers += roundi(_number_or(army.get("soldiers", 0), 0.0))
-		var our_strength := float(total_soldiers) / 1000.0 * 2.0 + float(country_state.development) * 0.5 + float(country_state.stability) * 0.2
-		var opponent_strength := maxf(1.0, _number_or(conflict.get("opponent_strength", 50.0), 50.0))
-		var score := _number_or(conflict.get("score", 0.0), 0.0)
-		score = clampf(score + (our_strength - opponent_strength) / maxf(10.0, opponent_strength) * 8.0, -100.0, 100.0)
-		conflict["score"] = score
-		conflict["our_strength"] = our_strength
-		conflict["days"] = roundi(_number_or(conflict.get("days", 0), 0.0)) + 5
-		var threshold := _number_or(conflict.get("next_capture_threshold", 25), 25.0)
-		var target_id := str(conflict.get("country_id", ""))
-		if score >= threshold:
-			if _capture_conflict_province(conflict, target_id, country_state.country_id):
-				conflict["next_capture_threshold"] = threshold + 25.0
-		elif score <= -threshold:
-			if _capture_conflict_province(conflict, country_state.country_id, target_id):
-				conflict["next_capture_threshold"] = threshold + 25.0
-		conflicts[index] = conflict
-		if score >= 100.0 or score <= -100.0:
-			_finish_conflict(index, true)
-	_calculate_budget()
-
-func _capture_conflict_province(conflict: Dictionary, previous_owner_id: String, new_owner_id: String) -> bool:
-	var candidates: Array[String] = []
-	for region_id_value in region_states.keys():
-		var region_id := str(region_id_value)
-		var region: Dictionary = region_states[region_id]
-		var owner_id := str(region.get("owner_id", ""))
-		var province_of := str(region.get("province_of", region.get("original_owner_id", owner_id)))
-		if owner_id == previous_owner_id and province_of == previous_owner_id:
-			candidates.append(region_id)
-	if candidates.is_empty():
-		return false
-	candidates.sort()
-	var selector := posmod(absi(hash(str(conflict.get("country_id", "")) + str(conflict.get("days", 0)))), candidates.size())
-	var selected_id := candidates[selector]
-	var selected_region: Dictionary = region_states[selected_id]
-	var previous_name := str(selected_region.get("owner_name", "Государство"))
-	transfer_region_ownership(selected_id, new_owner_id, false)
-	var captured: Array = conflict.get("captured_provinces", [])
-	captured.append({
-		"id": selected_id,
-		"name": str(selected_region.get("name", "Провинция")),
-		"previous_owner": previous_owner_id,
-		"new_owner": new_owner_id
-	})
-	conflict["captured_provinces"] = captured
-	_add_log("Изменился контроль над провинцией %s: %s." % [str(selected_region.get("name", "Провинция")), previous_name])
-	return true
-
 func propose_peace(country_id: String) -> void:
 	if not Historical4X.offer_peace(country_id):
 		_add_log("Не удалось отправить предложение о мире.")
 		state_changed.emit()
-
-func _finish_conflict(index: int, treaty_signed: bool) -> void:
-	if index < 0 or index >= conflicts.size():
-		return
-	var conflict: Dictionary = conflicts[index]
-	conflict["status"] = "peace"
-	conflict["peace_day"] = current_day
-	conflict["peace_month"] = current_month
-	conflict["peace_year"] = current_year
-	conflicts[index] = conflict
-	var country_id := str(conflict.get("country_id", ""))
-	for relation in relations:
-		if str(relation.get("id", "")) == country_id:
-			relation["relation"] = mini(100, roundi(_number_or(relation.get("relation", 50), 50.0)) + 18)
-			relation["last_action"] = "Мирный договор"
-			break
-	if treaty_signed:
-		var captured: Array = conflict.get("captured_provinces", [])
-		_add_log("Подписан мирный договор с %s. Изменение контроля закреплено: %d провинций." % [str(conflict.get("country_name", "государством")), captured.size()])
-	state_changed.emit()
 
 func get_city_garrison(city_name: String) -> int:
 	var total := 0
@@ -1429,25 +1061,6 @@ func form_alliance(country_id: String) -> void:
 		state_changed.emit()
 		return
 
-func _process_foreign_turn() -> void:
-	for relation in relations:
-		var score := roundi(_number_or(relation.get("relation", 50), 50.0))
-		var neighbor := bool(relation.get("is_neighbor", false))
-		if bool(relation.get("trade", false)):
-			score = mini(100, score + 1)
-		elif score > 25:
-			score = maxi(0, score - (1 if current_turn % 4 == 0 else 0))
-		if bool(relation.get("alliance", false)):
-			score = mini(100, score + 1)
-		relation["relation"] = clampi(score, 0, 100)
-		if not bool(relation.get("trade", false)) and score >= 72:
-			var chance := posmod(absi(hash(str(relation.get("id", "")) + "offer" + str(current_turn))), 100)
-			if chance < (8 if neighbor else 3) and not bool(relation.get("trade_offer", false)):
-				relation["trade_offer"] = true
-				relation["last_action"] = "Входящее торговое предложение"
-				_add_log("%s направила торговое предложение. Решение за вами." % str(relation.get("name", "Страна")))
-	_calculate_budget()
-
 func set_trade_tariff(country_id: String, value: int) -> void:
 	for index in range(relations.size()):
 		var relation: Dictionary = relations[index]
@@ -1533,53 +1146,6 @@ func _sync_legacy_snapshot_from_campaign() -> void:
 	happiness = clampi(int(campaign_state.get("happiness", happiness)), 0, 100)
 	government_trust = clampi(int(campaign_state.get("government_trust", government_trust)), 0, 100)
 	_calculate_budget()
-
-func _process_domestic_events() -> void:
-	# A small, deterministic event system keeps each campaign reproducible.
-	var event_roll := posmod(absi(hash(str(country_state.country_id) + str(current_year) + str(current_month))), 100)
-	if event_roll >= 18:
-		return
-	match event_roll % 4:
-		0:
-			country_state.agriculture = mini(100, country_state.agriculture + 1)
-			happiness = mini(100, happiness + 2)
-			_add_log("Хороший урожай укрепил продовольственную безопасность.")
-		1:
-			country_state.industry = mini(100, country_state.industry + 1)
-			country_state.apply_gdp_growth(0.08)
-			_add_log("Частные инвестиции поддержали промышленность и экономический рост.")
-		2:
-			if happiness < 55:
-				country_state.change_stability(-2)
-				government_trust = maxi(0, government_trust - 2)
-				_add_log("Общественное недовольство снизило стабильность и доверие.")
-			else:
-				happiness = mini(100, happiness + 1)
-				_add_log("Общественная программа немного повысила уровень удовлетворённости.")
-		3:
-			country_state.development = mini(100, country_state.development + 1)
-			government_trust = mini(100, government_trust + 1)
-			_add_log("Образовательная инициатива улучшила человеческий капитал.")
-
-func _complete_research() -> void:
-	for technology in technologies:
-		if str(technology.get("id", "")) == active_research:
-			completed_research.append(active_research)
-			match active_research:
-				"agriculture":
-					country_state.agriculture = mini(100, country_state.agriculture + 5)
-				"education":
-					country_state.development = mini(100, country_state.development + 4)
-					government_trust = mini(100, government_trust + 2)
-				"industry":
-					country_state.industry = mini(100, country_state.industry + 6)
-				"energy":
-					country_state.infrastructure = mini(100, country_state.infrastructure + 4)
-			_add_log("Исследование завершено: %s." % str(technology.get("name", "")))
-			break
-	active_research = ""
-	research_progress = 0
-
 
 func list_scenarios() -> Array[String]:
 	var result: Array[String] = []
