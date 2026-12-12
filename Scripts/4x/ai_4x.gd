@@ -492,6 +492,7 @@ static func initialize_world(state: Dictionary) -> void:
 			provinces[province_index] = province
 	state["provinces"] = provinces
 	state["ai_seed"] = int(state.get("ai_seed", 1936))
+	state["ai_player_grace_until"] = int(state.get("ai_player_grace_until", 18))
 	state["ai_diplomacy"] = state.get("ai_diplomacy", [])
 	state["ai_metrics"] = state.get("ai_metrics", {"wars_started":0,"provinces_captured":0,"alliances_formed":0,"turns_simulated":0})
 	state["ai_log"] = state.get("ai_log", [])
@@ -603,7 +604,13 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 		if not relation_by_id.has(other):
 			continue
 		var relation: Dictionary = relation_by_id[other]
-		if str(relation.get("status", "peace")) == "war" and str(pair.get("status", "peace")) != "war":
+		var player_grace_active := turn < int(state.get("ai_player_grace_until", 18))
+		if player_grace_active and str(relation.get("war_initiated_by", "ai")) != "player":
+			pair["status"] = "peace"
+			pair["war_score"] = 0
+			pair["truce_until"] = int(state.get("ai_player_grace_until", 18))
+			relation["status"] = "peace"
+		elif str(relation.get("status", "peace")) == "war" and str(pair.get("status", "peace")) != "war":
 			pair["status"] = "war"
 			pair["war_started_turn"] = int(relation.get("war_started_turn", turn))
 		elif str(relation.get("status", "peace")) == "alliance" and str(pair.get("status", "peace")) == "peace":
@@ -760,7 +767,7 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 						active_wars[attacker] = attacker_wars + 1
 						active_wars[defender] = defender_wars + 1
 						metrics["wars_started"] = int(metrics.get("wars_started", 0)) + 1
-						_join_allied_wars(ai_pairs, attacker, defender, turn)
+						_join_allied_wars(ai_pairs, attacker, defender, turn, player_id)
 						_add_ai_news(state, "Началась война", "%s объявило войну государству %s." % [_country_name(attacker_relation, attacker), _country_name(defender_relation, defender)])
 						if defender == player_id and relation_by_id.has(attacker):
 							var player_relation: Dictionary = relation_by_id[attacker]
@@ -974,7 +981,7 @@ static func _allied_power(pairs: Array, owner: String, relations: Dictionary, ar
 		total += float(relation.get("power", 20.0)) * 0.45 + float(army_power.get(ally, 0.0)) * 0.08
 	return total
 
-static func _join_allied_wars(pairs: Array, attacker: String, defender: String, turn: int) -> void:
+static func _join_allied_wars(pairs: Array, attacker: String, defender: String, turn: int, player_id: String) -> void:
 	var attacker_allies: Array[String] = []
 	var defender_allies: Array[String] = []
 	for pair_value in pairs:
@@ -999,6 +1006,8 @@ static func _join_allied_wars(pairs: Array, attacker: String, defender: String, 
 			continue
 		var a := str(pair.get("a", ""))
 		var b := str(pair.get("b", ""))
+		if turn < 18 and (a == player_id or b == player_id):
+			continue
 		var joins_attacker := (attacker_allies.has(a) and b == defender) or (attacker_allies.has(b) and a == defender)
 		var joins_defender := (defender_allies.has(a) and b == attacker) or (defender_allies.has(b) and a == attacker)
 		if joins_attacker or joins_defender:
