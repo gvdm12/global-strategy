@@ -50,6 +50,10 @@ func _recruit_4x_unit(unit_id: String) -> void:
 	Historical4X.recruit(unit_id)
 	_refresh_4x_page()
 
+func _recruit_4x_unit_at(unit_id: String, province_id: String) -> void:
+	Historical4X.recruit(unit_id, province_id)
+	_refresh_4x_page()
+
 func _move_4x_army(army_id: int, target_id: String) -> void:
 	Historical4X.move_army(army_id, target_id)
 	_refresh_4x_page()
