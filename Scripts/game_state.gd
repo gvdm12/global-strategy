@@ -259,6 +259,7 @@ func _notification(what: int) -> void:
 		save_game()
 
 func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
+	campaign_state = {"legacy": {}}
 	country_profile = profile.duplicate(true)
 	country_profiles = all_profiles.duplicate(true)
 	country_state = COUNTRY_STATE_MODEL.from_profile(country_profile)
@@ -298,19 +299,12 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	active_research = ""
 	research_progress = 0
 	completed_research.clear()
-	technologies = [
-		{"id":"agriculture", "name":"Современное сельское хозяйство", "cost":180, "effect":"Сельское хозяйство +5"},
-		{"id":"education", "name":"Реформа образования", "cost":220, "effect":"Развитие +4, доверие +2"},
-		{"id":"industry", "name":"Промышленная автоматизация", "cost":300, "effect":"Промышленность +6"},
-		{"id":"energy", "name":"Энергетическая эффективность", "cost":260, "effect":"Инфраструктура +4"}
-	]
 	event_log.clear()
 	_calculate_budget()
 	_build_relations()
 	_build_world_states()
 	_build_world_diplomacy()
 	Historical4X.start_campaign(country_state.country_id, country_profile)
-	campaign_state = Historical4X.state
 	current_turn = int(campaign_state.get("turn", 1))
 	current_year = int(campaign_state.get("year", 1936))
 	current_month = int(campaign_state.get("month", 1))
@@ -1586,23 +1580,11 @@ func send_humanitarian_aid(neighbor_id: String) -> void:
 			return
 
 func start_research(technology_id: String) -> void:
-	if not active_research.is_empty():
-		_add_log("Сначала завершите текущее исследование.")
-		state_changed.emit()
-		return
-	for technology in technologies:
-		if str(technology.get("id", "")) == technology_id and not completed_research.has(technology_id):
-			var cost: float = _number_or(technology.get("cost", 0), 0.0)
-			if country_state.treasury < cost:
-				_add_log("Недостаточно средств для исследования.")
-				state_changed.emit()
-				return
-			country_state.treasury -= cost
-			active_research = technology_id
-			research_progress = 0
-			_add_log("Начато исследование: %s." % str(technology.get("name", "")))
-			state_changed.emit()
-			return
+	if Historical4X.start_research(technology_id):
+		_add_log("Начато исследование: %s." % technology_id)
+	else:
+		_add_log("Исследование недоступно или уже изучено: %s." % technology_id)
+	state_changed.emit()
 
 	# Compatibility entry point: one strategic turn represents one calendar month.
 func advance_day() -> void:
@@ -1613,13 +1595,9 @@ func advance_turn() -> void:
 		return
 	if not str(campaign_state.get("outcome", "")).is_empty():
 		return
+	# Exactly one owner advances time. Every 4X subsystem receives the same
+	# Dictionary once; no daily or secondary monthly clock is advanced here.
 	Historical4X.advance_month()
-	campaign_state = Historical4X.state
-	current_turn = int(campaign_state.get("turn", current_turn + 1))
-	current_year = int(campaign_state.get("year", current_year))
-	current_month = int(campaign_state.get("month", current_month))
-	current_day = 1
-	days_elapsed = (current_turn - 1) * 30
 	_sync_legacy_snapshot_from_campaign()
 	_add_log("Завершён стратегический ход: %02d.%04d." % [current_month, current_year])
 	state_changed.emit()
@@ -1629,14 +1607,10 @@ func advance_month() -> void:
 	advance_turn()
 
 func _sync_legacy_snapshot_from_campaign() -> void:
-	if country_state == null or campaign_state.is_empty():
+	if campaign_state.is_empty():
 		return
-	var resources: Dictionary = campaign_state.get("resources", {})
-	country_state.treasury = float(resources.get("gold", country_state.treasury))
-	var population_millions := float(campaign_state.get("population", 0.0))
-	if population_millions > 0.0:
-		country_state.population = roundi(population_millions * 1000000.0)
-	country_state.stability = clampi(int(campaign_state.get("stability", country_state.stability)) * 20 + 50, 0, 100)
+	# CountryState reads treasury/population directly from this campaign.
+	# Keep only presentation aggregates derived from the canonical economy.
 	happiness = clampi(int(campaign_state.get("happiness", happiness)), 0, 100)
 	government_trust = clampi(int(campaign_state.get("government_trust", government_trust)), 0, 100)
 	_calculate_budget()
@@ -1763,55 +1737,12 @@ func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)
 
 func save_game() -> bool:
-	if country_state == null:
+	if campaign_state.is_empty() or country_state == null:
 		return false
 	var payload := {
-		"version": 3,
+		"version": SAVE_MIGRATOR.CURRENT_VERSION,
 		"campaign_state": campaign_state.duplicate(true),
-		"country_profile": country_profile.duplicate(true),
-		"country_profiles": country_profiles.duplicate(true),
-		"country_state": country_state.to_dictionary(),
-		"current_turn": current_turn,
-		"current_year": current_year,
-		"current_month": current_month,
-		"current_day": current_day,
-		"days_elapsed": days_elapsed,
-		"armies": armies,
-		"next_army_id": next_army_id,
-		"conflicts": conflicts,
-		"world_diplomacy": world_diplomacy,
-		"world_conflicts": world_conflicts,
-		"tax_rate": tax_rate,
-		"happiness": happiness,
-		"government_trust": government_trust,
-		"president_name": president_name,
-		"head_of_state_title": head_of_state_title,
-		"head_of_government_name": head_of_government_name,
-		"head_of_government_title": head_of_government_title,
-		"government_name": government_name,
-		"political_course": political_course,
-		"monthly_income": monthly_income,
-		"monthly_expenses": monthly_expenses,
-		"public_debt": public_debt,
-		"budget_breakdown": budget_breakdown,
-		"education_budget": education_budget,
-		"healthcare_budget": healthcare_budget,
-		"infrastructure_budget": infrastructure_budget,
-		"defense_budget": defense_budget,
-		"construction_queue": construction_queue,
-		"trade_bonus": trade_bonus,
-		"policy_expense_modifier": policy_expense_modifier,
-		"buildings": buildings,
-		"city_buildings": city_buildings,
-		"relations": relations,
-		"world_states": world_states,
-		"region_states": region_states,
-		"region_country_id": region_country_id,
-		"active_research": active_research,
-		"research_progress": research_progress,
-		"completed_research": completed_research,
-		"technologies": technologies,
-		"event_log": event_log
+		"campaign_initialized": Historical4X.initialized
 	}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
@@ -1830,136 +1761,23 @@ func load_game() -> bool:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return false
 	parsed = SAVE_MIGRATOR.migrate(parsed)
-	var saved_profile = parsed.get("country_profile", {})
-	var saved_state = parsed.get("country_state", {})
-	if typeof(saved_profile) != TYPE_DICTIONARY or typeof(saved_state) != TYPE_DICTIONARY:
+	var saved_campaign = parsed.get("campaign_state", {})
+	if typeof(saved_campaign) != TYPE_DICTIONARY or saved_campaign.is_empty():
 		return false
-	country_profile = saved_profile.duplicate(true)
-	var saved_profiles = parsed.get("country_profiles", [])
-	country_profiles = saved_profiles.duplicate(true) if typeof(saved_profiles) == TYPE_ARRAY else []
-	country_state = COUNTRY_STATE_MODEL.from_profile(country_profile)
-	country_state.country_id = str(saved_state.get("id", country_state.country_id))
-	country_state.country_name = str(saved_state.get("name", country_state.country_name))
-	country_state.population = roundi(_number_or(saved_state.get("population", null), country_state.population))
-	country_state.area_km2 = _number_or(saved_state.get("area_km2", null), country_state.area_km2)
-	country_state.gdp_usd = _number_or(saved_state.get("gdp_usd", null), country_state.gdp_usd)
-	country_state.gdp_year = roundi(_number_or(saved_state.get("gdp_year", null), country_state.gdp_year))
-	country_state.unemployment_percent = _number_or(saved_state.get("unemployment_percent", null), country_state.unemployment_percent)
-	country_state.stability = roundi(_number_or(saved_state.get("stability", null), country_state.stability))
-	country_state.development = roundi(_number_or(saved_state.get("development", null), country_state.development))
-	country_state.industry = roundi(_number_or(saved_state.get("industry", null), country_state.industry))
-	country_state.agriculture = roundi(_number_or(saved_state.get("agriculture", null), country_state.agriculture))
-	country_state.infrastructure = roundi(_number_or(saved_state.get("infrastructure", null), country_state.infrastructure))
-	country_state.treasury = _number_or(saved_state.get("treasury", null), country_state.treasury)
-	var saved_resources = saved_state.get("resources", [])
-	country_state.resources = saved_resources.duplicate(true) if typeof(saved_resources) == TYPE_ARRAY else []
-	current_turn = roundi(_number_or(parsed.get("current_turn", 1), 1.0))
-	current_year = roundi(_number_or(parsed.get("current_year", 1936), 1936.0))
-	current_month = clampi(roundi(_number_or(parsed.get("current_month", 1), 1.0)), 1, 12)
-	current_day = clampi(roundi(_number_or(parsed.get("current_day", 1), 1.0)), 1, 30)
-	days_elapsed = maxi(0, roundi(_number_or(parsed.get("days_elapsed", 0), 0.0)))
-	next_army_id = maxi(1, roundi(_number_or(parsed.get("next_army_id", 1), 1.0)))
-	armies.clear()
-	for army_value in parsed.get("armies", []):
-		if typeof(army_value) == TYPE_DICTIONARY:
-			armies.append(army_value.duplicate(true))
-	conflicts.clear()
-	for conflict_value in parsed.get("conflicts", []):
-		if typeof(conflict_value) == TYPE_DICTIONARY:
-			conflicts.append(conflict_value.duplicate(true))
-	var saved_world_diplomacy = parsed.get("world_diplomacy", {})
-	world_diplomacy = saved_world_diplomacy.duplicate(true) if typeof(saved_world_diplomacy) == TYPE_DICTIONARY else {}
-	world_conflicts.clear()
-	for world_conflict_value in parsed.get("world_conflicts", []):
-		if typeof(world_conflict_value) == TYPE_DICTIONARY:
-			world_conflicts.append(world_conflict_value.duplicate(true))
-	tax_rate = clampi(roundi(_number_or(parsed.get("tax_rate", 15), 15.0)), 5, 35)
-	happiness = clampi(roundi(_number_or(parsed.get("happiness", 62), 62.0)), 0, 100)
-	government_trust = clampi(roundi(_number_or(parsed.get("government_trust", 55), 55.0)), 0, 100)
-	president_name = str(parsed.get("president_name", "Нет данных в справочной базе"))
-	head_of_state_title = str(parsed.get("head_of_state_title", "Глава государства"))
-	head_of_government_name = str(parsed.get("head_of_government_name", ""))
-	head_of_government_title = str(parsed.get("head_of_government_title", "Глава правительства"))
-	if president_name == "Глава государства не назначен":
+	campaign_state = saved_campaign.duplicate(true)
+	Historical4X.from_dictionary({
+		"initialized": bool(parsed.get("campaign_initialized", campaign_state.get("campaign_initialized", true))),
+		"state": campaign_state
+	})
+	_country_state = COUNTRY_STATE_MODEL.new()
+	_country_state.bind_state(campaign_state)
+	if country_profile.is_empty():
 		_apply_profile_leaders(country_state.country_id)
-	government_name = str(parsed.get("government_name", "Национальное правительство"))
-	political_course = str(parsed.get("political_course", "Сбалансированное развитие"))
-	monthly_income = _number_or(parsed.get("monthly_income", 0), 0.0)
-	monthly_expenses = _number_or(parsed.get("monthly_expenses", 0), 0.0)
-	public_debt = maxf(0.0, _number_or(parsed.get("public_debt", 0.0), 0.0))
-	var saved_budget = parsed.get("budget_breakdown", {})
-	budget_breakdown = saved_budget.duplicate(true) if typeof(saved_budget) == TYPE_DICTIONARY else {}
-	education_budget = clampi(roundi(_number_or(parsed.get("education_budget", 12), 12.0)), 1, 40)
-	healthcare_budget = clampi(roundi(_number_or(parsed.get("healthcare_budget", 12), 12.0)), 1, 40)
-	infrastructure_budget = clampi(roundi(_number_or(parsed.get("infrastructure_budget", 10), 10.0)), 1, 40)
-	defense_budget = clampi(roundi(_number_or(parsed.get("defense_budget", 14), 14.0)), 1, 40)
-	construction_queue.clear()
-	for item in parsed.get("construction_queue", []):
-		if typeof(item) == TYPE_DICTIONARY:
-			construction_queue.append(item.duplicate(true))
-	trade_bonus = _number_or(parsed.get("trade_bonus", 0), 0.0)
-	policy_expense_modifier = _number_or(parsed.get("policy_expense_modifier", 0), 0.0)
-	buildings.clear()
-	for item in parsed.get("buildings", []):
-		if typeof(item) == TYPE_DICTIONARY:
-			buildings.append(item.duplicate(true))
-	var saved_city_buildings = parsed.get("city_buildings", {})
-	city_buildings = saved_city_buildings.duplicate(true) if typeof(saved_city_buildings) == TYPE_DICTIONARY else {}
-	relations.clear()
-	for item in parsed.get("relations", []):
-		if typeof(item) == TYPE_DICTIONARY:
-			relations.append(item.duplicate(true))
-	var saved_world_states = parsed.get("world_states", {})
-	world_states = saved_world_states.duplicate(true) if typeof(saved_world_states) == TYPE_DICTIONARY else {}
-	if world_diplomacy.is_empty():
-		_build_world_diplomacy()
-	var saved_regions = parsed.get("region_states", {})
-	region_states = saved_regions.duplicate(true) if typeof(saved_regions) == TYPE_DICTIONARY else {}
-	region_country_id = str(parsed.get("region_country_id", country_state.country_id))
-	# Migrate province keys from older saves to the country-prefixed global format.
-	var migrated_regions: Dictionary = {}
-	var own_iso3 := str(country_profile.get("iso3", ""))
-	var own_map_name := str(country_profile.get("map_name", country_state.country_name))
-	for saved_region_key in region_states.keys():
-		var saved_region: Dictionary = region_states[saved_region_key]
-		var migrated_id := str(saved_region_key)
-		if not migrated_id.contains("::") and not own_iso3.is_empty():
-			migrated_id = own_iso3 + "::" + migrated_id
-		saved_region["id"] = migrated_id
-		saved_region["province_of"] = str(saved_region.get("province_of", saved_region.get("original_owner_id", country_state.country_id)))
-		saved_region["original_owner_id"] = str(saved_region.get("original_owner_id", saved_region["province_of"]))
-		saved_region["map_country"] = str(saved_region.get("map_country", own_map_name))
-		migrated_regions[migrated_id] = saved_region
-	region_states = migrated_regions
 	if world_states.is_empty():
 		_build_world_states()
 	else:
 		_sync_player_world_state()
-	active_research = str(parsed.get("active_research", ""))
-	research_progress = clampi(roundi(_number_or(parsed.get("research_progress", 0), 0.0)), 0, 100)
-	completed_research.clear()
-	for item in parsed.get("completed_research", []):
-		completed_research.append(str(item))
-	technologies.clear()
-	for item in parsed.get("technologies", []):
-		if typeof(item) == TYPE_DICTIONARY:
-			technologies.append(item.duplicate(true))
-	event_log.clear()
-	for item in parsed.get("event_log", []):
-		event_log.append(str(item))
 	_calculate_budget()
-	var saved_campaign = parsed.get("campaign_state", {})
-	if typeof(saved_campaign) == TYPE_DICTIONARY and not saved_campaign.is_empty():
-		Historical4X.from_dictionary({"initialized": true, "state": saved_campaign})
-	else:
-		Historical4X.start_campaign(country_state.country_id)
-	campaign_state = Historical4X.state
-	current_turn = int(campaign_state.get("turn", current_turn))
-	current_year = int(campaign_state.get("year", current_year))
-	current_month = int(campaign_state.get("month", current_month))
-	current_day = 1
-	days_elapsed = (current_turn - 1) * 30
-	_sync_legacy_snapshot_from_campaign()
 	state_changed.emit()
 	return true
 
