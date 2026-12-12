@@ -1250,73 +1250,112 @@ func _add_budget_control(parent: VBoxContainer, title_text: String, category: St
 
 
 func _build_cities() -> void:
-	var overview := _card("ГОРОДСКАЯ СИСТЕМА")
-	overview.add_child(_label("Города — отдельные центры развития. Выбирай населённый пункт и направляй инвестиции через строительство.", 12, "#aebfbd"))
-	var total_population := 0
-	for city_name in available_cities:
-		total_population += roundi(_number_or(city_populations.get(city_name, 0), 0.0))
-	overview.add_child(_label("Городов в базе: %d   •   Суммарное население по справочным данным: %s" % [available_cities.size(), _format_number(total_population)], 12, "#d9e7d8"))
-	for city in available_cities:
-		var city_card := _card(city.to_upper() + ("  •  СТОЛИЦА" if city == str(GameState.country_profile.get("capital", "")) else ""))
-		var population := roundi(_number_or(city_populations.get(city, 0), 0.0))
-		var city_building_list: Array = GameState.city_buildings.get(city, [])
-		var city_level := 1 + int(city_building_list.size() / 3)
-		city_card.add_child(_label("Население: %s человек" % _format_number(population), 13, "#e4e9e1"))
-		city_card.add_child(_label("Гарнизон: %s  •  Защита: %d/100" % [_format_number(GameState.get_city_garrison(city)), GameState.get_city_defense(city)], 11, "#b8c8c6"))
-		city_card.add_child(_label("Уровень развития: %d   •   Слоты: %d/%d" % [city_level, city_building_list.size(), GameState.get_city_building_slots(city)], 12, "#b8c8c6"))
-		if city_building_list.size() > 0:
-			var building_names: Array[String] = []
-			for item in city_building_list:
-				building_names.append(str(item.get("name", "Объект")))
-			city_card.add_child(_label("Объекты: " + ", ".join(building_names), 11, "#9fb3b3"))
-		var choose := _button("УПРАВЛЯТЬ ГОРОДОМ")
-		choose.pressed.connect(_select_city.bind(city))
+	var player_id := str(GameState.campaign_state.get("player_id", ""))
+	var provinces: Array = []
+	var total_population := 0.0
+	for province_value in GameState.campaign_state.get("provinces", []):
+		if typeof(province_value) != TYPE_DICTIONARY:
+			continue
+		var province: Dictionary = province_value
+		if str(province.get("owner", "")) != player_id:
+			continue
+		provinces.append(province)
+		total_population += float(province.get("population", 0.0))
+	var overview := _card("ГОРОДА И СТРАТЕГИЧЕСКИЕ ПРОВИНЦИИ")
+	overview.add_child(_label("Столичные центры и регионы представлены непосредственно провинциями кампании. Население и здания сохраняются в общей модели мира.", 12, "#aebfbd"))
+	overview.add_child(_label("Провинций под контролем: %d  •  Население: %.1f млн" % [provinces.size(), total_population], 12, "#d9e7d8"))
+	for province in provinces:
+		var province_name := str(province.get("name", "Провинция"))
+		var buildings_list: Array = province.get("buildings", [])
+		var city_card := _card(province_name.to_upper() + ("  •  СТОЛИЦА" if bool(province.get("capital", false)) else ""))
+		city_card.add_child(_label("Население: %.2f млн  •  Гарнизон: %.0f  •  Укрепления: %d" % [float(province.get("population", 0.0)), float(province.get("garrison", 0.0)), int(province.get("fort_level", 0))], 12, "#e4e9e1"))
+		city_card.add_child(_label("Построек: %d  •  Защита: %d/100" % [buildings_list.size(), GameState.get_city_defense(province_name)], 11, "#b8c8c6"))
+		if not buildings_list.is_empty():
+			var names: Array[String] = []
+			for item in buildings_list:
+				if typeof(item) == TYPE_DICTIONARY:
+					names.append(str(item.get("name", item.get("id", "Объект"))))
+			city_card.add_child(_label("Объекты: " + ", ".join(names), 11, "#9fb3b3"))
+		var choose := _button("УПРАВЛЯТЬ ПРОВИНЦИЕЙ")
+		choose.pressed.connect(_select_city.bind(province_name))
 		city_card.add_child(choose)
-	var totals := _card("ИНФРАСТРУКТУРА СТРАНЫ")
-	totals.add_child(_label("Всего построек: %d   •   Казна: %.0f млн" % [GameState.buildings.size(), GameState.country_state.treasury], 13, "#e4e9e1"))
-	totals.add_child(_label("Уровень города рассчитывается по количеству построенных объектов и является игровым показателем.", 11, "#9fb3b3"))
 
 func _build_construction() -> void:
+	var player_id := str(GameState.campaign_state.get("player_id", ""))
+	var provinces: Array = []
+	for province_value in GameState.campaign_state.get("provinces", []):
+		if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("owner", "")) == player_id:
+			provinces.append(province_value)
 	var card := _card("СТРОИТЕЛЬСТВО И УЛУЧШЕНИЯ")
-	var existing_buildings: Array = GameState.city_buildings.get(selected_city, [])
-	var slots := GameState.get_city_building_slots(selected_city)
-	var pending_count := GameState.get_city_pending_construction_count(selected_city)
-	card.add_child(_label("Выбранный город: %s  •  Занято: %d + %d в строительстве из %d слотов" % [selected_city, existing_buildings.size(), pending_count, slots], 13, "#e4e9e1"))
-	var city_select := OptionButton.new()
-	for city in available_cities:
-		city_select.add_item(city)
-	var selected_index := available_cities.find(selected_city)
-	city_select.select(maxi(0, selected_index))
-	city_select.item_selected.connect(func(index: int): selected_city = available_cities[index])
-	card.add_child(city_select)
-	card.add_child(_label("Категории: инфраструктура, население, образование, экономика и наука.", 13, "#aebfbd"))
-	for building in BUILDING_OPTIONS:
+	if provinces.is_empty():
+		card.add_child(_label("Нет доступных стратегических провинций для строительства.", 12, "#e4c98c"))
+		return
+	var province_select := OptionButton.new()
+	var selected_province_id := ""
+	for province_value in provinces:
+		var province: Dictionary = province_value
+		province_select.add_item(str(province.get("name", province.get("id", "Провинция"))))
+		province_select.set_item_metadata(province_select.item_count - 1, str(province.get("id", "")))
+		if str(province.get("name", "")) == selected_city or (selected_city == str(GameState.country_profile.get("capital", "")) and bool(province.get("capital", false))):
+			selected_province_id = str(province.get("id", ""))
+			province_select.select(province_select.item_count - 1)
+	if province_select.selected < 0:
+		province_select.select(0)
+		selected_province_id = str(province_select.get_item_metadata(0))
+	var selected_province: Dictionary = {}
+	for province_value in provinces:
+		if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("id", "")) == selected_province_id:
+			selected_province = province_value
+			break
+	selected_city = str(selected_province.get("name", selected_city))
+	province_select.item_selected.connect(func(index: int):
+		selected_city = province_select.get_item_text(index)
+		_show_page("Строительство")
+	)
+	card.add_child(_label("Стратегическая провинция", 11, "#aebfbd"))
+	card.add_child(province_select)
+	var existing: Array = selected_province.get("buildings", [])
+	var slots := 4
+	var pending := 0
+	for project in GameState.construction_queue:
+		if str(project.get("province_id", "")) == selected_province_id:
+			pending += 1
+	card.add_child(_label("Построено: %d  •  В очереди: %d  •  Слотов: %d" % [existing.size(), pending, slots], 12, "#d9e7d8"))
+	var catalog := Historical4X.building_catalog()
+	var building_ids: Array = catalog.keys()
+	building_ids.sort()
+	for building_id_value in building_ids:
+		var building_id := str(building_id_value)
+		var spec: Dictionary = catalog[building_id]
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
 		var details := VBoxContainer.new()
 		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		details.add_child(_label(str(building["name"]) + "  •  Цена %.0f млн  •  Доход +%.1f/мес.  •  Содержание %.1f/мес." % [_number_or(building.get("cost", 0), 0.0), _number_or(building.get("income", 0), 0.0), _number_or(building.get("upkeep", 0), 0.0)], 11, "#e4e9e1"))
-		details.add_child(_label(str(building["description"]), 11, "#9fb3b3"))
+		details.add_child(_label("%s  •  %.0f золота  •  %.0f материалов" % [str(spec.get("name", building_id)), float(spec.get("gold", 0.0)), float(spec.get("materials", 0.0))], 11, "#e4e9e1"))
+		details.add_child(_label("Срок: %d мес.  •  Содержание: %.1f/мес." % [int(spec.get("months", 1)), float(spec.get("upkeep", 0.0))], 10, "#9fb3b3"))
 		row.add_child(details)
 		var build_button := _button("ПОСТРОИТЬ")
-		build_button.disabled = existing_buildings.size() + pending_count >= slots
-		build_button.pressed.connect(_on_build_requested.bind(building.duplicate(true)))
+		build_button.disabled = existing.size() + pending >= slots
+		build_button.pressed.connect(func():
+			if Historical4X.queue_construction(selected_province_id, building_id):
+				_refresh_current_page()
+		)
 		row.add_child(build_button)
 		card.add_child(row)
 	var projects := _card("ТЕКУЩЕЕ СТРОИТЕЛЬСТВО")
 	var active_projects := 0
 	for project in GameState.construction_queue:
-		if str(project.get("city", "")) == selected_city:
+		if str(project.get("province_id", "")) == selected_province_id:
 			active_projects += 1
-			projects.add_child(_label("%s  •  осталось %d дней" % [str(project.get("name", "Объект")), roundi(_number_or(project.get("days_remaining", 0), 0.0))], 11, "#d9c58f"))
+			projects.add_child(_label("%s  •  осталось %d мес." % [str(project.get("name", "Объект")), int(project.get("months_remaining", 0))], 11, "#d9c58f"))
 	if active_projects == 0:
-		projects.add_child(_label("В этом городе нет незавершённых проектов.", 11, "#aebfbd"))
+		projects.add_child(_label("В этой провинции нет незавершённых проектов.", 11, "#aebfbd"))
 	var built := _card("УЖЕ ПОСТРОЕНО")
-	if GameState.buildings.is_empty():
+	if existing.is_empty():
 		built.add_child(_label("Пока нет построенных объектов.", 13, "#aebfbd"))
 	else:
-		for item in GameState.buildings:
-			built.add_child(_label("%s — %s  •  +%.1f млн/мес." % [str(item.get("city", "")), str(item.get("name", "")), _number_or(item.get("income", 0), 0.0)], 12, "#e4e9e1"))
+		for item in existing:
+			if typeof(item) == TYPE_DICTIONARY:
+				built.add_child(_label("%s" % str(item.get("name", item.get("id", "Объект"))), 12, "#e4e9e1"))
 
 func _build_diplomacy() -> void:
 	var card := _card("МЕЖДУНАРОДНЫЕ ОТНОШЕНИЯ")
@@ -1497,12 +1536,13 @@ func _build_regions() -> void:
 		roundi(_number_or(region.get("industry", 0), 0.0)),
 		roundi(_number_or(region.get("infrastructure", 0), 0.0))
 	], 10, "#b8c8c6"))
-	var province_buildings: Array = region.get("buildings", [])
+	var province_buildings: Array = strategic_province.get("buildings", region.get("buildings", []))
 	var pending_region_projects := GameState.get_region_pending_construction_count(selected_region_id)
 	province_card.add_child(_label("Застройка: %d готово + %d строится / %d слота" % [province_buildings.size(), pending_region_projects, GameState.get_region_building_slots(selected_region_id)], 10, "#d9e7d8"))
+	var strategic_province := GameState.get_campaign_province_for_region(selected_region_id)
 	for project in GameState.construction_queue:
-		if str(project.get("target_type", "")) == "region" and str(project.get("region_id", "")) == selected_region_id:
-			province_card.add_child(_label("СТРОИТСЯ: %s • осталось %d дней" % [str(project.get("name", "Объект")), roundi(_number_or(project.get("days_remaining", 0), 0.0))], 10, "#d0bd8e"))
+		if not strategic_province.is_empty() and str(project.get("province_id", "")) == str(strategic_province.get("id", "")):
+			province_card.add_child(_label("СТРОИТСЯ: %s • осталось %d мес." % [str(project.get("name", "Объект")), int(project.get("months_remaining", 0))], 10, "#d0bd8e"))
 	for built_object in province_buildings:
 		province_card.add_child(_label("• %s  •  доход +%.1f / мес." % [str(built_object.get("name", "Объект")), _number_or(built_object.get("income", 0.0), 0.0)], 10, "#9fb3b3"))
 	if not is_owned:
@@ -1545,7 +1585,7 @@ func _build_regions() -> void:
 		build_select.add_item("%s • %.0f млн" % [str(building_option.get("name", "Объект")), _number_or(building_option.get("cost", 0), 0.0)])
 	province_card.add_child(build_select)
 	var build_button := _button("ПОСТРОИТЬ В ПРОВИНЦИИ")
-	build_button.disabled = province_buildings.size() + pending_region_projects >= GameState.get_region_building_slots(selected_region_id)
+	build_button.disabled = strategic_province.is_empty() or province_buildings.size() + pending_region_projects >= GameState.get_region_building_slots(selected_region_id)
 	build_button.pressed.connect(func():
 		if build_select.selected >= 0:
 			GameState.build_in_region(selected_region_id, BUILDING_OPTIONS[build_select.selected])
