@@ -234,8 +234,9 @@ func _build_historical_4x() -> void:
 		aid_button.disabled = float(resources.get("gold", 0.0)) < 8.0 or str(relation.get("status", "peace")) == "war"
 		aid_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "aid"))
 		diplomacy.add_child(aid_button)
+		var casus_belli: Dictionary = relation.get("casus_belli", {})
 		var war_button := _button("ОБЪЯВИТЬ ВОЙНУ • 3 ОЧКА: " + relation_name)
-		war_button.disabled = int(campaign.get("diplomacy_points", 0)) < 3 or str(relation.get("casus_belli", {})).is_empty() or str(relation.get("status", "peace")) in ["war", "alliance", "vassal"]
+		war_button.disabled = int(campaign.get("diplomacy_points", 0)) < 3 or casus_belli.is_empty() or str(relation.get("status", "peace")) in ["war", "alliance", "vassal"]
 		war_button.pressed.connect(func():
 			Historical4X.declare_war(target_id)
 			_refresh_4x_page()
@@ -288,12 +289,13 @@ func _build_historical_4x() -> void:
 			news_card.add_child(_label("%02d.%02d.%d  •  %s" % [int(news_value.get("turn", 1)), int(news_value.get("month", 1)), int(news_value.get("year", 1936)), str(news_value.get("headline", "Новость"))], 10, "#e8d5a5"))
 			news_card.add_child(_label(str(news_value.get("body", "")), 9, "#c7d0c8"))
 	var army := _card("ВОЕННЫЕ СИЛЫ")
+	army.add_child(_label("Найм выполняется в выбранной вашей провинции на карте; если она не выбрана, используется столица.", 9, "#aebfbd"))
 	var unit_count := 0
 	for unit in Historical4X.data.get("units", []):
 		if str(unit.get("era", "")) != str(campaign.get("era", "industrial")):
 			continue
 		var unit_button := _button("Нанять: %s  •  золото %d" % [str(unit.get("name", "")), int(unit.get("cost", 0))])
-		unit_button.pressed.connect(_recruit_4x_unit.bind(str(unit.get("id", ""))))
+		unit_button.pressed.connect(_recruit_4x_unit_at.bind(str(unit.get("id", "")), selected_historical_province_id))
 		army.add_child(unit_button)
 		unit_count += 1
 	var movement := _card("ПЕРЕДВИЖЕНИЕ АРМИЙ ПО ПРОВИНЦИЯМ")
