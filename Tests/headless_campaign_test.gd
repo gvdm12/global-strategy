@@ -170,6 +170,13 @@ func _run() -> void:
 	if not historical.repay_debt(10.0) or not is_equal_approx(float(campaign.get("debt", 0.0)), debt_before + 15.0):
 		_fail("Debt repayment did not reduce the outstanding balance")
 		return
+	if not Diplomacy4X.act(campaign, target_country_id, "peace"):
+		_fail("The headless military integration test could not close its temporary war")
+		return
+	for army_value in campaign.get("armies", []):
+		if typeof(army_value) == TYPE_DICTIONARY and str(army_value.get("owner", "")) == player_id:
+			army_value["destination"] = ""
+			army_value["movement_progress"] = 0
 
 	print("TEST: migrate legacy v3 save")
 	var legacy_save := {
