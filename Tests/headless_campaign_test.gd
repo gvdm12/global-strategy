@@ -149,7 +149,7 @@ func _run() -> void:
 	if int(migrated_legacy_only.get("campaign_state", {}).get("turn", 0)) != 54:
 		_fail("Pre-4X daily clock was not converted to monthly turns")
 		return
-	var initial_relation_count := game_state.relations.size()
+	var initial_relation_count: int = game_state.relations.size()
 	game_state.relations.append({"id":"TEST_SHARED_RELATION","status":"peace","trust":50})
 	if game_state.campaign_state.get("relations", []).size() != initial_relation_count + 1:
 		_fail("Legacy diplomacy API is not backed by canonical relations")
