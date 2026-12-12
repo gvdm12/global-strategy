@@ -174,21 +174,27 @@ static func _number_or(value: Variant, fallback: float) -> float:
 
 static func from_profile(profile: Dictionary) -> CountryState:
 	var result := CountryState.new()
+	var economy_value = profile.get("economy", {})
+	var economy: Dictionary = economy_value if typeof(economy_value) == TYPE_DICTIONARY else {}
+	var gameplay_value = profile.get("gameplay", {})
+	var gameplay: Dictionary = gameplay_value if typeof(gameplay_value) == TYPE_DICTIONARY else {}
+	var resources_value = profile.get("resources", [])
+	var resources: Array = resources_value.duplicate(true) if typeof(resources_value) == TYPE_ARRAY else []
 	result._seed = {
 		"id": str(profile.get("id", "")),
 		"name": str(profile.get("name", "")),
 		"population": roundi(_number_or(profile.get("population", null), 0.0)),
 		"area_km2": _number_or(profile.get("area_km2", null), 0.0),
-		"gdp_usd": _number_or(profile.get("economy", {}).get("gdp_usd", null), -1.0),
-		"gdp_year": roundi(_number_or(profile.get("economy", {}).get("gdp_year", null), 0.0)),
-		"unemployment_percent": _number_or(profile.get("economy", {}).get("unemployment_percent", null), -1.0),
-		"stability": roundi(_number_or(profile.get("gameplay", {}).get("stability", null), 50.0)),
-		"development": roundi(_number_or(profile.get("gameplay", {}).get("development", null), 50.0)),
-		"industry": roundi(_number_or(profile.get("gameplay", {}).get("industry", null), 50.0)),
-		"agriculture": roundi(_number_or(profile.get("gameplay", {}).get("agriculture", null), 50.0)),
-		"infrastructure": roundi(_number_or(profile.get("gameplay", {}).get("infrastructure", null), 50.0)),
-		"treasury": _number_or(profile.get("gameplay", {}).get("treasury", null), 0.0),
-		"resources": profile.get("resources", []).duplicate(true)
+		"gdp_usd": _number_or(economy.get("gdp_usd", null), -1.0),
+		"gdp_year": roundi(_number_or(economy.get("gdp_year", null), 0.0)),
+		"unemployment_percent": _number_or(economy.get("unemployment_percent", null), -1.0),
+		"stability": roundi(_number_or(gameplay.get("stability", null), 50.0)),
+		"development": roundi(_number_or(gameplay.get("development", null), 50.0)),
+		"industry": roundi(_number_or(gameplay.get("industry", null), 50.0)),
+		"agriculture": roundi(_number_or(gameplay.get("agriculture", null), 50.0)),
+		"infrastructure": roundi(_number_or(gameplay.get("infrastructure", null), 50.0)),
+		"treasury": _number_or(gameplay.get("treasury", null), 0.0),
+		"resources": resources
 	}
 	return result
 
