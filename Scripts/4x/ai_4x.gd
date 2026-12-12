@@ -772,6 +772,7 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 						if defender == player_id and relation_by_id.has(attacker):
 							var player_relation: Dictionary = relation_by_id[attacker]
 							player_relation["status"] = "war"
+							player_relation["war_initiated_by"] = "ai"
 							player_relation["war_started_turn"] = turn
 							player_relation["trust"] = maxi(0, int(player_relation.get("trust", 50)) - 25)
 							relation_by_id[attacker] = player_relation
