@@ -241,14 +241,20 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 	if apply_scenario_owners:
 		var capital_lookup: Dictionary = data.get("province_ownership", {}).get("capital_province_ids", scenario.get("capital_province_ids", {})) if scenario_id == "world_1914" else {}
 		var owner_name_by_id: Dictionary = {}
+		var owner_capital_by_id: Dictionary = {}
 		for owner_nation_value in scenario.get("nations", []):
 			if typeof(owner_nation_value) != TYPE_DICTIONARY:
 				continue
 			var owner_nation: Dictionary = owner_nation_value
-			owner_name_by_id[str(owner_nation.get("id", ""))] = str(owner_nation.get("name", "unknown"))
+			var owner_nation_id := str(owner_nation.get("id", ""))
+			var owner_nation_name := str(owner_nation.get("name", "unknown"))
+			var owner_nation_capital := str(owner_nation.get("capital", "unknown"))
+			owner_name_by_id[owner_nation_id] = owner_nation_name
+			owner_capital_by_id[owner_nation_id] = owner_nation_capital
 			var province_owner_id := str(owner_nation.get("province_owner_id", ""))
 			if not province_owner_id.is_empty():
-				owner_name_by_id[province_owner_id] = str(owner_nation.get("name", "unknown"))
+				owner_name_by_id[province_owner_id] = owner_nation_name
+				owner_capital_by_id[province_owner_id] = owner_nation_capital
 		var scenario_provinces: Array = state.get("provinces", [])
 		for province_index in range(scenario_provinces.size()):
 			if typeof(scenario_provinces[province_index]) != TYPE_DICTIONARY:
@@ -265,7 +271,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 			scenario_province["capital"] = scenario_id == "world_1914" and str(capital_lookup.get(scenario_owner, "")) == province_id and not scenario_owner.is_empty()
 			scenario_province["capital_source"] = "approximate_historical_city_match" if bool(scenario_province["capital"]) else "unknown"
 			if bool(scenario_province["capital"]):
-				scenario_province["capital_city"] = str(owner_nation_by_id.get(scenario_owner, {}).get("capital", "unknown")) if owner_nation_by_id.has(scenario_owner) else "unknown"
+				scenario_province["capital_city"] = str(owner_capital_by_id.get(scenario_owner, "unknown"))
 			scenario_provinces[province_index] = scenario_province
 		state["provinces"] = scenario_provinces
 	for province_value in state.get("provinces", []):
