@@ -88,7 +88,7 @@ def clip_subject_to_convex(subject: list[tuple[float, float]],
     for i, a in enumerate(clipper):
         b = clipper[(i + 1) % len(clipper)]
         edge = (b[0] - a[0], b[1] - a[1])
-        normal = (-edge[1] * orientation, edge[0] * orientation)
+        normal = (edge[1] * orientation, -edge[0] * orientation)
         output = clip_half_plane(output, a, normal)
         if len(output) < 3:
             return []
@@ -287,6 +287,7 @@ def main() -> None:
                 "polygon": province["polygon"],
                 "neighbors": province["neighbors"],
                 "country": iso3,
+                "owner": iso3,
                 "country_name": country["name"],
                 "population": round(province_population, 2),
                 "income": round((province_population / 1_000_000.0) * (development * 0.035 + industry * 0.055) + (gdp / 1_000_000_000.0) * share * 0.08, 3),
