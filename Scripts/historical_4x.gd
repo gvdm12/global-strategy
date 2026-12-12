@@ -105,7 +105,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		if nation_iso3 == player_iso3 or (nation_iso3 == "SOV" and player_iso3 == "RUS") or nation_iso3 == player_id:
 			player = nation
 		else:
-			var relation_id := nation_iso3 if str(scenario.get("id", "")) == "world_1914" else str(nation_profile.get("id", nation_iso3))
+			var relation_id := nation_iso3 if str(scenario.get("id", "")) == "world_1914" else str(nation.get("province_owner_id", nation_profile.get("id", nation_iso3)))
 			relations.append({
 				"id": relation_id,
 				"name": str(nation_profile.get("name", nation.get("name", "Государство"))),
