@@ -649,3 +649,84 @@ func _apply_panel_style(panel: PanelContainer, background: String, border_color:
 	style.content_margin_bottom = 9
 	panel.add_theme_stylebox_override("panel", style)
 
+# 4X action hooks are overridden by game_screen_ui_2.gd.
+func _refresh_4x_page() -> void:
+	pass
+
+func _set_4x_budget(_category: String, _value: float) -> void:
+	pass
+
+func _queue_4x_construction(_province_id: String, _building_id: String) -> void:
+	pass
+
+func _start_4x_research(_technology_id: String) -> void:
+	pass
+
+func _toggle_4x_law(_law_id: String) -> void:
+	pass
+
+func _improve_4x_relations(_target_id: String) -> void:
+	pass
+
+func _insult_4x_country(_target_id: String) -> void:
+	pass
+
+func _rival_4x_country(_target_id: String) -> void:
+	pass
+
+func _claim_4x_territory(_target_id: String, _province_id: String) -> void:
+	pass
+
+func _offer_4x_peace(_target_id: String) -> void:
+	pass
+
+func _diplomacy_4x_action(_target_id: String, _action: String) -> void:
+	pass
+
+func _recruit_4x_unit(_unit_id: String) -> void:
+	pass
+
+func _recruit_4x_unit_at(_unit_id: String, _province_id: String) -> void:
+	pass
+
+func _move_4x_army(_army_id: int, _target_id: String) -> void:
+	pass
+
+func _resolve_4x_event(_option_index: int) -> void:
+	pass
+
+func _set_4x_government(_form_id: String) -> void:
+	pass
+
+func _appoint_selected_4x_minister(_portfolio: String, _candidate_select: OptionButton, _candidate_ids: Array) -> void:
+	pass
+
+func _appoint_4x_minister(_portfolio: String, _candidate_id: String) -> void:
+	pass
+
+func _resolve_4x_political_event(_choice: String) -> void:
+	pass
+
+func _call_4x_no_confidence_vote() -> void:
+	pass
+
+func _resolve_4x_political_crisis(_action: String) -> void:
+	pass
+
+func _resolve_4x_social_tension(_action: String) -> void:
+	pass
+
+func _set_4x_difficulty(_level: String) -> void:
+	pass
+
+func _choose_4x_spirit(_choice_id: String) -> void:
+	pass
+
+func _button_action(text_value: String, target_page: String) -> Button:
+	var result := _button(text_value)
+	result.pressed.connect(func(): _show_page(target_page))
+	return result
+
+func _format_number(value: int) -> String:
+	return str(value)
+
