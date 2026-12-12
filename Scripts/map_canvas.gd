@@ -200,7 +200,7 @@ func _create_cached_map() -> void:
 	renderer.set("map_size", map_size)
 	renderer.set("render_shapes", shapes_for_renderer)
 	renderer.set("province_shapes", provinces_for_renderer)
-	renderer.set("owner_colors", WorldMapData.country_color_by_iso2)
+	renderer.set("owner_colors", _campaign_owner_colors())
 	renderer.set("map_metrics", country_metrics)
 	renderer.set("map_mode", map_mode)
 	map_viewport.add_child(renderer)
@@ -240,6 +240,24 @@ func _draw() -> void:
 	_draw_army_markers(map_size, transform_origin)
 
 
+
+func _campaign_owner_colors() -> Dictionary:
+	var colors: Dictionary = WorldMapData.country_color_by_iso2.duplicate()
+	if not Historical4X.initialized:
+		return colors
+	var owner_ids: Dictionary = {}
+	for province_value in Historical4X.state.get("provinces", []):
+		if typeof(province_value) == TYPE_DICTIONARY:
+			var owner_id := str(province_value.get("owner", ""))
+			if not owner_id.is_empty():
+				owner_ids[owner_id] = true
+	for owner_id_value in owner_ids.keys():
+		var owner_id := str(owner_id_value)
+		if colors.has(owner_id):
+			continue
+		var hue := float(posmod(owner_id.hash(), 360)) / 360.0
+		colors[owner_id] = Color.from_hsv(hue, 0.38, 0.84)
+	return colors
 
 func _refresh_historical_province_shapes() -> void:
 	if map_viewport == null or map_viewport.get_child_count() == 0:
