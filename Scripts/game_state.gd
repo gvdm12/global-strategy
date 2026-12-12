@@ -90,8 +90,30 @@ var public_debt: float:
 	get: return float(campaign_state.get("public_debt", 0.0))
 	set(value): campaign_state["public_debt"] = maxf(0.0, value)
 var budget_breakdown: Dictionary:
-	get: return _legacy_dict("budget_breakdown")
-	set(value): _legacy_set("budget_breakdown", value)
+	get:
+		var economy: Dictionary = campaign_state.get("last_economy", {})
+		return {
+			"income": {
+				"household_taxes": float(economy.get("tax_income", 0.0)),
+				"corporate_taxes": float(economy.get("industrial_income", 0.0)),
+				"agriculture": 0.0,
+				"resources": 0.0,
+				"trade": float(economy.get("trade_income", 0.0)),
+				"buildings": 0.0
+			},
+			"expenses": {
+				"administration": float(economy.get("administration", 0.0)),
+				"education": float(economy.get("education", 0.0)),
+				"healthcare": float(economy.get("healthcare", 0.0)),
+				"infrastructure": float(economy.get("infrastructure", 0.0)),
+				"defense": float(economy.get("defense", 0.0)),
+				"building_maintenance": float(economy.get("building_upkeep", 0.0)),
+				"policy": 0.0,
+				"debt_interest": 0.0
+			}
+		}
+	set(_value):
+		pass
 var education_budget: int:
 	get: return roundi(float(campaign_state.get("education_budget", 8)))
 	set(value): campaign_state["education_budget"] = clampf(float(value), 0.0, 30.0)
@@ -294,7 +316,6 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	monthly_income = 0.0
 	monthly_expenses = 0.0
 	public_debt = 0.0
-	budget_breakdown.clear()
 	education_budget = 12
 	healthcare_budget = 12
 	infrastructure_budget = 10
@@ -469,54 +490,9 @@ func _number_or(value: Variant, fallback: float) -> float:
 	return fallback
 
 func _calculate_budget() -> void:
-	if country_state == null:
-		return
-	var population_millions := float(country_state.population) / 1000000.0
-	var regional_tax_income := 0.0
-	var regional_population := 0
-	for region_value in region_states.values():
-		if typeof(region_value) != TYPE_DICTIONARY:
-			continue
-		var region: Dictionary = region_value
-		if str(region.get("owner_id", country_state.country_id)) != country_state.country_id:
-			continue
-		var region_population := maxi(0, roundi(_number_or(region.get("population", 0), 0.0)))
-		var region_tax := clampi(roundi(_number_or(region.get("tax_rate", tax_rate), float(tax_rate))), 5, 35)
-		regional_population += region_population
-		regional_tax_income += float(region_population) / 1000000.0 * float(region_tax) * 0.22
-	var household_tax := regional_tax_income if regional_population > 0 else population_millions * float(tax_rate) * 0.22
-	var corporate_tax := float(country_state.industry) * 0.24
-	var agriculture_income := float(country_state.agriculture) * 0.16
-	var resource_income := float(country_state.resources.size()) * 0.8
-	var building_income := 0.0
-	var building_upkeep := 0.0
-	for building in buildings:
-		building_income += _number_or(building.get("income", 0.0), 0.0)
-		building_upkeep += _number_or(building.get("upkeep", 0.0), 0.0)
-	var army_upkeep := 0.0
-	for army in armies:
-		army_upkeep += float(roundi(_number_or(army.get("soldiers", 0), 0.0))) / 1000.0 * 1.2
-	var administration := 12.0 + population_millions * 0.30
-	var education := float(education_budget) * (0.25 + population_millions * 0.025)
-	var healthcare := float(healthcare_budget) * (0.30 + population_millions * 0.03)
-	var infrastructure := float(infrastructure_budget) * (0.35 + float(country_state.infrastructure) * 0.012)
-	var defense := float(defense_budget) * 0.45 + army_upkeep
-	var trade_income := trade_bonus
-	for relation in relations:
-		if bool(relation.get("trade", false)):
-			var volume := _number_or(relation.get("trade_volume", 0.0), 0.0)
-			var tariff := clampf(float(relation.get("tariff_percent", 5)) / 100.0, 0.0, 0.5)
-			trade_income += volume * (1.0 - tariff)
-	var debt_interest := public_debt * 0.0025
-	var total_income := household_tax + corporate_tax + agriculture_income + resource_income + trade_income + building_income
-	var total_expenses := administration + education + healthcare + infrastructure + defense + building_upkeep + policy_expense_modifier + debt_interest
-	budget_breakdown = {
-		"income": {"household_taxes":household_tax,"corporate_taxes":corporate_tax,"agriculture":agriculture_income,"resources":resource_income,"trade":trade_income,"buildings":building_income},
-		"expenses": {"administration":administration,"education":education,"healthcare":healthcare,"infrastructure":infrastructure,"defense":defense,"building_maintenance":building_upkeep,"policy":policy_expense_modifier,"debt_interest":debt_interest}
-	}
-	monthly_income = maxf(0.0, total_income)
-	monthly_expenses = maxf(0.0, total_expenses)
-
+	# Economy4X is the sole budget calculator. This compatibility hook remains
+	# for older UI commands; displayed figures come from campaign_state.last_economy.
+	pass
 func set_budget_allocation(category: String, value: int) -> void:
 	var allocation := clampi(value, 1, 40)
 	match category:
