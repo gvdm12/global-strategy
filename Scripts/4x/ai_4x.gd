@@ -794,7 +794,9 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 			if str(pair.get("status", "peace")) == "war" and str(relation.get("status", "peace")) != "war":
 				relation["status"] = "war"
 				relation["war_started_turn"] = int(pair.get("war_started_turn", turn))
-			elif str(pair.get("status", "peace")) != "war" and str(relation.get("status", "peace")) == "war" and int(pair.get("truce_until", 0)) > turn:
+			elif str(pair.get("status", "peace")) == "alliance":
+				relation["status"] = "alliance"
+			elif str(pair.get("status", "peace")) == "peace" and str(relation.get("status", "peace")) == "war" and int(pair.get("truce_until", 0)) > turn:
 				relation["status"] = "peace"
 			relation["trust"] = int(pair.get("trust", relation.get("trust", 50)))
 			relation["trade"] = bool(pair.get("trade", relation.get("trade", false)))
