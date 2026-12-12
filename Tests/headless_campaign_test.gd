@@ -1,6 +1,7 @@
 extends Node
 
 const MIGRATOR = preload("res://Scripts/save_migrator.gd")
+const MAP_CANVAS_SCRIPT = preload("res://Scripts/map_canvas.gd")
 
 func _ready() -> void:
 	call_deferred("_run")
@@ -12,9 +13,22 @@ func _fail(message: String) -> void:
 func _run() -> void:
 	var game_state = get_node("/root/GameState")
 	var historical = get_node("/root/Historical4X")
+	WorldMapData.ensure_loaded()
+	if not WorldMapData.provinces_loaded or WorldMapData.provinces.size() < 1500:
+		_fail("Local world province database did not load at the required scale")
+		return
+	var sample_province: Dictionary = WorldMapData.provinces[0]
+	if str(sample_province.get("id", "")).is_empty() or sample_province.get("points", PackedVector2Array()).size() < 3:
+		_fail("Local province geometry is incomplete")
+		return
+	var sample_center: Vector2 = sample_province.get("center_point", Vector2.ZERO)
+	if str(WorldMapData.get_province_at(sample_center).get("id", "")) != str(sample_province.get("id", "")):
+		_fail("Province spatial grid did not resolve a known province center")
+		return
 	print("TEST: start scenario")
 	var profile := {
-		"id": "DEU",
+		"id": "DE",
+		"iso3": "DEU",
 		"name": "Germany",
 		"map_name": "Germany",
 		"capital": "Berlin",
@@ -30,13 +44,28 @@ func _run() -> void:
 	if game_state.campaign_state.is_empty():
 		_fail("Canonical campaign state is empty")
 		return
-	if game_state.campaign_state.get("provinces", []).is_empty():
-		_fail("Scenario provinces did not load")
+	if game_state.campaign_state.get("provinces", []).size() < 1500:
+		_fail("Full local world provinces did not enter the campaign state")
 		return
 	if not game_state.campaign_state.has("legacy"):
 		_fail("Legacy UI state was not namespaced under canonical campaign")
 		return
 
+	var map_canvas = MAP_CANVAS_SCRIPT.new()
+	map_canvas.size = Vector2(1280.0, 720.0)
+	add_child(map_canvas)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if map_canvas.map_viewport == null or map_canvas.map_viewport.get_child_count() == 0:
+		_fail("Map canvas did not create its cached local province viewport")
+		return
+	var map_renderer = map_canvas.map_viewport.get_child(0)
+	if map_renderer.get("province_shapes").size() < 1500:
+		_fail("Map renderer did not receive the full local province geometry")
+		return
+	await get_tree().process_frame
+	map_canvas.queue_free()
+	await get_tree().process_frame
 	print("TEST: single-source aliases")
 	game_state.campaign_state["shared_probe"] = "visible"
 	if str(historical.state.get("shared_probe", "")) != "visible":
@@ -87,23 +116,36 @@ func _run() -> void:
 	if int(migrated.get("version", 0)) != MIGRATOR.CURRENT_VERSION:
 		_fail("Legacy save version was not upgraded")
 		return
-	if str(migrated_state.get("legacy", {}).get("country_profile", {}).get("id", "")) != "DEU":
+	if str(migrated_state.get("legacy", {}).get("country_profile", {}).get("id", "")) != "DE":
 		_fail("Legacy country profile was lost during migration")
 		return
-	if migrated_state.get("armies", []).is_empty() or str(migrated_state["armies"][0].get("location", "")) != "P01":
-		_fail("Legacy city army was not converted to a province army")
+	var debug_army_location := str(migrated_state.get("armies", [])[0].get("location", "")) if not migrated_state.get("armies", []).is_empty() else "EMPTY"
+	if migrated_state.get("armies", []).is_empty() or not debug_army_location.begins_with("DEU-"):
+		_fail("Legacy army was not mapped to the generated German province: " + debug_army_location)
 		return
 	if migrated_state.get("legacy", {}).has("armies"):
 		_fail("A second legacy army collection remains after migration")
 		return
-	if migrated_state.get("legacy", {}).get("legacy_relations", []).is_empty():
-		_fail("Legacy diplomatic fields were not preserved for relation merge")
+	if migrated_state.get("legacy", {}).get("legacy_relations", []).is_empty() or str(migrated_state["legacy"]["legacy_relations"][0].get("id", "")) != "FR":
+		_fail("Legacy diplomatic fields were not preserved and normalized for relation merge")
 		return
-	if migrated_state.get("provinces", [])[0].get("buildings", []).size() != 2:
-		_fail("Legacy completed buildings were not folded into the province")
+	var migrated_army_location := str(migrated_state.get("armies", [])[0].get("location", ""))
+	var migrated_target: Dictionary = {}
+	for migrated_province_value in migrated_state.get("provinces", []):
+		if typeof(migrated_province_value) == TYPE_DICTIONARY and str(migrated_province_value.get("id", "")) == migrated_army_location:
+			migrated_target = migrated_province_value
+			break
+	if migrated_target.is_empty() or migrated_target.get("buildings", []).size() != 2:
+		_fail("Legacy completed buildings were not preserved on the mapped world province")
 		return
 	if migrated_state.get("construction_queue", []).is_empty() or str(migrated_state["construction_queue"][0].get("building_id", "")) != "school":
 		_fail("Legacy construction queue was not migrated into the 4X economy")
+		return
+	if str(migrated_state["construction_queue"][0].get("province_id", "")) != migrated_army_location:
+		_fail("Legacy construction project did not follow its province ID migration")
+		return
+	if str(migrated_state.get("player_id", "")) != "DE":
+		_fail("Legacy ISO3 country ID was not normalized to the profile ISO2 ID")
 		return
 	if migrated_state.get("legacy", {}).has("construction_queue") or migrated_state.get("legacy", {}).has("city_buildings"):
 		_fail("Duplicate legacy construction state remains after migration")
@@ -124,7 +166,7 @@ func _run() -> void:
 	if int(migrated_legacy_only.get("campaign_state", {}).get("turn", 0)) != 54:
 		_fail("Pre-4X daily clock was not converted to monthly turns")
 		return
-	var initial_relation_count := game_state.relations.size()
+	var initial_relation_count: int = game_state.relations.size()
 	game_state.relations.append({"id":"TEST_SHARED_RELATION","status":"peace","trust":50})
 	if game_state.campaign_state.get("relations", []).size() != initial_relation_count + 1:
 		_fail("Legacy diplomacy API is not backed by canonical relations")
@@ -154,8 +196,8 @@ func _run() -> void:
 		_fail("Save file was not created")
 		return
 	var saved_payload = JSON.parse_string(save_file.get_as_text())
-	if typeof(saved_payload) != TYPE_DICTIONARY or int(saved_payload.get("version", 0)) != 4:
-		_fail("Save payload is not version 4")
+	if typeof(saved_payload) != TYPE_DICTIONARY or int(saved_payload.get("version", 0)) != 5:
+		_fail("Save payload is not version 5")
 		return
 	if saved_payload.has("country_state") or saved_payload.has("armies") or saved_payload.has("relations"):
 		_fail("Save payload still contains parallel top-level legacy state")

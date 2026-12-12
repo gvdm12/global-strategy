@@ -275,10 +275,9 @@ func _build_interface() -> void:
 	for mode_data in [
 		{"label":"ПОЛИТИКА", "mode":"political"},
 		{"label":"НАСЕЛЕНИЕ", "mode":"population"},
-		{"label":"ЭКОНОМИКА", "mode":"economy"},
-		{"label":"РАЗВИТИЕ", "mode":"development"},
+		{"label":"ДОХОД", "mode":"income"},
 		{"label":"ДИПЛОМАТИЯ", "mode":"diplomacy"},
-		{"label":"ВЛАДЕНИЕ", "mode":"ownership"}
+		{"label":"ВОЙНА", "mode":"war"}
 	]:
 		var mode_button := _button(str(mode_data["label"]))
 		mode_button.toggle_mode = true
