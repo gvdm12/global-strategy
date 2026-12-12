@@ -407,7 +407,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	state["armies"] = armies
 	state["army_count"] = armies.size()
 
-	_process_world_strategy(state, data)
+	_process_world_strategy(state, _data)
 
 static func _deterministic_roll(nation_id: String, turn: int, purpose: String) -> int:
 	return _seeded_roll(nation_id, turn, purpose, 1936)
