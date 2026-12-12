@@ -1140,7 +1140,13 @@ func load_game() -> bool:
 		var old_player_id := str(campaign_state.get("player_id", country_state.country_id))
 		if old_profile.is_empty():
 			old_profile = {"id": old_player_id, "name": country_state.country_name, "map_name": country_state.country_name}
+		var migrated_turn := int(saved_campaign.get("turn", 1))
+		var migrated_year := int(saved_campaign.get("year", 1936))
+		var migrated_month := int(saved_campaign.get("month", 1))
 		Historical4X.start_campaign(old_player_id, old_profile)
+		campaign_state["turn"] = maxi(1, migrated_turn)
+		campaign_state["year"] = maxi(1, migrated_year)
+		campaign_state["month"] = clampi(migrated_month, 1, 12)
 		campaign_state["campaign_initialized"] = true
 		_country_state.bind_state(campaign_state)
 	Historical4X.absorb_legacy_relations()
