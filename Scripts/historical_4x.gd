@@ -18,6 +18,7 @@ const MILITARY_SCRIPT = preload("res://Scripts/4x/military_4x.gd")
 const EVENT_SCRIPT = preload("res://Scripts/4x/event_system_4x.gd")
 const ECONOMY_SCRIPT = preload("res://Scripts/4x/economy_4x.gd")
 const STAGE3_SCRIPT = preload("res://Scripts/4x/stage3_systems_4x.gd")
+const AI_SCRIPT = preload("res://Scripts/4x/ai_4x.gd")
 
 var data: Dictionary = {}
 var state: Dictionary:
@@ -242,6 +243,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 	state["legacy"] = legacy_state
 	state["campaign_initialized"] = true
 	STAGE3_SCRIPT.initialize(state)
+	AI_SCRIPT.initialize_world(state)
 	state["auto_turn_enabled"] = false
 	state["auto_turn_speed"] = 1
 	GameState.country_state.bind_state(state, country_seed)
