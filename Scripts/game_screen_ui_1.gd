@@ -243,8 +243,24 @@ func _build_historical_4x() -> void:
 		)
 		diplomacy.add_child(war_button)
 		if str(relation.get("status", "peace")) == "war":
-			var peace_button := _button("Переговоры о мире и территориях: " + relation_name)
-			peace_button.pressed.connect(_offer_4x_peace.bind(target_id))
+			var peace_select := OptionButton.new()
+			peace_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var occupied_ids: Array[String] = []
+			for occupied_value in campaign.get("provinces", []):
+				if typeof(occupied_value) != TYPE_DICTIONARY:
+					continue
+				var occupied: Dictionary = occupied_value
+				if str(occupied.get("owner", "")) == target_id and str(occupied.get("occupied_by", "")) == str(campaign.get("player_id", "")):
+					peace_select.add_item(str(occupied.get("name", occupied.get("id", "Провинция"))))
+					occupied_ids.append(str(occupied.get("id", "")))
+			diplomacy.add_child(peace_select)
+			var peace_button := _button("ПРЕДЛОЖИТЬ МИР • ВЫБРАННАЯ ПРОВИНЦИЯ: " + relation_name)
+			peace_button.disabled = occupied_ids.is_empty()
+			peace_button.pressed.connect(func():
+				if peace_select.selected >= 0 and peace_select.selected < occupied_ids.size():
+					if Historical4X.offer_peace(target_id, [occupied_ids[peace_select.selected]], 0.0):
+						_refresh_4x_page()
+			)
 			diplomacy.add_child(peace_button)
 	var society := _card("НАСЕЛЕНИЕ И ВНУТРЕННЯЯ СТАБИЛЬНОСТЬ")
 	var average_happiness := float(campaign.get("happiness", 55.0))
