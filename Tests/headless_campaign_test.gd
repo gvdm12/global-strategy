@@ -84,6 +84,17 @@ func _run() -> void:
 	if german_provinces < 10 or unknown_provinces < 1:
 		_fail("1914 ownership was not applied or unknown territories were not preserved")
 		return
+	if str(game_state.campaign_state.get("player_capital_id", "")).is_empty():
+		_fail("1914 German capital marker was not assigned from the historical capital lookup")
+		return
+	var has_start_event := false
+	for event_entry in game_state.event_log:
+		if "эрцгерцога" in str(event_entry).to_lower():
+			has_start_event = true
+			break
+	if not has_start_event:
+		_fail("1914 start event was not added to the event journal")
+		return
 	GameState.pending_scenario_id = "world_2025"
 	var modern_profile := {
 		"id": "DE", "iso3": "DEU", "name": "Germany", "map_name": "Germany",
