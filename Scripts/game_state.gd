@@ -1087,7 +1087,7 @@ func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)
 
 func save_game() -> bool:
-	if campaign_state.is_empty() or country_state == null:
+	if campaign_state.is_empty() or country_state == null or not is_instance_valid(Historical4X):
 		return false
 	var payload := {
 		"version": SAVE_MIGRATOR.CURRENT_VERSION,
