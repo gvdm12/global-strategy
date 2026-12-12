@@ -70,6 +70,9 @@ func _run() -> void:
 			"treasury": 125.0, "resources": []
 		},
 		"armies": [{"id": 7, "name": "1-я армия", "location": "Berlin", "soldiers": 3000, "morale": 65}],
+		"buildings": [{"city":"Berlin","id":"factory","name":"Фабрика","upkeep":1.0}],
+		"city_buildings": {"Berlin":[{"id":"road","name":"Дорога","upkeep":0.2}]},
+		"construction_queue": [{"target_type":"city","city":"Berlin","building":{"id":"school","name":"Школа","upkeep":0.5},"days_remaining":30}],
 		"relations": [{"id": "FRA", "name": "France", "map_name": "France", "relation": 70, "trade": true}],
 		"campaign_state": {
 			"turn": 4, "year": 1936, "month": 4, "player_id": "DEU", "player_name": "Germany",
@@ -95,6 +98,15 @@ func _run() -> void:
 		return
 	if migrated_state.get("legacy", {}).get("legacy_relations", []).is_empty():
 		_fail("Legacy diplomatic fields were not preserved for relation merge")
+		return
+	if migrated_state.get("provinces", [])[0].get("buildings", []).size() != 2:
+		_fail("Legacy completed buildings were not folded into the province")
+		return
+	if migrated_state.get("construction_queue", []).is_empty() or str(migrated_state["construction_queue"][0].get("building_id", "")) != "school":
+		_fail("Legacy construction queue was not migrated into the 4X economy")
+		return
+	if migrated_state.get("legacy", {}).has("construction_queue") or migrated_state.get("legacy", {}).has("city_buildings"):
+		_fail("Duplicate legacy construction state remains after migration")
 		return
 
 	var legacy_only_save := {
