@@ -91,9 +91,9 @@ func _apply_historical_scenario_selectors() -> void:
 func _scenario_subtitle() -> String:
 	match GameState.pending_scenario_id:
 		"world_1914":
-			return "1914 • ИСТОРИЧЕСКАЯ КАРТА-РЕКОНСТРУКЦИЯ • ЧАСТЬ ПРОВИНЦИЙ UNKNOWN"
+			return "1914 • ИСТОРИЧЕСКИЕ ВЛАДЕЛЬЦЫ • ГЕОМЕТРИЯ ПРОВИНЦИЙ ПРИБЛИЖЁННАЯ"
 		"world_2025":
-			return "2025 • ТЕРРИТОРИАЛЬНЫЙ СРЕЗ ПОКА НЕ ПОДТВЕРЖДЁН"
+			return "2025 • ПОДТВЕРЖДЁННАЯ ГЕОМЕТРИЯ" if FileAccess.file_exists("res://Data/world_countries_2025.txt") and FileAccess.file_exists("res://Data/world_provinces_2025.json") and FileAccess.file_exists("res://Data/4x/province_owners_2025.json") else "2025 • НЕТ ИМПОРТА ГРАНИЦ — ВРЕМЕННО ИСПОЛЬЗУЕТСЯ ТЕКУЩАЯ КАРТА"
 		_:
 			return "ВЫБОР ГОСУДАРСТВА • НОВАЯ КАМПАНИЯ"
 
