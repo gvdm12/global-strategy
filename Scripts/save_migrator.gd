@@ -5,12 +5,11 @@ const CURRENT_VERSION := 4
 
 const LEGACY_KEYS := [
 	"country_profile", "country_profiles", "country_state",
-	"armies", "next_army_id", "conflicts", "world_diplomacy", "world_conflicts",
+	"armies", "next_army_id", "conflicts",
 	"president_name", "government_name", "political_course",
-	"monthly_income", "monthly_expenses", "budget_breakdown",
-	"public_debt", "trade_bonus", "policy_expense_modifier",
-	"buildings", "city_buildings", "world_states",
-	"current_leaders", "head_of_state_title", "head_of_government_name",
+	"trade_bonus", "policy_expense_modifier",
+	"world_states",
+	"head_of_state_title", "head_of_government_name",
 	"head_of_government_title", "region_states", "region_country_id",
 	"event_log", "auto_turn_enabled", "auto_turn_speed"
 ]
@@ -68,6 +67,109 @@ static func migrate(source: Dictionary) -> Dictionary:
 		if not resources.has("gold"):
 			resources["gold"] = maxf(0.0, float(saved_country.get("treasury", 120.0)))
 		campaign["resources"] = resources
+
+	# Rebuild completed buildings and pending projects on the canonical province
+	# records. Old city/region collections are consumed after mapping.
+	var profile_value = legacy.get("country_profile", {})
+	var profile: Dictionary = profile_value if typeof(profile_value) == TYPE_DICTIONARY else {}
+	var capital_name := str(profile.get("capital", ""))
+	var player_id_for_buildings := str(campaign.get("player_id", ""))
+	var province_list: Array = campaign.get("provinces", [])
+	var legacy_buildings: Array = legacy.get("buildings", [])
+	var legacy_city_buildings: Dictionary = legacy.get("city_buildings", {})
+	var unmapped_buildings: Array = []
+	for city_name_value in legacy_city_buildings.keys():
+		var city_name := str(city_name_value)
+		for building_value in legacy_city_buildings[city_name_value]:
+			if typeof(building_value) == TYPE_DICTIONARY:
+				var city_building: Dictionary = building_value.duplicate(true)
+				city_building["city"] = city_name
+				legacy_buildings.append(city_building)
+	var legacy_regions_value = legacy.get("region_states", {})
+	if typeof(legacy_regions_value) == TYPE_DICTIONARY:
+		for region_value in legacy_regions_value.values():
+			if typeof(region_value) != TYPE_DICTIONARY:
+				continue
+			var region: Dictionary = region_value
+			for building_value in region.get("buildings", []):
+				if typeof(building_value) == TYPE_DICTIONARY:
+					var region_building: Dictionary = building_value.duplicate(true)
+					region_building["city"] = str(region.get("name", ""))
+					legacy_buildings.append(region_building)
+	for building_value in legacy_buildings:
+		if typeof(building_value) != TYPE_DICTIONARY:
+			continue
+		var building: Dictionary = building_value
+		var location_name := str(building.get("city", building.get("region", "")))
+		var target_index := -1
+		for index in range(province_list.size()):
+			if typeof(province_list[index]) == TYPE_DICTIONARY and str(province_list[index].get("owner", "")) == player_id_for_buildings and str(province_list[index].get("name", "")) == location_name:
+				target_index = index
+				break
+		if target_index < 0 and (location_name.is_empty() or location_name == capital_name):
+			for index in range(province_list.size()):
+				if typeof(province_list[index]) == TYPE_DICTIONARY and str(province_list[index].get("owner", "")) == player_id_for_buildings and bool(province_list[index].get("capital", false)):
+					target_index = index
+					break
+		if target_index < 0:
+			unmapped_buildings.append(building.duplicate(true))
+			continue
+		var province: Dictionary = province_list[target_index]
+		var province_buildings: Array = province.get("buildings", [])
+		province_buildings.append({
+			"id": str(building.get("id", "road")),
+			"name": str(building.get("name", "Постройка")),
+			"upkeep": float(building.get("upkeep", 0.0))
+		})
+		province["buildings"] = province_buildings
+		province_list[target_index] = province
+	campaign["provinces"] = province_list
+	if not unmapped_buildings.is_empty():
+		legacy["unmapped_legacy_buildings"] = unmapped_buildings
+	legacy.erase("buildings")
+	legacy.erase("city_buildings")
+
+	var old_queue: Array = legacy.get("construction_queue", [])
+	var canonical_queue: Array = campaign.get("construction_queue", [])
+	var next_project_id := int(campaign.get("next_project_id", 1))
+	var unmapped_projects: Array = []
+	for project_value in old_queue:
+		if typeof(project_value) != TYPE_DICTIONARY:
+			continue
+		var project: Dictionary = project_value
+		var building_value = project.get("building", {})
+		var building: Dictionary = building_value if typeof(building_value) == TYPE_DICTIONARY else {}
+		var location_name := str(project.get("city", project.get("region", building.get("region", ""))))
+		var target_id := ""
+		for province_value in province_list:
+			if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("owner", "")) == player_id_for_buildings and str(province_value.get("name", "")) == location_name:
+				target_id = str(province_value.get("id", ""))
+				break
+		if target_id.is_empty() and (location_name.is_empty() or location_name == capital_name):
+			for province_value in province_list:
+				if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("owner", "")) == player_id_for_buildings and bool(province_value.get("capital", false)):
+					target_id = str(province_value.get("id", ""))
+					break
+		var building_id := str(building.get("id", project.get("id", "road")))
+		if building_id == "research":
+			building_id = "research_center"
+		if target_id.is_empty() or not ["farm","factory","road","railway","port","university","fortification","barracks","military_base","housing","school","hospital","power","research_center"].has(building_id):
+			unmapped_projects.append(project.duplicate(true))
+			continue
+		canonical_queue.append({
+			"id": next_project_id,
+			"province_id": target_id,
+			"building_id": building_id,
+			"name": str(project.get("name", building.get("name", "Проект"))),
+			"months_remaining": maxi(1, ceili(float(project.get("days_remaining", 30)) / 30.0)),
+			"upkeep": float(building.get("upkeep", 0.0))
+		})
+		next_project_id += 1
+	campaign["construction_queue"] = canonical_queue
+	campaign["next_project_id"] = next_project_id
+	if not unmapped_projects.is_empty():
+		legacy["unmapped_legacy_projects"] = unmapped_projects
+	legacy.erase("construction_queue")
 
 	# Convert old city-army records into province armies. The former city
 	# records are consumed, not kept as a second army collection.
@@ -133,6 +235,12 @@ static func migrate(source: Dictionary) -> Dictionary:
 	campaign["turn"] = maxi(1, int(campaign.get("turn", payload.get("current_turn", 1))))
 	campaign["year"] = maxi(1, int(campaign.get("year", payload.get("current_year", 1936))))
 	campaign["month"] = clampi(int(campaign.get("month", payload.get("current_month", 1))), 1, 12)
+	campaign["public_debt"] = maxf(0.0, float(campaign.get("public_debt", payload.get("public_debt", 0.0))))
+	legacy["monthly_income_override"] = float(legacy.get("monthly_income_override", payload.get("monthly_income", 0.0)))
+	legacy["monthly_expenses_override"] = float(legacy.get("monthly_expenses_override", payload.get("monthly_expenses", 0.0)))
+	legacy.erase("budget_breakdown")
+	legacy.erase("world_diplomacy")
+	legacy.erase("world_conflicts")
 	campaign["tax_rate"] = clampf(float(campaign.get("tax_rate", payload.get("tax_rate", 15.0))), 5.0, 35.0)
 	campaign["happiness"] = clampi(int(campaign.get("happiness", payload.get("happiness", 55))), 0, 100)
 	campaign["government_trust"] = clampi(int(campaign.get("government_trust", payload.get("government_trust", 50))), 0, 100)
@@ -146,6 +254,6 @@ static func migrate(source: Dictionary) -> Dictionary:
 	payload["campaign_initialized"] = bool(campaign.get("campaign_initialized", false))
 	payload["version"] = CURRENT_VERSION
 	payload.erase("campaign_4x")
-	for key in LEGACY_KEYS + ["relations", "construction_queue", "completed_research", "active_research", "current_turn", "current_year", "current_month", "current_day", "days_elapsed"]:
+	for key in LEGACY_KEYS + ["relations", "construction_queue", "completed_research", "active_research", "current_turn", "current_year", "current_month", "current_day", "days_elapsed", "budget_breakdown", "world_diplomacy", "world_conflicts"]:
 		payload.erase(key)
 	return payload
