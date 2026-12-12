@@ -58,6 +58,13 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 	var country_seed: Dictionary = GameState.country_state.to_dictionary() if GameState.country_state != null else {}
 	if data.is_empty():
 		_load_data()
+	WorldMapData.ensure_loaded()
+	var player_iso3 := str(selected_profile.get("iso3", ""))
+	if player_iso3.is_empty():
+		for profile_value in WorldMapData.country_profiles:
+			if str(profile_value.get("id", "")) == player_id:
+				player_iso3 = str(profile_value.get("iso3", ""))
+				break
 	var scenario: Dictionary = data.get("scenario", {})
 	var nations: Array = scenario.get("nations", [])
 	var player: Dictionary = {}
@@ -66,12 +73,20 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		if typeof(nation_value) != TYPE_DICTIONARY:
 			continue
 		var nation: Dictionary = nation_value
-		if str(nation.get("id", "")) == player_id:
+		var nation_iso3 := str(nation.get("id", ""))
+		var nation_profile: Dictionary = {}
+		for profile_value in WorldMapData.country_profiles:
+			if str(profile_value.get("iso3", "")) == nation_iso3:
+				nation_profile = profile_value
+				break
+		if nation_iso3 == player_iso3 or (nation_iso3 == "SOV" and player_iso3 == "RUS") or nation_iso3 == player_id:
 			player = nation
 		else:
+			var relation_id := str(nation_profile.get("id", nation_iso3))
 			relations.append({
-				"id": str(nation.get("id", "")),
-				"name": str(nation.get("name", "Государство")),
+				"id": relation_id,
+				"name": str(nation_profile.get("name", nation.get("name", "Государство"))),
+				"map_name": str(nation_profile.get("map_name", nation_profile.get("name", ""))),
 				"status": "peace",
 				"trust": 50,
 				"personality": str(nation.get("personality", "cautious")),
@@ -106,9 +121,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 				"ai_ruling_party": "social_democrats",
 				"ai_cabinet": {}
 			})
-	var replaced_id := ""
 	if player.is_empty():
-		replaced_id = "POL"
 		player = {
 			"id": player_id,
 			"name": str(selected_profile.get("name", selected_profile.get("map_name", player_id))),
@@ -117,11 +130,9 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 			"power": 38,
 			"prestige": 30
 		}
-		for relation_index in range(relations.size() - 1, -1, -1):
-			if str(relations[relation_index].get("id", "")) == replaced_id:
-				relations.remove_at(relation_index)
 	state = {
-		"version": 1,
+		"version": 2,
+		"world_map_version": 1,
 		"scenario_id": str(scenario.get("id", "world_1936")),
 		"player_id": player_id,
 		"player_name": str(player.get("name", player_id)),
@@ -147,7 +158,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		"prestige": int(player.get("prestige", 30)),
 		"army_count": 2,
 		"building_upkeep": 0.0,
-		"provinces": scenario.get("provinces", []).duplicate(true),
+		"provinces": WorldMapData.get_campaign_provinces(),
 		"relations": relations,
 		"world_news": [],
 		"armies": [],
@@ -191,10 +202,6 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		"military_power": float(player.get("power", 45)),
 		"sieges": []
 	}
-	if not replaced_id.is_empty():
-		for province in state["provinces"]:
-			if str(province.get("owner", "")) == replaced_id:
-				province["owner"] = player_id
 	for province_value in state.get("provinces", []):
 		if typeof(province_value) == TYPE_DICTIONARY:
 			var province: Dictionary = province_value
