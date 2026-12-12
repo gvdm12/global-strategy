@@ -4,6 +4,7 @@ const DATA_PATH := "res://Data/world_countries.txt"
 const CITIES_PATH := "res://Data/world_cities.json"
 const CAPITALS_PATH := "res://Data/current_capitals.json"
 const PROFILES_PATH := "res://Data/world_country_profiles.json"
+const PROVINCES_PATH := "res://Data/world_provinces.json"
 const LAND_PALETTE: Array[Color] = [
 	Color("#8fbf72"), Color("#d6a35c"), Color("#78a9cf"), Color("#d47b6d"),
 	Color("#b08acb"), Color("#d7c36a"), Color("#64ad9b"), Color("#d28ba5"),
@@ -20,6 +21,8 @@ const LAND_PALETTE: Array[Color] = [
 ]
 const GRID_COLUMNS := 36
 const GRID_ROWS := 18
+const PROVINCE_GRID_COLUMNS := 72
+const PROVINCE_GRID_ROWS := 36
 
 var loaded := false
 var map_loaded := false
@@ -34,6 +37,17 @@ var country_area_by_map_name: Dictionary = {}
 var render_shapes_cache: Array[Dictionary] = []
 var render_cache_size := Vector2.ZERO
 var country_color_by_name: Dictionary = {}
+var country_profiles: Array[Dictionary] = []
+var country_iso2_by_map_name: Dictionary = {}
+var country_name_by_iso2: Dictionary = {}
+var country_color_by_iso2: Dictionary = {}
+var provinces: Array[Dictionary] = []
+var province_by_id: Dictionary = {}
+var province_spatial_grid: Dictionary = {}
+var province_label_data: Array[Dictionary] = []
+var province_render_shapes_cache: Array[Dictionary] = []
+var province_render_cache_size := Vector2.ZERO
+var provinces_loaded := false
 
 func _number_or(value: Variant, fallback: float = 0.0) -> float:
 	var value_type := typeof(value)
@@ -64,9 +78,10 @@ func ensure_loaded() -> void:
 	if loaded:
 		return
 	_load_country_shapes()
+	_load_profile_index()
+	_load_provinces()
 	_load_cities()
 	_load_capitals()
-	_load_profile_index()
 	loaded = true
 
 func _get_country_color(country_name: String) -> Color:
@@ -231,9 +246,170 @@ func _load_profile_index() -> void:
 		if typeof(profile_value) != TYPE_DICTIONARY:
 			continue
 		var profile: Dictionary = profile_value
+		country_profiles.append(profile)
 		var map_name := str(profile.get("map_name", profile.get("name", "")))
-		country_iso3_by_map_name[map_name] = str(profile.get("iso3", ""))
+		var iso3 := str(profile.get("iso3", ""))
+		var iso2 := str(profile.get("id", ""))
+		country_iso3_by_map_name[map_name] = iso3
+		country_iso2_by_map_name[map_name] = iso2
+		country_name_by_iso2[iso2] = map_name
 		country_area_by_map_name[map_name] = _number_or(profile.get("area_km2", 0.0))
+		for country_shape in country_shapes:
+			if str(country_shape.get("name", "")) == map_name:
+				country_color_by_iso2[iso2] = country_shape.get("color", _get_country_color(map_name))
+				break
+
+func _province_grid_key(column: int, row: int) -> String:
+	return "%d:%d" % [column, row]
+
+func _load_provinces() -> void:
+	provinces.clear()
+	province_by_id.clear()
+	province_spatial_grid.clear()
+	province_label_data.clear()
+	if not FileAccess.file_exists(PROVINCES_PATH):
+		push_error("Не найдена локальная база провинций: " + PROVINCES_PATH + ". Запустите Tools/generate_world_provinces.py.")
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(PROVINCES_PATH))
+	if typeof(parsed) != TYPE_DICTIONARY or int(parsed.get("version", 0)) != 1:
+		push_error("База провинций имеет неподдерживаемый формат.")
+		return
+	var province_values = parsed.get("provinces", [])
+	if typeof(province_values) != TYPE_ARRAY:
+		push_error("В базе провинций отсутствует массив provinces.")
+		return
+	for province_value in province_values:
+		if typeof(province_value) != TYPE_DICTIONARY:
+			continue
+		var source: Dictionary = province_value
+		var points := PackedVector2Array()
+		for coordinate in source.get("polygon", []):
+			if typeof(coordinate) == TYPE_ARRAY and coordinate.size() >= 2:
+				points.append(Vector2(_number_or(coordinate[0]), _number_or(coordinate[1])))
+		if points.size() > 3 and points[0].is_equal_approx(points[points.size() - 1]):
+			points.remove_at(points.size() - 1)
+		if points.size() < 3:
+			continue
+		var min_x := points[0].x
+		var max_x := points[0].x
+		var min_y := points[0].y
+		var max_y := points[0].y
+		for point in points:
+			min_x = minf(min_x, point.x)
+			max_x = maxf(max_x, point.x)
+			min_y = minf(min_y, point.y)
+			max_y = maxf(max_y, point.y)
+		var center_value = source.get("center", [])
+		var center := Vector2(_number_or(center_value[0], 0.0), _number_or(center_value[1], 0.0)) if typeof(center_value) == TYPE_ARRAY and center_value.size() >= 2 else points[0]
+		var province: Dictionary = source.duplicate(true)
+		province["points"] = points
+		province["bounds"] = Rect2(Vector2(min_x, min_y), Vector2(max_x - min_x, max_y - min_y))
+		province["center_point"] = center
+		var index := provinces.size()
+		provinces.append(province)
+		province_by_id[str(province.get("id", ""))] = index
+		var bounds: Rect2 = province["bounds"]
+		var min_column := clampi(floori((bounds.position.x + 180.0) / 360.0 * PROVINCE_GRID_COLUMNS), 0, PROVINCE_GRID_COLUMNS - 1)
+		var max_column := clampi(floori((bounds.end.x + 180.0) / 360.0 * PROVINCE_GRID_COLUMNS), 0, PROVINCE_GRID_COLUMNS - 1)
+		var min_row := clampi(floori((90.0 - bounds.end.y) / 180.0 * PROVINCE_GRID_ROWS), 0, PROVINCE_GRID_ROWS - 1)
+		var max_row := clampi(floori((90.0 - bounds.position.y) / 180.0 * PROVINCE_GRID_ROWS), 0, PROVINCE_GRID_ROWS - 1)
+		for row in range(min_row, max_row + 1):
+			for column in range(min_column, max_column + 1):
+				var key := _province_grid_key(column, row)
+				if not province_spatial_grid.has(key):
+					province_spatial_grid[key] = []
+				province_spatial_grid[key].append(index)
+		province_label_data.append({
+			"id": str(province.get("id", "")),
+			"name": str(province.get("name", "")),
+			"longitude": center.x,
+			"latitude": center.y,
+			"width": bounds.size.x,
+			"height": bounds.size.y,
+			"area_km2": _number_or(province.get("area_km2", 0.0))
+		})
+	provinces_loaded = provinces.size() >= 1500
+	if not provinces_loaded:
+		push_error("Локальная база содержит только %d провинций; ожидается не менее 1500." % provinces.size())
+	province_render_shapes_cache.clear()
+
+func get_province_at(geographic_point: Vector2) -> Dictionary:
+	var column := clampi(floori((geographic_point.x + 180.0) / 360.0 * PROVINCE_GRID_COLUMNS), 0, PROVINCE_GRID_COLUMNS - 1)
+	var row := clampi(floori((90.0 - geographic_point.y) / 180.0 * PROVINCE_GRID_ROWS), 0, PROVINCE_GRID_ROWS - 1)
+	var candidates: Array = province_spatial_grid.get(_province_grid_key(column, row), [])
+	for index_value in candidates:
+		var index := int(index_value)
+		if index < 0 or index >= provinces.size():
+			continue
+		var province: Dictionary = provinces[index]
+		var bounds: Rect2 = province.get("bounds", Rect2())
+		if bounds.has_point(geographic_point) and Geometry2D.is_point_in_polygon(geographic_point, province.get("points", PackedVector2Array())):
+			return province
+	return {}
+
+func get_province_by_id(province_id: String) -> Dictionary:
+	var index := int(province_by_id.get(province_id, -1))
+	return provinces[index] if index >= 0 and index < provinces.size() else {}
+
+func get_campaign_provinces() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for source in provinces:
+		var province: Dictionary = source.duplicate(true)
+		var owner_id := str(province.get("owner", province.get("country", "")))
+		province["province_of"] = owner_id
+		province["original_owner"] = owner_id
+		province["owner"] = owner_id
+		province["occupied_by"] = ""
+		province["population"] = _number_or(province.get("population_millions", 0.0))
+		province["gold"] = _number_or(province.get("gold", province.get("income", 0.0)))
+		province["food"] = _number_or(province.get("food", 0.0))
+		province["materials"] = _number_or(province.get("materials", 0.0))
+		province["garrison"] = _number_or(province.get("garrison", 0.0))
+		province["buildings"] = province.get("buildings", []).duplicate(true)
+		result.append(province)
+	return result
+
+func get_province_render_shapes(map_size: Vector2) -> Array[Dictionary]:
+	if not province_render_shapes_cache.is_empty() and province_render_cache_size == map_size:
+		return province_render_shapes_cache
+	province_render_shapes_cache.clear()
+	province_render_cache_size = map_size
+	for province in provinces:
+		var points: PackedVector2Array = province.get("points", PackedVector2Array())
+		var screen_points := PackedVector2Array()
+		for point in points:
+			screen_points.append(Vector2((point.x + 180.0) / 360.0 * map_size.x, (90.0 - point.y) / 180.0 * map_size.y))
+		if screen_points.size() < 3:
+			continue
+		var indices := Geometry2D.triangulate_polygon(screen_points)
+		var triangles: Array[PackedVector2Array] = []
+		for i in range(0, indices.size(), 3):
+			if i + 2 < indices.size():
+				triangles.append(PackedVector2Array([screen_points[indices[i]], screen_points[indices[i + 1]], screen_points[indices[i + 2]]]))
+		if triangles.is_empty():
+			continue
+		var border := screen_points.duplicate()
+		border.append(border[0])
+		var country_name := str(province.get("country_name", ""))
+		var owner_id := str(province.get("owner", ""))
+		var owner_color: Color = country_color_by_iso2.get(owner_id, country_color_by_name.get(country_name, Color("#aeb9c4")))
+		province_render_shapes_cache.append({
+			"id": str(province.get("id", "")),
+			"name": str(province.get("name", "")),
+			"country": str(province.get("country", "")),
+			"country_name": country_name,
+			"owner": owner_id,
+			"population": _number_or(province.get("population", 0.0)),
+			"income": _number_or(province.get("income", 0.0)),
+			"resource": str(province.get("resource", "none")),
+			"capital": bool(province.get("capital", false)),
+			"center": province.get("center_point", Vector2.ZERO),
+			"area_km2": _number_or(province.get("area_km2", 0.0)),
+			"triangles": triangles,
+			"border": border,
+			"color": owner_color
+		})
+	return province_render_shapes_cache
 
 func get_render_shapes(map_size: Vector2) -> Array[Dictionary]:
 	if not render_shapes_cache.is_empty() and render_cache_size == map_size:
