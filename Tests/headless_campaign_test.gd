@@ -343,6 +343,17 @@ func _run() -> void:
 	if AI4X._seeded_roll("DE", 12, "war", 73421) != AI4X._seeded_roll("DE", 12, "war", 73421):
 		_fail("AI seeded decisions are not deterministic")
 		return
+	var deterministic_a: Dictionary = ai_state.duplicate(true)
+	var deterministic_b: Dictionary = ai_state.duplicate(true)
+	for _deterministic_turn in range(3):
+		TurnManager4X.advance(deterministic_a, historical.data)
+		TurnManager4X.advance(deterministic_b, historical.data)
+	if deterministic_a.get("ai_diplomacy", []) != deterministic_b.get("ai_diplomacy", []) or deterministic_a.get("ai_metrics", {}) != deterministic_b.get("ai_metrics", {}):
+		_fail("Identical AI seeds produced different diplomatic decisions")
+		return
+	if deterministic_a.get("armies", []) != deterministic_b.get("armies", []) or deterministic_a.get("provinces", []) != deterministic_b.get("provinces", []):
+		_fail("Identical AI seeds produced different military or territorial results")
+		return
 	var countries_after_20: Dictionary = {}
 	for ai_turn in range(60):
 		TurnManager4X.advance(ai_state, historical.data)
