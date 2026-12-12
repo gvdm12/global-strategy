@@ -24,7 +24,11 @@ var state: Dictionary:
 		return GameState.campaign_state
 	set(value):
 		GameState.campaign_state = value
-var initialized := false
+var initialized: bool:
+	get:
+		return bool(GameState.campaign_state.get("campaign_initialized", false))
+	set(value):
+		GameState.campaign_state["campaign_initialized"] = value
 
 func _ready() -> void:
 	_load_data()
@@ -49,6 +53,8 @@ func _load_data() -> void:
 	}
 
 func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> void:
+	var legacy_state: Dictionary = GameState.campaign_state.get("legacy", {}).duplicate(true)
+	var country_seed: Dictionary = GameState.country_state.to_dictionary() if GameState.country_state != null else {}
 	if data.is_empty():
 		_load_data()
 	var scenario: Dictionary = data.get("scenario", {})
@@ -200,7 +206,11 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 			if str(province.get("owner", "")) == player_id and bool(province.get("capital", false)):
 				state["player_capital_id"] = str(province.get("id", ""))
 				break
-	initialized = true
+	state["legacy"] = legacy_state
+	state["campaign_initialized"] = true
+	state["auto_turn_enabled"] = false
+	state["auto_turn_speed"] = 1
+	GameState.country_state.bind_state(state, country_seed)
 	MILITARY_SCRIPT.initialize_armies(state)
 	_sync_player_provinces()
 	campaign_changed.emit()
