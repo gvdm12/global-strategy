@@ -136,7 +136,7 @@ func _run() -> void:
 	if unit_id.is_empty():
 		_fail("No recruitable unit was found for the current era")
 		return
-	var before_recruit := campaign.get("armies", []).size()
+	var before_recruit: int = campaign.get("armies", []).size()
 	if not historical.recruit(unit_id, border_province_id) or not historical.recruit(unit_id, border_province_id):
 		_fail("Recruitment in an owned province failed")
 		return
