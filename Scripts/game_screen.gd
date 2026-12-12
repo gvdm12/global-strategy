@@ -1754,9 +1754,14 @@ func _build_research() -> void:
 	var card := _card("ТЕХНОЛОГИИ И ИССЛЕДОВАНИЯ")
 	card.add_child(_label("Начни исследование. Прогресс увеличивается каждый игровой месяц.", 13, "#aebfbd"))
 	if GameState.active_research != "":
-		card.add_child(_label("Текущее исследование: %s — %d%%" % [_technology_name(GameState.active_research), GameState.research_progress], 15, "#d9e7d8"))
+		var active_cost := 100.0
+		for technology in GameState.technologies:
+			if str(technology.get("id", "")) == GameState.active_research:
+				active_cost = float(technology.get("cost", 100.0))
+				break
+		card.add_child(_label("Текущее исследование: %s — %.1f / %.0f научных очков" % [_technology_name(GameState.active_research), float(GameState.research_progress), active_cost], 15, "#d9e7d8"))
 		var progress := ProgressBar.new()
-		progress.max_value = 100
+		progress.max_value = active_cost
 		progress.value = GameState.research_progress
 		card.add_child(progress)
 	for technology in GameState.technologies:
