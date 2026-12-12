@@ -313,6 +313,11 @@ static func _countries_at_war(state: Dictionary, first_id: String, second_id: St
 			var joined_target := str(relation.get("joined_war_target", ""))
 			if (relation_id == first_id and joined_target == second_id) or (relation_id == second_id and joined_target == first_id):
 				return true
+	for pair_value in state.get("ai_diplomacy", []):
+		if typeof(pair_value) == TYPE_DICTIONARY:
+			var pair: Dictionary = pair_value
+			if str(pair.get("status", "peace")) == "war" and ((str(pair.get("a", "")) == first_id and str(pair.get("b", "")) == second_id) or (str(pair.get("a", "")) == second_id and str(pair.get("b", "")) == first_id)):
+				return true
 	var player_id := str(state.get("player_id", ""))
 	var other_id := second_id if first_id == player_id else first_id
 	if first_id != player_id and second_id != player_id:
