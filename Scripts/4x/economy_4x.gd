@@ -107,15 +107,23 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	var defense := float(state.get("defense_budget", 8.0))
 	var social := float(state.get("social_budget", 4.0))
 	var total_income: float = tax_income + industrial_income + float(gross_output.get("gold", 0.0)) + trade_income
-	var total_expenses: float = administration + education + healthcare + infrastructure_cost + defense + social + army_upkeep + building_upkeep + trade_cost
+	var debt: float = maxf(0.0, float(state.get("debt", 0.0)))
+	var debt_interest := debt * 0.01
+	var total_expenses: float = administration + education + healthcare + infrastructure_cost + defense + social + army_upkeep + building_upkeep + trade_cost + debt_interest
 	total_income += float(law_modifiers.get("gold", 0.0))
 	food_consumption = maxf(0.0, food_consumption - float(law_modifiers.get("food", 0.0)))
 	defense += float(law_modifiers.get("defense", 0.0))
 	social += float(law_modifiers.get("social", 0.0))
-	total_expenses = administration + education + healthcare + infrastructure_cost + defense + social + army_upkeep + building_upkeep + trade_cost + float(law_modifiers.get("recurring_cost", 0.0))
+	total_expenses = administration + education + healthcare + infrastructure_cost + defense + social + army_upkeep + building_upkeep + trade_cost + float(law_modifiers.get("recurring_cost", 0.0)) + debt_interest
 	var balance: float = total_income - total_expenses
-
-	resources["gold"] = maxf(0.0, float(resources.get("gold", 0.0)) + balance)
+	var treasury_after_balance := float(resources.get("gold", 0.0)) + balance
+	if treasury_after_balance < 0.0:
+		state["debt"] = debt + absf(treasury_after_balance)
+		resources["gold"] = 0.0
+	else:
+		var repayment := minf(debt, treasury_after_balance)
+		state["debt"] = debt - repayment
+		resources["gold"] = treasury_after_balance - repayment
 	resources["food"] = maxf(0.0, float(resources.get("food", 0.0)) + gross_output["food"] + import_food - food_consumption)
 	resources["materials"] = maxf(0.0, float(resources.get("materials", 0.0)) + gross_output["materials"] + import_materials - float(state.get("materials_consumption", 0.6)))
 	resources["oil"] = maxf(0.0, float(resources.get("oil", 0.0)) + gross_output["oil"] - float(state.get("oil_consumption", 0.35)))
@@ -131,6 +139,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		"administration":administration,"education":education,"healthcare":healthcare,
 		"infrastructure":infrastructure_cost,"defense":defense,"social":social,
 		"building_upkeep":building_upkeep,"trade_cost":trade_cost,
+		"debt_interest":debt_interest,"debt":float(state.get("debt", 0.0)),
 		"population":population,"regions":region_count
 	}
 	var food_stock := float(resources.get("food", 0.0))
