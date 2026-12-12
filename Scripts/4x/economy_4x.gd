@@ -1,6 +1,26 @@
 extends RefCounted
 class_name Economy4X
 
+const BUILDING_CATALOG := {
+	"farm":{"name":"Агрокомплекс","gold":22.0,"materials":8.0,"months":2,"upkeep":0.4},
+	"factory":{"name":"Промышленный завод","gold":35.0,"materials":18.0,"months":3,"upkeep":0.8},
+	"road":{"name":"Дорожная сеть","gold":18.0,"materials":10.0,"months":2,"upkeep":0.3},
+	"railway":{"name":"Железнодорожный узел","gold":32.0,"materials":20.0,"months":3,"upkeep":0.6},
+	"port":{"name":"Морской порт","gold":38.0,"materials":24.0,"months":4,"upkeep":0.9},
+	"university":{"name":"Университет","gold":30.0,"materials":15.0,"months":3,"upkeep":0.7},
+	"fortification":{"name":"Укрепления","gold":26.0,"materials":18.0,"months":3,"upkeep":0.5},
+	"barracks":{"name":"Казармы","gold":24.0,"materials":16.0,"months":2,"upkeep":0.6},
+	"military_base":{"name":"Военная база","gold":48.0,"materials":32.0,"months":4,"upkeep":1.4},
+	"housing":{"name":"Жилой комплекс","gold":25.0,"materials":12.0,"months":2,"upkeep":0.6},
+	"school":{"name":"Школа","gold":22.0,"materials":10.0,"months":2,"upkeep":0.5},
+	"hospital":{"name":"Больница","gold":28.0,"materials":14.0,"months":3,"upkeep":0.7},
+	"power":{"name":"Электростанция","gold":34.0,"materials":22.0,"months":3,"upkeep":0.9},
+	"research_center":{"name":"Научный центр","gold":36.0,"materials":16.0,"months":3,"upkeep":0.8}
+}
+
+static func building_catalog() -> Dictionary:
+	return BUILDING_CATALOG.duplicate(true)
+
 # Monthly resource model. Values are abstract game units, not historical currency.
 static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	_process_construction(state)
@@ -183,6 +203,19 @@ static func _process_construction(state: Dictionary) -> void:
 				"military_base":
 					province["military_base"] = true
 					province["garrison"] = minf(180.0, float(province.get("garrison", 70.0)) + 30.0)
+				"housing":
+					province["population"] = float(province.get("population", 1.0)) + 0.15
+					state["happiness"] = mini(100, int(state.get("happiness", 55)) + 2)
+				"school":
+					province["development"] = mini(100, int(province.get("development", 40)) + 8)
+					state["science"] = float(state.get("science", 4.0)) + 0.25
+				"hospital":
+					state["happiness"] = mini(100, int(state.get("happiness", 55)) + 3)
+				"power":
+					province["industry"] = mini(100, int(province.get("industry", 40)) + 5)
+					province["gold"] = float(province.get("gold", 1.0)) + 0.5
+				"research_center":
+					state["science"] = float(state.get("science", 4.0)) + 0.7
 			provinces[index] = province
 			state["last_construction_report"] = "Завершено строительство: %s — %s." % [str(province.get("name", province_id)), str(project.get("name", "объект"))]
 			break
@@ -190,17 +223,7 @@ static func _process_construction(state: Dictionary) -> void:
 	state["construction_queue"] = remaining
 
 static func queue_construction(state: Dictionary, province_id: String, building_id: String) -> bool:
-	var catalog := {
-		"farm":{"name":"Агрокомплекс","gold":22.0,"materials":8.0,"months":2,"upkeep":0.4},
-		"factory":{"name":"Промышленный завод","gold":35.0,"materials":18.0,"months":3,"upkeep":0.8},
-		"road":{"name":"Дорожная сеть","gold":18.0,"materials":10.0,"months":2,"upkeep":0.3},
-		"railway":{"name":"Железнодорожный узел","gold":32.0,"materials":20.0,"months":3,"upkeep":0.6},
-		"port":{"name":"Морской порт","gold":38.0,"materials":24.0,"months":4,"upkeep":0.9},
-		"university":{"name":"Университет","gold":30.0,"materials":15.0,"months":3,"upkeep":0.7},
-		"fortification":{"name":"Укрепления","gold":26.0,"materials":18.0,"months":3,"upkeep":0.5},
-		"barracks":{"name":"Казармы","gold":24.0,"materials":16.0,"months":2,"upkeep":0.6},
-		"military_base":{"name":"Военная база","gold":48.0,"materials":32.0,"months":4,"upkeep":1.4}
-	}
+	var catalog: Dictionary = BUILDING_CATALOG
 	if not catalog.has(building_id):
 		return false
 	var province_index := -1
