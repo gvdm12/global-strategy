@@ -202,7 +202,11 @@ def main() -> None:
     countries_json = json.loads(args.countries.read_text(encoding="utf-8"))
     profiles_json = json.loads(PROFILES_PATH.read_text(encoding="utf-8"))
     cities_json = json.loads(CITIES_PATH.read_text(encoding="utf-8")) if CITIES_PATH.exists() else {"places": []}
-    profiles = {str(p.get("name", "")).casefold(): p for p in profiles_json.get("profiles", [])}
+    profiles = {}
+    for profile in profiles_json.get("profiles", []):
+        for profile_name in (profile.get("name", ""), profile.get("map_name", "")):
+            if profile_name:
+                profiles[str(profile_name).casefold()] = profile
     countries = []
     for feature in countries_json.get("features", []):
         name = str(feature.get("n", "")).strip()
