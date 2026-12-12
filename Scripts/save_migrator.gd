@@ -194,6 +194,7 @@ static func _migrate_world_provinces(campaign: Dictionary) -> void:
 			owned_count += 1
 			total_population += float(province_value.get("population", 0.0))
 	campaign["owned_provinces"] = owned_count
+	campaign["victory_province_control"] = maxi(15, owned_count * 2)
 	campaign["population"] = total_population
 	campaign["world_map_version"] = 1
 
