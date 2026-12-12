@@ -58,7 +58,7 @@ var population: int:
 	get:
 		if _campaign.is_empty():
 			return int(_seed.get("population", 0))
-		return roundi(float(_campaign.get("population", 0.0)) * 1000000.0)
+		return roundi(float(_campaign.get("population", float(_seed.get("population", 0)) / 1000000.0)) * 1000000.0)
 	set(value):
 		if _campaign.is_empty():
 			_seed["population"] = maxi(0, value)
@@ -106,7 +106,7 @@ var treasury: float:
 		if _campaign.is_empty():
 			return float(_seed.get("treasury", 0.0))
 		var resources: Dictionary = _campaign.get("resources", {})
-		return float(resources.get("gold", 0.0))
+		return float(resources.get("gold", _seed.get("treasury", 0.0)))
 	set(value):
 		if _campaign.is_empty():
 			_seed["treasury"] = maxf(0.0, value)
