@@ -1536,10 +1536,10 @@ func _build_regions() -> void:
 		roundi(_number_or(region.get("industry", 0), 0.0)),
 		roundi(_number_or(region.get("infrastructure", 0), 0.0))
 	], 10, "#b8c8c6"))
+	var strategic_province := GameState.get_campaign_province_for_region(selected_region_id)
 	var province_buildings: Array = strategic_province.get("buildings", region.get("buildings", []))
 	var pending_region_projects := GameState.get_region_pending_construction_count(selected_region_id)
 	province_card.add_child(_label("Застройка: %d готово + %d строится / %d слота" % [province_buildings.size(), pending_region_projects, GameState.get_region_building_slots(selected_region_id)], 10, "#d9e7d8"))
-	var strategic_province := GameState.get_campaign_province_for_region(selected_region_id)
 	for project in GameState.construction_queue:
 		if not strategic_province.is_empty() and str(project.get("province_id", "")) == str(strategic_province.get("id", "")):
 			province_card.add_child(_label("СТРОИТСЯ: %s • осталось %d мес." % [str(project.get("name", "Объект")), int(project.get("months_remaining", 0))], 10, "#d0bd8e"))
