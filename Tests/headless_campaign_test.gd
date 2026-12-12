@@ -1,11 +1,11 @@
-extends SceneTree
+extends Node
 
-func _initialize() -> void:
+func _ready() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
-	var game_state = root.get_node("GameState")
-	var historical = root.get_node("Historical4X")
+	var game_state = get_node("/root/GameState")
+	var historical = get_node("/root/Historical4X")
 	var profile := {
 		"id": "DEU",
 		"name": "Germany",
@@ -13,8 +13,7 @@ func _run() -> void:
 		"capital": "Berlin",
 		"population": 83000000,
 		"area_km2": 357000,
-		"gdp_usd": 400000000000.0,
-		"gdp_year": 1936,
+		"economy": {"gdp_usd": 400000000000.0, "gdp_year": 1936},
 		"gameplay": {"development": 65, "industry": 70, "stability": 60}
 	}
 	game_state.start_new_game(profile, [])
@@ -36,4 +35,4 @@ func _run() -> void:
 	assert(game_state.campaign_state == historical.state, "GameState and Historical4X do not share the canonical state")
 
 	print("HEADLESS CAMPAIGN TESTS: PASS")
-	quit(0)
+	get_tree().quit(0)
