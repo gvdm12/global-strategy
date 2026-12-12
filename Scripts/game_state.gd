@@ -8,6 +8,10 @@ const SAVE_MIGRATOR = preload("res://Scripts/save_migrator.gd")
 const LEADERS_PATH := "res://Data/current_leaders.json"
 const SAVE_PATH := "user://global_strategy_save.json"
 
+var pending_scenario_id: String = "world_1936"
+var pending_difficulty: String = "normal"
+var pending_historicity: String = "historical"
+
 # The campaign dictionary is the only mutable game-state root. Historical4X
 # exposes this exact Dictionary; legacy UI fields below are views into it.
 var campaign_state: Dictionary = {}
