@@ -7,7 +7,7 @@
   "starting_day": 1,
   "data_status": "partial",
   "historical_accuracy": "mixed_source_data",
-  "nations": "source:Data/world_country_profiles.json",
+  "nations": [],
   "province_owners": "source:Data/world_provinces.json",
   "leaders": "source:Data/current_leaders.json",
   "relations": "unknown",
@@ -18,5 +18,6 @@
     "Текущая география и владельцы берутся из локальной базы провинций; точная дата среза этой базы должна быть проверена отдельно.",
     "Справочник руководителей содержит данные с разными датами обновления; отсутствующие записи остаются unknown.",
     "Военные силы, двусторонние отношения и национальные цели не реконструируются без подтверждённых источников."
-  ]
+  ],
+  "nations_data_status": "from_world_country_profiles"
 }
