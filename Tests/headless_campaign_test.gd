@@ -85,6 +85,92 @@ func _run() -> void:
 		return
 	game_state.auto_turn_enabled = false
 
+	print("TEST: stage three economy, diplomacy and armies")
+	var campaign: Dictionary = game_state.campaign_state
+	if int(campaign.get("diplomacy_points", 0)) < 12:
+		_fail("Diplomacy points were not initialized")
+		return
+	var province_by_id: Dictionary = {}
+	for province_value in campaign.get("provinces", []):
+		if typeof(province_value) == TYPE_DICTIONARY:
+			province_by_id[str(province_value.get("id", ""))] = province_value
+	var border_province_id := ""
+	var target_province_id := ""
+	var target_country_id := ""
+	var player_id := str(campaign.get("player_id", ""))
+	for province_value in campaign.get("provinces", []):
+		if typeof(province_value) != TYPE_DICTIONARY or str(province_value.get("owner", "")) != player_id:
+			continue
+		for neighbor_value in province_value.get("neighbors", []):
+			var neighbor_id := str(neighbor_value)
+			var neighbor: Dictionary = province_by_id.get(neighbor_id, {})
+			if neighbor.is_empty() or str(neighbor.get("owner", "")) == player_id:
+				continue
+			for relation_value in campaign.get("relations", []):
+				if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("id", "")) == str(neighbor.get("owner", "")):
+					border_province_id = str(province_value.get("id", ""))
+					target_province_id = neighbor_id
+					target_country_id = str(neighbor.get("owner", ""))
+					break
+			if not target_country_id.is_empty():
+				break
+		if not target_country_id.is_empty():
+			break
+	if target_country_id.is_empty():
+		_fail("Could not find a neighboring foreign province for the selected scenario")
+		return
+	if not historical.file_territorial_claim(target_country_id, target_province_id):
+		_fail("Could not file a territorial claim on a neighboring province")
+		return
+	if not historical.justify_war(target_country_id, "territorial_claim", target_province_id):
+		_fail("War justification did not consume diplomacy points")
+		return
+	if not historical.declare_war(target_country_id):
+		_fail("War could not be declared after a valid casus belli")
+		return
+	var unit_id := ""
+	for unit_value in historical.data.get("units", []):
+		if typeof(unit_value) == TYPE_DICTIONARY and str(unit_value.get("era", "industrial")) == str(campaign.get("era", "industrial")):
+			unit_id = str(unit_value.get("id", ""))
+			break
+	if unit_id.is_empty():
+		_fail("No recruitable unit was found for the current era")
+		return
+	var before_recruit: int = campaign.get("armies", []).size()
+	if not historical.recruit(unit_id, border_province_id) or not historical.recruit(unit_id, border_province_id):
+		_fail("Recruitment in an owned province failed")
+		return
+	var new_armies: Array = []
+	for army_value in campaign.get("armies", []):
+		if typeof(army_value) == TYPE_DICTIONARY and str(army_value.get("owner", "")) == player_id and str(army_value.get("location", "")) == border_province_id:
+			new_armies.append(army_value)
+	if new_armies.size() < 2:
+		_fail("New armies were not placed in the requested province")
+		return
+	var merge_first := int(new_armies[new_armies.size() - 2].get("id", -1))
+	var merge_second := int(new_armies[new_armies.size() - 1].get("id", -1))
+	if not historical.merge_armies(merge_first, merge_second):
+		_fail("Army stacks at the same province could not be merged")
+		return
+	if campaign.get("armies", []).size() != before_recruit + 1:
+		_fail("Army merge did not remove the redundant stack")
+		return
+	var movement_options: Array = historical.movement_targets(merge_first)
+	var can_reach_target := false
+	for movement_value in movement_options:
+		if typeof(movement_value) == TYPE_DICTIONARY and str(movement_value.get("id", "")) == target_province_id:
+			can_reach_target = true
+	if not can_reach_target or not historical.move_army(merge_first, target_province_id):
+		_fail("Army movement did not use the generated province adjacency graph")
+		return
+	var debt_before := float(campaign.get("debt", 0.0))
+	if not historical.take_loan(25.0) or not is_equal_approx(float(campaign.get("debt", 0.0)), debt_before + 25.0):
+		_fail("Public loan did not increase saved debt")
+		return
+	if not historical.repay_debt(10.0) or not is_equal_approx(float(campaign.get("debt", 0.0)), debt_before + 15.0):
+		_fail("Debt repayment did not reduce the outstanding balance")
+		return
+
 	print("TEST: migrate legacy v3 save")
 	var legacy_save := {
 		"version": 3,

@@ -17,6 +17,7 @@ const DIPLOMACY_SCRIPT = preload("res://Scripts/4x/diplomacy_4x.gd")
 const MILITARY_SCRIPT = preload("res://Scripts/4x/military_4x.gd")
 const EVENT_SCRIPT = preload("res://Scripts/4x/event_system_4x.gd")
 const ECONOMY_SCRIPT = preload("res://Scripts/4x/economy_4x.gd")
+const STAGE3_SCRIPT = preload("res://Scripts/4x/stage3_systems_4x.gd")
 
 var data: Dictionary = {}
 var state: Dictionary:
@@ -240,6 +241,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 	legacy_state.erase("legacy_relations")
 	state["legacy"] = legacy_state
 	state["campaign_initialized"] = true
+	STAGE3_SCRIPT.initialize(state)
 	state["auto_turn_enabled"] = false
 	state["auto_turn_speed"] = 1
 	GameState.country_state.bind_state(state, country_seed)
@@ -300,6 +302,8 @@ func advance_month() -> void:
 		if int(state.get("year", 1936)) >= int(era_value.get("from", 1936)) and int(state.get("year", 1936)) <= int(era_value.get("to", 1945)):
 			state["era"] = str(era_value.get("id", "industrial"))
 	_sync_player_provinces()
+	STAGE3_SCRIPT.process_month(state)
+	_sync_player_provinces()
 	if float(state.get("resources", {}).get("gold", 0.0)) <= 0.0:
 		state["bankruptcy_months"] = int(state.get("bankruptcy_months", 0)) + 1
 	else:
@@ -314,18 +318,58 @@ func _check_outcome() -> void:
 	if not str(state.get("outcome", "")).is_empty():
 		return
 	var victory: Dictionary = data.get("scenario", {}).get("victory", {})
-	if int(state.get("owned_provinces", 0)) >= int(state.get("victory_province_control", victory.get("province_control", 24))) or int(state.get("prestige", 0)) >= int(victory.get("prestige", 180)):
+	if int(state.get("owned_provinces", 0)) >= int(state.get("victory_province_control", victory.get("province_control", 24))):
 		state["outcome"] = "victory"
+		state["victory_reason"] = "Победа: под вашим контролем %d провинций — выполнено условие территориального влияния." % int(state.get("owned_provinces", 0))
+		return
+	if int(state.get("prestige", 0)) >= int(victory.get("prestige", 180)):
+		state["outcome"] = "victory"
+		state["victory_reason"] = "Победа: достигнут престиж %d — государство признано ведущей мировой державой." % int(state.get("prestige", 0))
 		return
 	if int(state.get("bankruptcy_months", 0)) >= int(victory.get("bankruptcy_months", 6)):
 		state["outcome"] = "defeat"
+		state["defeat_reason"] = "Поражение: казна оставалась пустой слишком долго, а государство не смогло обслуживать расходы и долг."
 		return
 	var player_capital_id := str(state.get("player_capital_id", ""))
 	if not player_capital_id.is_empty():
 		for province in state.get("provinces", []):
 			if str(province.get("id", "")) == player_capital_id and str(province.get("owner", "")) != str(state.get("player_id", "")):
 				state["outcome"] = "defeat"
+				state["defeat_reason"] = "Поражение: столица потеряна. Без контроля над столицей правительство больше не может управлять государством."
 				return
+
+func outcome_description() -> String:
+	return STAGE3_SCRIPT.outcome_description(state)
+
+func take_loan(amount: float) -> bool:
+	var result := STAGE3_SCRIPT.take_loan(state, amount)
+	if result:
+		campaign_changed.emit()
+	return result
+
+func repay_debt(amount: float) -> bool:
+	var result := STAGE3_SCRIPT.repay_debt(state, amount)
+	if result:
+		campaign_changed.emit()
+	return result
+
+func diplomatic_action(target_id: String, action: String) -> bool:
+	var result := STAGE3_SCRIPT.diplomatic_action(state, target_id, action)
+	if result:
+		campaign_changed.emit()
+	return result
+
+func justify_war(target_id: String, reason: String, province_id: String = "") -> bool:
+	var result := STAGE3_SCRIPT.justify_war(state, target_id, reason, province_id)
+	if result:
+		campaign_changed.emit()
+	return result
+
+func declare_war(target_id: String) -> bool:
+	var result := STAGE3_SCRIPT.declare_war(state, target_id)
+	if result:
+		campaign_changed.emit()
+	return result
 
 func building_catalog() -> Dictionary:
 	return ECONOMY_SCRIPT.building_catalog()
@@ -366,16 +410,10 @@ func toggle_law(law_id: String) -> bool:
 		campaign_changed.emit()
 	return result
 
-func diplomatic_action(target_id: String, action: String) -> bool:
-	var result := DIPLOMACY_SCRIPT.act(state, target_id, action)
-	if result:
-		campaign_changed.emit()
-	return result
-
-func recruit(unit_id: String) -> bool:
+func recruit(unit_id: String, province_id: String = "") -> bool:
 	for unit in data.get("units", []):
 		if str(unit.get("id", "")) == unit_id and str(unit.get("era", "industrial")) == str(state.get("era", "industrial")):
-			var result := MILITARY_SCRIPT.recruit(state, unit)
+			var result := MILITARY_SCRIPT.recruit(state, unit, province_id)
 			if result:
 				campaign_changed.emit()
 			return result
@@ -482,6 +520,12 @@ func move_army(army_id: int, destination_province_id: String) -> bool:
 		campaign_changed.emit()
 	return result
 
+func merge_armies(first_id: int, second_id: int) -> bool:
+	var result := MILITARY_SCRIPT.merge_armies(state, first_id, second_id)
+	if result:
+		campaign_changed.emit()
+	return result
+
 func disband_army(army_id: int) -> bool:
 	var result := MILITARY_SCRIPT.disband(state, army_id)
 	if result:
@@ -498,7 +542,7 @@ func movement_targets(army_id: int) -> Array:
 		return []
 	var current := str(army.get("location", ""))
 	var result: Array = []
-	for target_id in MILITARY_SCRIPT.ADJACENCY.get(current, []):
+	for target_id in MILITARY_SCRIPT.neighbor_ids(state, current):
 		for province_value in state.get("provinces", []):
 			if typeof(province_value) != TYPE_DICTIONARY or str(province_value.get("id", "")) != str(target_id):
 				continue
@@ -597,6 +641,7 @@ func from_dictionary(payload: Dictionary) -> void:
 	initialized = bool(payload.get("initialized", not saved_state.is_empty()))
 	state = saved_state.duplicate(true) if typeof(saved_state) == TYPE_DICTIONARY else {}
 	if initialized:
+		STAGE3_SCRIPT.initialize(state)
 		if data.is_empty():
 			_load_data()
 		state["political_legitimacy"] = float(state.get("political_legitimacy", 52.3))

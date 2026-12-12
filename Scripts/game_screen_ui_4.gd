@@ -1,0 +1,213 @@
+extends "res://Scripts/game_screen_ui_3.gd"
+
+func _build_scenarios() -> void:
+	var editor := _card("РЕДАКТОР СЦЕНАРИЕВ")
+	editor.add_child(_label("Сохраняй текущую кампанию как отдельный сценарий: государство, провинции, экономика, дипломатия, армии и дата будут записаны в файл.", 11, "#aebfbd"))
+	var name_input := LineEdit.new()
+	name_input.placeholder_text = "Название сценария"
+	name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	editor.add_child(name_input)
+	var date_row := HBoxContainer.new()
+	var year_input := SpinBox.new()
+	year_input.min_value = 1
+	year_input.max_value = 9999
+	year_input.value = GameState.current_year
+	year_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var month_input := SpinBox.new()
+	month_input.min_value = 1
+	month_input.max_value = 12
+	month_input.value = GameState.current_month
+	month_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var day_input := SpinBox.new()
+	day_input.min_value = 1
+	day_input.max_value = 30
+	day_input.value = GameState.current_day
+	day_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	date_row.add_child(year_input)
+	date_row.add_child(month_input)
+	date_row.add_child(day_input)
+	editor.add_child(date_row)
+	var save_button := _button("СОХРАНИТЬ СЦЕНАРИЙ")
+	save_button.pressed.connect(func():
+		if GameState.save_scenario(name_input.text, roundi(year_input.value), roundi(month_input.value), roundi(day_input.value)):
+			_show_page("Сценарии")
+	)
+	editor.add_child(save_button)
+	var saved := _card("СОХРАНЁННЫЕ СЦЕНАРИИ")
+	var scenario_files := GameState.list_scenarios()
+	if scenario_files.is_empty():
+		saved.add_child(_label("Пока нет пользовательских сценариев.", 11, "#aebfbd"))
+	else:
+		for file_name in scenario_files:
+			var row := HBoxContainer.new()
+			var scenario_title := _label(file_name.trim_suffix(".json").replace("_", " "), 11, "#e4e9e1")
+			scenario_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(scenario_title)
+			var load_button := _button("ЗАГРУЗИТЬ")
+			load_button.custom_minimum_size.x = 86
+			load_button.pressed.connect(func():
+				if GameState.load_scenario(file_name):
+					_show_page("Обзор")
+			)
+			row.add_child(load_button)
+			saved.add_child(row)
+	saved.add_child(_label("Примечание: редактор сохраняет игровые снимки и дату начала. Исторические значения населения, экономики и границ для прошлых эпох ещё требуют отдельной базы данных.", 10, "#e4c98c"))
+
+func _build_research() -> void:
+	var card := _card("ТЕХНОЛОГИИ И ИССЛЕДОВАНИЯ")
+	card.add_child(_label("Начни исследование. Прогресс увеличивается каждый игровой месяц.", 13, "#aebfbd"))
+	if GameState.active_research != "":
+		var active_cost := 100.0
+		for technology in GameState.technologies:
+			if str(technology.get("id", "")) == GameState.active_research:
+				active_cost = float(technology.get("cost", 100.0))
+				break
+		card.add_child(_label("Текущее исследование: %s — %.1f / %.0f научных очков" % [_technology_name(GameState.active_research), float(GameState.research_progress), active_cost], 15, "#d9e7d8"))
+		var progress := ProgressBar.new()
+		progress.max_value = active_cost
+		progress.value = GameState.research_progress
+		card.add_child(progress)
+	for technology in GameState.technologies:
+		var id := str(technology.get("id", ""))
+		var row := HBoxContainer.new()
+		var details := VBoxContainer.new()
+		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		details.add_child(_label(str(technology.get("name", "")) + "  •  %.0f млн" % _number_or(technology.get("cost", 0), 0.0), 14, "#e4e9e1"))
+		details.add_child(_label(str(technology.get("effect", "")), 12, "#9fb3b3"))
+		row.add_child(details)
+		var research_button := _button("ИЗУЧАТЬ")
+		research_button.disabled = GameState.completed_research.has(id) or GameState.active_research != ""
+		research_button.pressed.connect(GameState.start_research.bind(id))
+		row.add_child(research_button)
+		card.add_child(row)
+	var completed := _card("ИЗУЧЕННЫЕ ТЕХНОЛОГИИ")
+	var completed_text := "Пока нет завершённых исследований."
+	if not GameState.completed_research.is_empty():
+		completed_text = ""
+		for technology_name in GameState.completed_research:
+			if completed_text != "":
+				completed_text += ", "
+			completed_text += technology_name
+	completed.add_child(_label(completed_text, 13, "#b8c8c6"))
+
+func _refresh_current_page() -> void:
+	_refresh_header()
+	_refresh_log()
+	if page_panel != null and page_panel.visible:
+		_show_page(current_page)
+
+func _select_map_mode(mode: String) -> void:
+	if map_view != null:
+		map_view.call("set_map_mode", mode)
+	for mode_button in map_mode_buttons:
+		mode_button.button_pressed = str(mode_button.get_meta("map_mode", "")) == mode
+
+func _refresh_header() -> void:
+	if top_stats == null:
+		return
+	date_label.text = "%02d.%d  •  ХОД %d" % [GameState.current_month, GameState.current_year, GameState.current_turn]
+	var campaign: Dictionary = GameState.campaign_state
+	var resources: Dictionary = campaign.get("resources", {})
+	var economy: Dictionary = campaign.get("last_economy", {})
+	var population := float(campaign.get("population", 0.0))
+	top_stats.text = "КАЗНА %.1f   •   БАЛАНС %+.1f   •   НАСЕЛЕНИЕ %.1f млн" % [float(resources.get("gold", 0.0)), float(economy.get("balance", 0.0)), population]
+
+func _refresh_log() -> void:
+	if log_body == null:
+		return
+	for child in log_body.get_children():
+		log_body.remove_child(child)
+		child.queue_free()
+	if GameState.event_log.is_empty():
+		log_body.add_child(_label("Мирная обстановка • ожидаются события", 10, "#b8c8c6"))
+	else:
+		log_body.add_child(_label("ПОСЛЕДНЕЕ СОБЫТИЕ  •  " + GameState.event_log[0], 10, "#d0d9d2"))
+
+func _select_city(city: String) -> void:
+	selected_city = city
+	_show_page("Строительство")
+
+func _on_build_requested(building: Dictionary) -> void:
+	GameState.build_in_city(selected_city, building)
+
+func _technology_name(id: String) -> String:
+	for technology in GameState.technologies:
+		if str(technology.get("id", "")) == id:
+			return str(technology.get("name", id))
+	return id
+
+func _button_action(text_value: String, target_page: String) -> Button:
+	var result := _button(text_value)
+	result.pressed.connect(func(): _show_page(target_page))
+	return result
+
+func _card(title: String) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_apply_panel_style(panel, "#2c3b3e", "#8c7953")
+	page_body.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 7)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_child(column)
+	column.add_child(_label(title, 11, "#d4bd86"))
+	return column
+
+func _label(text_value: String, font_size: int, color_value: String) -> Label:
+	var label := Label.new()
+	label.text = text_value
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", Color(color_value))
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
+
+func _button(text_value: String) -> Button:
+	var button := Button.new()
+	button.text = text_value
+	button.custom_minimum_size.y = 31
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 11)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color("#34464a")
+	normal.border_color = Color("#8e7a50")
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(2)
+	normal.content_margin_left = 8
+	normal.content_margin_right = 8
+	normal.content_margin_top = 5
+	normal.content_margin_bottom = 5
+	var hover := normal.duplicate()
+	hover.bg_color = Color("#465b58")
+	hover.border_color = Color("#d7c18d")
+	var pressed := normal.duplicate()
+	pressed.bg_color = Color("#75613d")
+	pressed.border_color = Color("#e1cc99")
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("hover_pressed", pressed)
+	button.add_theme_color_override("font_color", Color("#eee7d6"))
+	button.add_theme_color_override("font_hover_color", Color("#fffaf0"))
+	button.add_theme_color_override("font_pressed_color", Color("#fff0c8"))
+	return button
+
+func _apply_panel_style(panel: PanelContainer, background: String, border_color: String) -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(background)
+	style.border_color = Color(border_color)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(3)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 9
+	style.content_margin_bottom = 9
+	panel.add_theme_stylebox_override("panel", style)
+
+func _format_number(value: int) -> String:
+	var raw := str(value)
+	var result := ""
+	for index in range(raw.length()):
+		if index > 0 and (raw.length() - index) % 3 == 0:
+			result += " "
+		result += raw.substr(index, 1)
+	return result

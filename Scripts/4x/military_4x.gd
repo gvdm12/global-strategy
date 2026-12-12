@@ -35,12 +35,20 @@ static func initialize_armies(state: Dictionary) -> void:
 
 static func process_month(state: Dictionary, data: Dictionary) -> void:
 	var armies: Array = state.get("armies", [])
+	var province_index: Dictionary = {}
+	for province_value in state.get("provinces", []):
+		if typeof(province_value) == TYPE_DICTIONARY:
+			province_index[str(province_value.get("id", ""))] = province_value
+	var supply_cache: Dictionary = {}
 	for army_index in range(armies.size()):
 		if typeof(armies[army_index]) != TYPE_DICTIONARY:
 			continue
 		var army: Dictionary = armies[army_index]
 		var army_owner := str(army.get("owner", state.get("player_id", "")))
-		var supplied := _has_supply(state, army)
+		if not supply_cache.has(army_owner):
+			supply_cache[army_owner] = _supply_reachability(state, army_owner, province_index)
+		var supplied_provinces: Dictionary = supply_cache[army_owner]
+		var supplied := supplied_provinces.has(str(army.get("location", "")))
 		army["supplied"] = supplied
 		if not supplied:
 			army["strength"] = maxf(0.0, float(army.get("strength", 100.0)) - 7.0)
@@ -52,7 +60,7 @@ static func process_month(state: Dictionary, data: Dictionary) -> void:
 			armies[army_index] = army
 			continue
 		var current := str(army.get("location", ""))
-		if not _are_adjacent(current, destination):
+		if not _are_adjacent(state, current, destination):
 			army["destination"] = ""
 			armies[army_index] = army
 			continue
@@ -197,6 +205,30 @@ static func _find_unit(data: Dictionary, unit_id: String) -> Dictionary:
 			return unit_value
 	return {"attack":12.0,"defense":10.0}
 
+static func _supply_reachability(state: Dictionary, owner: String, provinces: Dictionary) -> Dictionary:
+	var capital_id := ""
+	for province_value in provinces.values():
+		if str(province_value.get("owner", "")) == owner and bool(province_value.get("capital", false)):
+			capital_id = str(province_value.get("id", ""))
+			break
+	if capital_id.is_empty():
+		return {}
+	var reachable: Dictionary = {capital_id:true}
+	var queue: Array[String] = [capital_id]
+	while not queue.is_empty():
+		var current: String = queue.pop_front()
+		var current_province: Dictionary = provinces.get(current, {})
+		for neighbor_value in current_province.get("neighbors", []):
+			var neighbor_id := str(neighbor_value)
+			if reachable.has(neighbor_id) or not provinces.has(neighbor_id):
+				continue
+			var neighbor: Dictionary = provinces[neighbor_id]
+			if str(neighbor.get("owner", "")) != owner and str(neighbor.get("occupied_by", "")) != owner:
+				continue
+			reachable[neighbor_id] = true
+			queue.append(neighbor_id)
+	return reachable
+
 static func _has_supply(state: Dictionary, army: Dictionary) -> bool:
 	var owner := str(army.get("owner", state.get("player_id", "")))
 	var start := str(army.get("location", ""))
@@ -220,7 +252,7 @@ static func _has_supply(state: Dictionary, army: Dictionary) -> bool:
 		var current: String = queue.pop_front()
 		if current == capital_id:
 			return true
-		for neighbor in ADJACENCY.get(current, []):
+		for neighbor in provinces[current].get("neighbors", []):
 			if visited.has(neighbor) or not provinces.has(neighbor):
 				continue
 			if str(provinces[neighbor].get("owner", "")) != owner and str(provinces[neighbor].get("occupied_by", "")) != owner:
@@ -238,7 +270,7 @@ static func order_move(state: Dictionary, army_id: int, destination_id: String) 
 		if int(army.get("id", -1)) != army_id or str(army.get("owner", state.get("player_id", ""))) != str(state.get("player_id", "")):
 			continue
 		var current := str(army.get("location", ""))
-		if current == destination_id or not _are_adjacent(current, destination_id):
+		if current == destination_id or not _are_adjacent(state, current, destination_id):
 			return false
 		var target := _find_province(state, destination_id)
 		if target.is_empty():
@@ -252,8 +284,12 @@ static func order_move(state: Dictionary, army_id: int, destination_id: String) 
 		return true
 	return false
 
-static func _are_adjacent(first: String, second: String) -> bool:
-	return ADJACENCY.get(first, []).has(second)
+static func _are_adjacent(state: Dictionary, first: String, second: String) -> bool:
+	var province := _find_province(state, first)
+	if province.is_empty():
+		return false
+	var neighbors: Array = province.get("neighbors", [])
+	return neighbors.has(second)
 
 static func _find_province(state: Dictionary, province_id: String) -> Dictionary:
 	for province_value in state.get("provinces", []):
@@ -302,7 +338,7 @@ static func start_siege(state: Dictionary, province_id: String) -> bool:
 		if typeof(army_value) != TYPE_DICTIONARY:
 			continue
 		var army: Dictionary = army_value
-		if str(army.get("owner", player_id)) != player_id or not _are_adjacent(str(army.get("location", "")), province_id):
+		if str(army.get("owner", player_id)) != player_id or not _are_adjacent(state, str(army.get("location", "")), province_id):
 			continue
 		var sieges: Array = state.get("sieges", [])
 		sieges.append({
@@ -318,7 +354,17 @@ static func start_siege(state: Dictionary, province_id: String) -> bool:
 		return true
 	return false
 
-static func recruit(state: Dictionary, unit: Dictionary) -> bool:
+static func recruit(state: Dictionary, unit: Dictionary, province_id: String = "") -> bool:
+	var player_id := str(state.get("player_id", ""))
+	var chosen_id := province_id
+	if chosen_id.is_empty():
+		for province_value in state.get("provinces", []):
+			if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("owner", "")) == player_id and bool(province_value.get("capital", false)):
+				chosen_id = str(province_value.get("id", ""))
+				break
+	var province := _find_province(state, chosen_id)
+	if province.is_empty() or str(province.get("owner", "")) != player_id or bool(province.get("occupied_by", "") != ""):
+		return false
 	var cost := float(unit.get("cost", 20.0))
 	var materials := float(unit.get("materials", 5.0))
 	var resources: Dictionary = state.get("resources", {})
@@ -327,18 +373,47 @@ static func recruit(state: Dictionary, unit: Dictionary) -> bool:
 	resources["gold"] = float(resources.get("gold", 0.0)) - cost
 	resources["materials"] = float(resources.get("materials", 0.0)) - materials
 	state["resources"] = resources
-	var capital_id := ""
-	for province_value in state.get("provinces", []):
-		if typeof(province_value) == TYPE_DICTIONARY:
-			var province: Dictionary = province_value
-			if str(province.get("owner", "")) == str(state.get("player_id", "")) and bool(province.get("capital", false)):
-				capital_id = str(province.get("id", ""))
-				break
-	if capital_id.is_empty():
+	var armies: Array = state.get("armies", [])
+	armies.append({"id":int(state.get("next_army_id", 1)),"unit_id":str(unit.get("id", "")),"name":str(unit.get("name", "Отряд")),"owner":player_id,"strength":100.0,"morale":70,"supplied":true,"location":chosen_id,"destination":"","movement_progress":0})
+	state["next_army_id"] = int(state.get("next_army_id", 1)) + 1
+	state["armies"] = armies
+	state["army_count"] = armies.size()
+	return true
+
+static func neighbor_ids(state: Dictionary, province_id: String) -> Array:
+	var province := _find_province(state, province_id)
+	return province.get("neighbors", []).duplicate() if not province.is_empty() else []
+
+static func merge_armies(state: Dictionary, first_id: int, second_id: int) -> bool:
+	if first_id == second_id:
 		return false
 	var armies: Array = state.get("armies", [])
-	armies.append({"id":int(state.get("next_army_id", 1)),"unit_id":str(unit.get("id", "")),"name":str(unit.get("name", "Отряд")),"owner":str(state.get("player_id", "")),"strength":100.0,"morale":70,"supplied":true,"location":capital_id,"destination":"","movement_progress":0})
-	state["next_army_id"] = int(state.get("next_army_id", 1)) + 1
+	var first_index := -1
+	var second_index := -1
+	for index in range(armies.size()):
+		if typeof(armies[index]) != TYPE_DICTIONARY:
+			continue
+		var army: Dictionary = armies[index]
+		if str(army.get("owner", "")) != str(state.get("player_id", "")):
+			continue
+		if int(army.get("id", -1)) == first_id:
+			first_index = index
+		elif int(army.get("id", -1)) == second_id:
+			second_index = index
+	if first_index < 0 or second_index < 0:
+		return false
+	var first: Dictionary = armies[first_index]
+	var second: Dictionary = armies[second_index]
+	if str(first.get("location", "")) != str(second.get("location", "")) or not str(first.get("destination", "")).is_empty() or not str(second.get("destination", "")).is_empty():
+		return false
+	var first_strength := float(first.get("strength", 0.0))
+	var second_strength := float(second.get("strength", 0.0))
+	var combined_strength := first_strength + second_strength
+	first["strength"] = minf(200.0, combined_strength)
+	first["morale"] = roundi((float(first.get("morale", 50)) * first_strength + float(second.get("morale", 50)) * second_strength) / maxf(1.0, combined_strength))
+	first["name"] = str(first.get("name", "Армия")) + " • объединённая"
+	armies[first_index] = first
+	armies.remove_at(second_index)
 	state["armies"] = armies
 	state["army_count"] = armies.size()
 	return true

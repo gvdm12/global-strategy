@@ -1,0 +1,413 @@
+extends Control
+
+const MAIN_MENU_SCENE := "res://MainMenu.tscn"
+const CITIES_PATH := "res://Data/world_cities.json"
+const MAP_CANVAS_SCRIPT = preload("res://Scripts/map_canvas.gd")
+const BUILDING_OPTIONS: Array[Dictionary] = [
+	{"id":"road", "name":"Дороги и транспорт", "category":"Инфраструктура", "cost":120.0, "income":1.0, "upkeep":0.4, "description":"Повышает инфраструктуру и доступность городов."},
+	{"id":"housing", "name":"Жилой квартал", "category":"Для населения", "cost":150.0, "income":1.8, "upkeep":0.5, "description":"Улучшает жилищные условия и настроение жителей."},
+	{"id":"hospital", "name":"Больница", "category":"Для населения", "cost":190.0, "income":0.0, "upkeep":1.0, "description":"Повышает качество медицинской помощи."},
+	{"id":"school", "name":"Школа", "category":"Образование", "cost":130.0, "income":0.0, "upkeep":0.6, "description":"Развивает базовое образование."},
+	{"id":"university", "name":"Университет", "category":"Образование и наука", "cost":260.0, "income":0.7, "upkeep":1.2, "description":"Ускоряет развитие человеческого капитала."},
+	{"id":"factory", "name":"Промышленное предприятие", "category":"Экономика", "cost":280.0, "income":5.0, "upkeep":1.5, "description":"Увеличивает промышленный потенциал."},
+	{"id":"power", "name":"Энергетический объект", "category":"Инфраструктура", "cost":240.0, "income":2.8, "upkeep":0.8, "description":"Укрепляет энергетическую инфраструктуру."},
+	{"id":"research", "name":"Научный центр", "category":"Наука", "cost":230.0, "income":0.3, "upkeep":0.9, "description":"Поддерживает научные исследования."},
+	{"id":"civil_protection", "name":"Центр гражданской защиты", "category":"Безопасность населения", "cost":210.0, "income":0.0, "upkeep":0.5, "description":"Поддерживает готовность служб помощи и защиту жителей."},
+	{"id":"farm", "name":"Агрокомплекс", "category":"Сельское хозяйство", "cost":200.0, "income":3.2, "upkeep":0.6, "description":"Повышает продовольственное производство и даёт доход."},
+	{"id":"port", "name":"Морской порт", "category":"Торговля и логистика", "cost":350.0, "income":4.5, "upkeep":1.3, "description":"Развивает торговлю и логистику прибрежных регионов."},
+	{"id":"fortification", "name":"Оборонительное сооружение", "category":"Защита региона", "cost":240.0, "income":0.0, "upkeep":1.0, "description":"Повышает условный оборонительный рейтинг региона."},
+	{"id":"barracks", "name":"Военный городок", "category":"Военная инфраструктура", "cost":300.0, "income":0.0, "upkeep":1.1, "description":"Снижает стоимость формирования армий в городе."},
+	{"id":"railway", "name":"Железнодорожный узел", "category":"Транспорт", "cost":360.0, "income":2.2, "upkeep":1.4, "description":"Улучшает гражданские перевозки и связь между городами."},
+	{"id":"water_utility", "name":"Водоочистная станция", "category":"Коммунальная инфраструктура", "cost":210.0, "income":0.4, "upkeep":0.8, "description":"Повышает надёжность водоснабжения и санитарные условия."},
+	{"id":"solar_farm", "name":"Солнечная электростанция", "category":"Энергетика", "cost":320.0, "income":3.6, "upkeep":0.9, "description":"Создаёт дополнительную выработку электроэнергии."},
+	{"id":"data_center", "name":"Центр обработки данных", "category":"Цифровая экономика", "cost":430.0, "income":4.2, "upkeep":1.8, "description":"Поддерживает цифровые услуги и производительность бизнеса."},
+	{"id":"commercial_hub", "name":"Торгово-деловой центр", "category":"Услуги и торговля", "cost":390.0, "income":4.0, "upkeep":1.5, "description":"Развивает внутренний рынок и сектор услуг."},
+	{"id":"recycling", "name":"Комплекс переработки отходов", "category":"Экология", "cost":180.0, "income":0.7, "upkeep":0.6, "description":"Снижает экологическую нагрузку и создаёт вторичные ресурсы."}
+]
+
+var page_title: Label
+var page_body: VBoxContainer
+var top_stats: Label
+var date_label: Label
+var log_body: VBoxContainer
+var page_panel: PanelContainer
+var map_view: Control
+var current_page := "Обзор"
+var selected_city: String = ""
+var selected_diplomacy_id: String = ""
+var selected_region_id: String = ""
+var selected_historical_province_id: String = ""
+var available_cities: Array[String] = []
+var city_populations: Dictionary = {}
+var navigation_buttons: Array[Button] = []
+var map_mode_buttons: Array[Button] = []
+var turn_timer: Timer
+var turn_speed := 1
+var auto_turn_button: Button
+var speed_button: Button
+
+func _number_or(value: Variant, fallback: float) -> float:
+	var value_type := typeof(value)
+	if value_type == TYPE_INT or value_type == TYPE_FLOAT:
+		return value
+	if value_type == TYPE_STRING:
+		var text_value: String = value
+		if text_value.is_valid_float():
+			return text_value.to_float()
+	return fallback
+
+func _ready() -> void:
+	if GameState.country_state == null:
+		get_tree().change_scene_to_file(MAIN_MENU_SCENE)
+		return
+	if not GameState.state_changed.is_connected(_refresh_current_page):
+		GameState.state_changed.connect(_refresh_current_page)
+	if not Historical4X.campaign_changed.is_connected(_refresh_current_page):
+		Historical4X.campaign_changed.connect(_refresh_current_page)
+	_load_cities()
+	_build_interface()
+	_refresh_header()
+
+func _load_cities() -> void:
+	var capital := str(GameState.country_profile.get("capital", "Столица"))
+	available_cities.append(capital)
+	if not FileAccess.file_exists(CITIES_PATH):
+		selected_city = capital
+		return
+	var file := FileAccess.open(CITIES_PATH, FileAccess.READ)
+	if file == null:
+		selected_city = capital
+		return
+	var parsed = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) == TYPE_DICTIONARY and parsed.has("places"):
+		var map_name := str(GameState.country_profile.get("map_name", GameState.country_state.country_name))
+		for place in parsed["places"]:
+			if typeof(place) != TYPE_DICTIONARY:
+				continue
+			var country_name := str(place.get("c", ""))
+			if country_name == map_name or country_name == GameState.country_state.country_name:
+				var city_name := str(place.get("n", ""))
+				if city_name != "":
+					city_populations[city_name] = maxi(
+						roundi(_number_or(place.get("p", null), 0.0)),
+						roundi(_number_or(city_populations.get(city_name, 0), 0.0))
+					)
+					if not available_cities.has(city_name):
+						available_cities.append(city_name)
+	selected_city = capital
+
+func _build_interface() -> void:
+	# The map is the permanent game board. All management pages sit in a readable
+	# parchment-and-brass inspector beside the navigation rail.
+	map_view = Control.new()
+	map_view.set_script(MAP_CANVAS_SCRIPT)
+	map_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	map_view.mouse_filter = Control.MOUSE_FILTER_STOP
+	map_view.set("selected_country", str(GameState.country_profile.get("map_name", GameState.country_state.country_name)))
+	map_view.connect("country_selected", _on_campaign_country_selected)
+	map_view.connect("regions_loaded", _on_regions_loaded)
+	map_view.connect("region_selected", _on_region_selected)
+	map_view.connect("historical_province_selected", _on_historical_province_selected)
+	map_view.connect("empty_space_clicked", _on_map_empty_space_clicked)
+	add_child(map_view)
+
+	var header := PanelContainer.new()
+	header.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	header.offset_left = 14
+	header.offset_top = 12
+	header.offset_right = -14
+	header.offset_bottom = 76
+	header.mouse_filter = Control.MOUSE_FILTER_STOP
+	_apply_panel_style(header, "#17252b", "#9b8455")
+	add_child(header)
+	var header_row := HBoxContainer.new()
+	header_row.add_theme_constant_override("separation", 14)
+	header.add_child(header_row)
+	var identity := VBoxContainer.new()
+	identity.custom_minimum_size.x = 190
+	identity.add_child(_label(GameState.country_state.country_name.to_upper(), 17, "#f2ead8"))
+	date_label = _label("", 10, "#d0bd8e")
+	identity.add_child(date_label)
+	header_row.add_child(identity)
+	var stats_panel := PanelContainer.new()
+	stats_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_apply_panel_style(stats_panel, "#202f34", "#4d6060")
+	header_row.add_child(stats_panel)
+	top_stats = _label("", 11, "#e9e1cf")
+	top_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	top_stats.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	top_stats.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	stats_panel.add_child(top_stats)
+
+	var advance_button := _button("СЛЕДУЮЩИЙ ХОД  ▶")
+	advance_button.custom_minimum_size = Vector2(150, 40)
+	advance_button.tooltip_text = "Продвинуть кампанию на один месяц"
+	advance_button.pressed.connect(func(): GameState.advance_turn())
+	header_row.add_child(advance_button)
+	auto_turn_button = _button("▶ АВТО")
+	auto_turn_button.custom_minimum_size = Vector2(94, 40)
+	auto_turn_button.tooltip_text = "Запустить автоход или поставить игру на паузу"
+	auto_turn_button.pressed.connect(_toggle_auto_turns)
+	header_row.add_child(auto_turn_button)
+	speed_button = _button("x1")
+	speed_button.custom_minimum_size = Vector2(48, 40)
+	speed_button.tooltip_text = "Изменить скорость автоматического хода"
+	speed_button.pressed.connect(_cycle_turn_speed)
+	header_row.add_child(speed_button)
+
+	turn_timer = Timer.new()
+	turn_timer.wait_time = 3.0
+	turn_timer.timeout.connect(func(): GameState.advance_turn())
+	add_child(turn_timer)
+
+	var navigation_panel := PanelContainer.new()
+	navigation_panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	navigation_panel.offset_left = 14
+	navigation_panel.offset_top = 92
+	navigation_panel.offset_right = 158
+	navigation_panel.offset_bottom = -76
+	navigation_panel.custom_minimum_size.x = 144
+	navigation_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_apply_panel_style(navigation_panel, "#17252b", "#9b8455")
+	add_child(navigation_panel)
+	var navigation_column := VBoxContainer.new()
+	navigation_column.add_theme_constant_override("separation", 6)
+	navigation_panel.add_child(navigation_column)
+	navigation_column.add_child(_label("УПРАВЛЕНИЕ ДЕРЖАВОЙ", 10, "#d4bd86"))
+	navigation_column.add_child(HSeparator.new())
+	var navigation_scroll := ScrollContainer.new()
+	navigation_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	navigation_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	navigation_column.add_child(navigation_scroll)
+	var navigation := VBoxContainer.new()
+	navigation.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	navigation.add_theme_constant_override("separation", 5)
+	navigation_scroll.add_child(navigation)
+	for page in ["Обзор", "Рейтинг", "Политика", "Экономика", "Города", "Регионы", "Строительство", "Армия", "Дипломатия", "Исследования", "Историческая 4X", "Сценарии", "Руководство"]:
+		var nav_button := _button(page)
+		nav_button.toggle_mode = true
+		nav_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nav_button.custom_minimum_size.y = 36
+		nav_button.add_theme_font_size_override("font_size", 11)
+		nav_button.pressed.connect(_show_page.bind(page))
+		navigation.add_child(nav_button)
+		navigation_buttons.append(nav_button)
+	var nav_spacer := Control.new()
+	nav_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	navigation_column.add_child(nav_spacer)
+	var back_button := _button("←  ВЫБОР СТРАНЫ")
+	back_button.custom_minimum_size.y = 38
+	back_button.pressed.connect(func(): get_tree().change_scene_to_file("res://WorldMap.tscn"))
+	navigation_column.add_child(back_button)
+
+	# IMPORTANT: LEFT_WIDE anchors are required here. TOP_LEFT made the bottom
+	# offset negative and collapsed the inspector, leaving only its heading visible.
+	page_panel = PanelContainer.new()
+	page_panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	var panel_width := clampf(get_viewport_rect().size.x * 0.205, 285.0, 325.0)
+	page_panel.offset_left = 168
+	page_panel.offset_top = 92
+	page_panel.offset_right = 168.0 + panel_width
+	page_panel.offset_bottom = -76
+	page_panel.custom_minimum_size = Vector2(panel_width, 0)
+	page_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_apply_panel_style(page_panel, "#202f34", "#a58b59")
+	add_child(page_panel)
+	var panel_column := VBoxContainer.new()
+	panel_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel_column.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	panel_column.add_theme_constant_override("separation", 8)
+	page_panel.add_child(panel_column)
+	var panel_header := HBoxContainer.new()
+	panel_column.add_child(panel_header)
+	page_title = _label("ОБЗОР", 16, "#e8d5a5")
+	page_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel_header.add_child(page_title)
+	var close_button := _button("✕")
+	close_button.custom_minimum_size = Vector2(32, 30)
+	close_button.tooltip_text = "Скрыть панель и показать карту"
+	close_button.pressed.connect(func():
+		page_panel.visible = false
+		current_page = "Карта"
+	)
+	panel_header.add_child(close_button)
+	panel_column.add_child(HSeparator.new())
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	panel_column.add_child(scroll)
+	page_body = VBoxContainer.new()
+	page_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page_body.add_theme_constant_override("separation", 9)
+	page_body.custom_minimum_size.x = panel_width - 30.0
+	scroll.add_child(page_body)
+	page_panel.visible = true
+
+	var event_bar := PanelContainer.new()
+	event_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	event_bar.offset_left = 168
+	event_bar.offset_top = -72
+	event_bar.offset_right = -14
+	event_bar.offset_bottom = -44
+	event_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_apply_panel_style(event_bar, "#17252b", "#746343")
+	add_child(event_bar)
+	log_body = VBoxContainer.new()
+	log_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	event_bar.add_child(log_body)
+	_refresh_log()
+
+	var modes_panel := PanelContainer.new()
+	modes_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	modes_panel.offset_left = 168
+	modes_panel.offset_top = -40
+	modes_panel.offset_right = -14
+	modes_panel.offset_bottom = -8
+	modes_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_apply_panel_style(modes_panel, "#17252b", "#9b8455")
+	add_child(modes_panel)
+	var modes_row := HBoxContainer.new()
+	modes_row.add_theme_constant_override("separation", 5)
+	modes_panel.add_child(modes_row)
+	for mode_data in [
+		{"label":"ПОЛИТИКА", "mode":"political"},
+		{"label":"НАСЕЛЕНИЕ", "mode":"population"},
+		{"label":"ДОХОД", "mode":"income"},
+		{"label":"ДИПЛОМАТИЯ", "mode":"diplomacy"},
+		{"label":"ВОЙНА", "mode":"war"}
+	]:
+		var mode_button := _button(str(mode_data["label"]))
+		mode_button.toggle_mode = true
+		mode_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mode_button.custom_minimum_size.y = 27
+		mode_button.add_theme_font_size_override("font_size", 9)
+		mode_button.set_meta("map_mode", str(mode_data["mode"]))
+		mode_button.pressed.connect(_select_map_mode.bind(str(mode_data["mode"])))
+		modes_row.add_child(mode_button)
+		map_mode_buttons.append(mode_button)
+	_select_map_mode("political")
+
+	var zoom_panel := PanelContainer.new()
+	zoom_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	zoom_panel.offset_left = -60
+	zoom_panel.offset_top = -150
+	zoom_panel.offset_right = -12
+	zoom_panel.offset_bottom = -48
+	zoom_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_apply_panel_style(zoom_panel, "#17252b", "#9b8455")
+	add_child(zoom_panel)
+	var zoom_column := VBoxContainer.new()
+	zoom_column.add_theme_constant_override("separation", 3)
+	zoom_panel.add_child(zoom_column)
+	for zoom_entry in [{"text":"+","tip":"Приблизить"},{"text":"−","tip":"Отдалить"},{"text":"◎","tip":"Показать весь мир"}]:
+		var zoom_button := _button(str(zoom_entry["text"]))
+		zoom_button.custom_minimum_size = Vector2(34, 29)
+		zoom_button.tooltip_text = str(zoom_entry["tip"])
+		if zoom_entry["text"] == "+":
+			zoom_button.pressed.connect(func(): map_view.call("zoom_in"))
+		elif zoom_entry["text"] == "−":
+			zoom_button.pressed.connect(func(): map_view.call("zoom_out"))
+		else:
+			zoom_button.pressed.connect(func(): map_view.call("reset_view"))
+		zoom_column.add_child(zoom_button)
+
+	_show_page("Обзор")
+
+func _show_page(page: String) -> void:
+	if page_body == null:
+		return
+	current_page = page
+	for nav_button in navigation_buttons:
+		nav_button.button_pressed = nav_button.text == page
+	page_panel.visible = true
+	page_title.text = page.to_upper()
+	for child in page_body.get_children():
+		page_body.remove_child(child)
+		child.queue_free()
+	match page:
+		"Карта":
+			page_panel.visible = false
+		"Обзор":
+			_build_overview()
+		"Рейтинг":
+			_build_world_ranking()
+		"Политика":
+			_build_politics()
+		"Экономика":
+			_build_economy()
+		"Города":
+			_build_cities()
+		"Регионы":
+			_build_regions()
+		"Строительство":
+			_build_construction()
+		"Армия":
+			_build_army()
+		"Дипломатия":
+			_build_diplomacy()
+		"Исследования":
+			_build_research()
+		"Историческая 4X":
+			_build_historical_4x()
+		"Сценарии":
+			_build_scenarios()
+		"Руководство":
+			_build_guide()
+	_style_page_controls(page_body)
+	_refresh_header()
+
+func _style_page_controls(root: Node) -> void:
+	for child in root.get_children():
+		if child is LineEdit:
+			var input_style := StyleBoxFlat.new()
+			input_style.bg_color = Color("#17262b")
+			input_style.border_color = Color("#776849")
+			input_style.set_border_width_all(1)
+			input_style.set_corner_radius_all(2)
+			input_style.content_margin_left = 9
+			input_style.content_margin_right = 9
+			input_style.content_margin_top = 6
+			input_style.content_margin_bottom = 6
+			var focus_style := input_style.duplicate()
+			focus_style.border_color = Color("#d5bd85")
+			child.add_theme_stylebox_override("normal", input_style)
+			child.add_theme_stylebox_override("focus", focus_style)
+			child.add_theme_stylebox_override("read_only", input_style)
+			child.add_theme_color_override("font_color", Color("#eee7d6"))
+			child.add_theme_color_override("font_placeholder_color", Color("#87938d"))
+			child.add_theme_color_override("caret_color", Color("#e0c58d"))
+			child.add_theme_color_override("selection_color", Color("#78623e"))
+		elif child is OptionButton:
+			var option_style := StyleBoxFlat.new()
+			option_style.bg_color = Color("#26383c")
+			option_style.border_color = Color("#8b7650")
+			option_style.set_border_width_all(1)
+			option_style.set_corner_radius_all(2)
+			option_style.content_margin_left = 8
+			option_style.content_margin_right = 8
+			option_style.content_margin_top = 5
+			option_style.content_margin_bottom = 5
+			var option_hover := option_style.duplicate()
+			option_hover.bg_color = Color("#3a4d4b")
+			option_hover.border_color = Color("#d5bd85")
+			child.add_theme_stylebox_override("normal", option_style)
+			child.add_theme_stylebox_override("hover", option_hover)
+			child.add_theme_stylebox_override("pressed", option_hover)
+			child.add_theme_color_override("font_color", Color("#eee7d6"))
+			child.add_theme_color_override("font_hover_color", Color("#fff8e8"))
+			child.add_theme_color_override("font_pressed_color", Color("#f0d8a1"))
+		elif child is ProgressBar:
+			var progress_bg := StyleBoxFlat.new()
+			progress_bg.bg_color = Color("#142329")
+			progress_bg.border_color = Color("#756343")
+			progress_bg.set_border_width_all(1)
+			progress_bg.set_corner_radius_all(2)
+			var progress_fill := StyleBoxFlat.new()
+			progress_fill.bg_color = Color("#9a8151")
+			progress_fill.set_corner_radius_all(2)
+			child.add_theme_stylebox_override("background", progress_bg)
+			child.add_theme_stylebox_override("fill", progress_fill)
+		_style_page_controls(child)
