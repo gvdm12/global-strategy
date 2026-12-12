@@ -17,6 +17,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 			trust_delta += 1
 			relation["trade_income"] = maxf(0.5, float(relation.get("trade_income", 1.0)))
 		relation["trust"] = clampi(int(relation.get("trust", 50)) + trust_delta, 0, 100)
+		relation["relation"] = int(relation["trust"])
 		relations[index] = relation
 	state["relations"] = relations
 	process_tensions(state)
@@ -44,7 +45,9 @@ static func act(state: Dictionary, target_id: String, action: String) -> bool:
 				if trust < 65 or status != "peace" or not bool(relation.get("non_aggression", false)):
 					return false
 				relation["status"] = "alliance"
+				relation["alliance"] = true
 				relation["trust"] = mini(100, trust + 8)
+				relation["relation"] = int(relation["trust"])
 			"non_aggression":
 				if status == "war" or bool(relation.get("non_aggression", false)) or trust < 35:
 					return false
@@ -72,6 +75,7 @@ static func act(state: Dictionary, target_id: String, action: String) -> bool:
 				if status == "war" or status == "alliance":
 					return false
 				relation["status"] = "war"
+				relation["alliance"] = false
 				relation["war_started_turn"] = int(state.get("turn", 1))
 				relation["war_score"] = 0
 				relation["peace_offer"] = {}
@@ -118,9 +122,11 @@ static func act(state: Dictionary, target_id: String, action: String) -> bool:
 						relations[ally_index].erase("joined_war_side")
 				state["relations"] = relations
 				relation["status"] = "peace"
+				relation["alliance"] = false
 				relation["peace_offer"] = false
 				relation["peace_terms"] = {"territories_transferred": occupied_count, "accepted_turn": int(state.get("turn", 1))}
 				relation["trust"] = maxi(0, trust - 5)
+				relation["relation"] = int(relation["trust"])
 				state["last_war_report"] = "Мирный договор заключён. Аннексировано оккупированных провинций: %d." % occupied_count
 			_:
 				return false
