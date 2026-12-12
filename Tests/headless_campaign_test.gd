@@ -63,7 +63,7 @@ func _run() -> void:
 	if map_renderer.get("province_shapes").size() < 1500:
 		_fail("Map renderer did not receive the full local province geometry")
 		return
-	await RenderingServer.frame_post_draw
+	await get_tree().process_frame
 	map_canvas.queue_free()
 	await get_tree().process_frame
 	print("TEST: single-source aliases")
