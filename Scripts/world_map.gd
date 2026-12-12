@@ -19,6 +19,8 @@ var start_game_button: Button
 var political_regimes: Dictionary = {}
 var regime_labels: Dictionary = {}
 var historical_nations_by_id: Dictionary = {}
+var scenario_country_picker: OptionButton
+var historical_picker_ids: Array[String] = []
 
 func _ready() -> void:
 	map_canvas.country_selected.connect(_on_country_selected)
@@ -85,6 +87,66 @@ func _apply_historical_scenario_selectors() -> void:
 		historical_profile["gameplay"] = {"stability": 50, "development": 50, "industry": 50, "agriculture": 50, "infrastructure": 50, "treasury": 0}
 		profile_by_map_name[str(historical_profile["map_name"])] = historical_profile
 
+
+func _scenario_subtitle() -> String:
+	match GameState.pending_scenario_id:
+		"world_1914":
+			return "1914 • ИСТОРИЧЕСКАЯ КАРТА-РЕКОНСТРУКЦИЯ • ЧАСТЬ ПРОВИНЦИЙ UNKNOWN"
+		"world_2025":
+			return "2025 • ТЕРРИТОРИАЛЬНЫЙ СРЕЗ ПОКА НЕ ПОДТВЕРЖДЁН"
+		_:
+			return "ВЫБОР ГОСУДАРСТВА • НОВАЯ КАМПАНИЯ"
+
+func _populate_scenario_country_picker() -> void:
+	historical_picker_ids.clear()
+	for nation_value in historical_nations_by_id.values():
+		if typeof(nation_value) != TYPE_DICTIONARY:
+			continue
+		var nation: Dictionary = nation_value
+		if int(nation.get("province_count", 0)) <= 0:
+			continue
+		historical_picker_ids.append(str(nation.get("id", "")))
+	historical_picker_ids.sort()
+	for nation_id in historical_picker_ids:
+		var nation: Dictionary = historical_nations_by_id[nation_id]
+		var picker_index := scenario_country_picker.item_count
+		scenario_country_picker.add_item(str(nation.get("name", nation_id)))
+		scenario_country_picker.set_item_metadata(picker_index, nation_id)
+
+func _on_scenario_country_picked(index: int) -> void:
+	if index <= 0 or index >= scenario_country_picker.item_count:
+		return
+	var nation_id := str(scenario_country_picker.get_item_metadata(index))
+	if nation_id.is_empty() or not historical_nations_by_id.has(nation_id):
+		return
+	var nation: Dictionary = historical_nations_by_id[nation_id]
+	var profile := {
+		"id": nation_id,
+		"iso3": nation_id,
+		"name": str(nation.get("name", nation_id)),
+		"map_name": str(nation.get("name", nation_id)),
+		"capital": str(nation.get("capital", "unknown")),
+		"population": 0,
+		"area_km2": 0,
+		"currency": {},
+		"neighbors": [],
+		"government_system": null,
+		"economy": {"gdp_usd": null, "gdp_year": null, "unemployment_percent": null},
+		"resources": [],
+		"status": "Историческое государство • данные частичные",
+		"gameplay": {"stability": 50, "development": 50, "industry": 50, "agriculture": 50, "infrastructure": 50, "treasury": 0}
+	}
+	selected_country_profile = profile
+	selected_country_state = COUNTRY_STATE_MODEL.from_profile(profile)
+	selected_country_label.text = str(nation.get("name", nation_id)).to_upper()
+	start_game_button.disabled = false
+	var owned_count := int(nation.get("province_count", 0))
+	country_info_label.text = "ИСТОРИЧЕСКОЕ ГОСУДАРСТВО\n%s\n\nНачало сценария: 1 июля 1914 года\nПровинций по исторической реконструкции: %d\nСтолица: %s\nРуководитель: %s\nВоенная мощь и дипломатические отношения: нет проверенных данных.\n\nНеопределённые территории остаются без владельца." % [
+		str(nation.get("name", nation_id)), owned_count,
+		str(nation.get("capital", "unknown")),
+		str(nation.get("leader", "unknown"))
+	]
+
 func _load_political_regimes() -> void:
 	if not FileAccess.file_exists(REGIMES_PATH):
 		push_warning("Не найден файл политических режимов.")
@@ -113,7 +175,7 @@ func _build_interface() -> void:
 	var brand := VBoxContainer.new()
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	brand.add_child(UI.label("WORLD DOMINION", 17, UI.TEXT, false))
-	brand.add_child(UI.label("ВЫБОР ГОСУДАРСТВА • НОВАЯ КАМПАНИЯ", 10, UI.GOLD_LIGHT, false))
+	brand.add_child(UI.label(_scenario_subtitle(), 10, UI.GOLD_LIGHT, false))
 	top_row.add_child(brand)
 	var hint := UI.label("Выбери страну на карте", 12, UI.MUTED, false)
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -154,6 +216,16 @@ func _create_country_info_panel() -> void:
 	selected_country_label = UI.label("СТРАНА НЕ ВЫБРАНА", 20, UI.TEXT)
 	content.add_child(selected_country_label)
 	content.add_child(UI.divider())
+	scenario_country_picker = OptionButton.new()
+	scenario_country_picker.custom_minimum_size.y = 36
+	scenario_country_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scenario_country_picker.visible = GameState.pending_scenario_id == "world_1914"
+	if scenario_country_picker.visible:
+		scenario_country_picker.add_item("Выбрать историческое государство…")
+		scenario_country_picker.set_item_metadata(0, "")
+		_populate_scenario_country_picker()
+		scenario_country_picker.item_selected.connect(_on_scenario_country_picked)
+	content.add_child(scenario_country_picker)
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -211,6 +283,11 @@ func _on_country_selected(country_name: String) -> void:
 		return
 
 	selected_country_profile = profile.duplicate(true)
+	if scenario_country_picker != null and scenario_country_picker.visible:
+		for picker_index in range(scenario_country_picker.item_count):
+			if str(scenario_country_picker.get_item_metadata(picker_index)) == str(selected_country_profile.get("id", "")):
+				scenario_country_picker.select(picker_index)
+				break
 	start_game_button.disabled = false
 	selected_country_state = COUNTRY_STATE_MODEL.from_profile(profile)
 	var state := selected_country_state
