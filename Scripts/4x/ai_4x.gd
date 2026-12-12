@@ -430,7 +430,7 @@ static func initialize_world(state: Dictionary) -> void:
 		if owner.is_empty() or owner == player_id:
 			continue
 		if not owners.has(owner):
-			owners[owner] = {"count":0,"population":0.0,"capital":""}
+			owners[owner] = {"count":0,"population":0.0,"capital":"","name":str(province.get("country_name", owner))}
 		var info: Dictionary = owners[owner]
 		info["count"] = int(info["count"]) + 1
 		info["population"] = float(info["population"]) + float(province.get("population", 1.0))
@@ -447,7 +447,7 @@ static func initialize_world(state: Dictionary) -> void:
 		var personality_roll := _seeded_roll(owner, 0, "personality", int(state.get("ai_seed", 1936))) % 3
 		var personality := ["cautious", "trader", "aggressor"][personality_roll]
 		relations.append({
-			"id":owner,"name":owner,"map_name":owner,"status":"peace","trust":48,
+			"id":owner,"name":str(info.get("name", owner)),"map_name":str(info.get("name", owner)),"status":"peace","trust":48,
 			"personality":personality,"power":estimated_power,"benefit":20.0,"trade":false,
 			"ai_treasury":clampf(35.0 + estimated_power * 0.8, 30.0, 150.0),
 			"ai_food":35.0,"ai_industry":estimated_power * 0.75,"ai_science":3.0,
