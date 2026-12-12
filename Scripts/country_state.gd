@@ -28,6 +28,51 @@ func _country() -> Dictionary:
 		_campaign["country"] = value
 	return value
 
+func _province_metric(key: String, fallback: int) -> int:
+	if _campaign.is_empty():
+		return int(_seed.get(key, fallback))
+	var player_id := str(_campaign.get("player_id", ""))
+	var total := 0.0
+	var count := 0
+	for province_value in _campaign.get("provinces", []):
+		if typeof(province_value) != TYPE_DICTIONARY:
+			continue
+		var province: Dictionary = province_value
+		if str(province.get("owner", "")) != player_id:
+			continue
+		total += float(province.get(key, fallback))
+		count += 1
+	if count > 0:
+		return roundi(total / float(count))
+	return int(_country().get(key, _seed.get(key, fallback)))
+
+func _set_province_metric(key: String, value: int) -> void:
+	if _campaign.is_empty():
+		_seed[key] = clampi(value, 0, 100)
+		return
+	var provinces: Array = _campaign.get("provinces", [])
+	var player_id := str(_campaign.get("player_id", ""))
+	var owned_indices: Array[int] = []
+	var total := 0.0
+	for index in range(provinces.size()):
+		if typeof(provinces[index]) != TYPE_DICTIONARY:
+			continue
+		var province: Dictionary = provinces[index]
+		if str(province.get("owner", "")) != player_id:
+			continue
+		owned_indices.append(index)
+		total += float(province.get(key, value))
+	if owned_indices.is_empty():
+		_set_country(key, clampi(value, 0, 100))
+		return
+	var average := roundi(total / float(owned_indices.size()))
+	var delta := value - average
+	for index in owned_indices:
+		var province: Dictionary = provinces[index]
+		province[key] = clampi(roundi(float(province.get(key, value))) + delta, 0, 100)
+		provinces[index] = province
+	_campaign["provinces"] = provinces
+
 func _set_country(key: String, value: Variant) -> void:
 	if _campaign.is_empty():
 		_seed[key] = value
@@ -86,20 +131,20 @@ var stability: int:
 	set(value): _set_country("stability", clampi(value, 0, 100))
 
 var development: int:
-	get: return int(_country().get("development", _seed.get("development", 50)))
-	set(value): _set_country("development", clampi(value, 0, 100))
+	get: return _province_metric("development", 50)
+	set(value): _set_province_metric("development", value)
 
 var industry: int:
-	get: return int(_country().get("industry", _seed.get("industry", 50)))
-	set(value): _set_country("industry", clampi(value, 0, 100))
+	get: return _province_metric("industry", 50)
+	set(value): _set_province_metric("industry", value)
 
 var agriculture: int:
-	get: return int(_country().get("agriculture", _seed.get("agriculture", 50)))
-	set(value): _set_country("agriculture", clampi(value, 0, 100))
+	get: return _province_metric("agriculture", 50)
+	set(value): _set_province_metric("agriculture", value)
 
 var infrastructure: int:
-	get: return int(_country().get("infrastructure", _seed.get("infrastructure", 50)))
-	set(value): _set_country("infrastructure", clampi(value, 0, 100))
+	get: return _province_metric("infrastructure", 50)
+	set(value): _set_province_metric("infrastructure", value)
 
 var treasury: float:
 	get:
