@@ -264,6 +264,7 @@ func _run() -> void:
 	for _index in range(12):
 		game_state.advance_turn()
 	if int(game_state.campaign_state.get("turn", 0)) != initial_turn + 12:
+		print("DEBUG 12-TURN STOP: initial=%d actual=%d outcome=%s victory=%s defeat=%s gold=%.2f bankruptcy=%d owned=%d target=%d prestige=%d" % [initial_turn, int(game_state.campaign_state.get("turn", 0)), str(game_state.campaign_state.get("outcome", "")), str(game_state.campaign_state.get("victory_reason", "")), str(game_state.campaign_state.get("defeat_reason", "")), float(game_state.campaign_state.get("resources", {}).get("gold", 0.0)), int(game_state.campaign_state.get("bankruptcy_months", 0)), int(game_state.campaign_state.get("owned_provinces", 0)), int(game_state.campaign_state.get("victory_province_control", 0)), int(game_state.campaign_state.get("prestige", 0))])
 		_fail("12 strategic turns did not advance")
 		return
 	if int(game_state.current_day) != 1:
