@@ -22,3 +22,5 @@ jobs:
         run: godot --headless --path . --editor --quit
       - name: Launch main scene headlessly
         run: godot --headless --path . --quit-after 5
+      - name: Run campaign integration tests
+        run: godot --headless --path . --script res://Tests/headless_campaign_test.gd
