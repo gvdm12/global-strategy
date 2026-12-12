@@ -84,10 +84,10 @@ var political_course: String:
 	get: return str(_legacy_get("political_course", "Сбалансированное развитие"))
 	set(value): _legacy_set("political_course", value)
 var monthly_income: float:
-	get: return float(campaign_state.get("last_economy", {}).get("income", 0.0))
+	get: return float(campaign_state.get("last_economy", {}).get("income", _legacy_get("monthly_income_override", 0.0)))
 	set(value): _legacy_set("monthly_income_override", value)
 var monthly_expenses: float:
-	get: return float(campaign_state.get("last_economy", {}).get("upkeep", 0.0))
+	get: return float(campaign_state.get("last_economy", {}).get("upkeep", _legacy_get("monthly_expenses_override", 0.0)))
 	set(value): _legacy_set("monthly_expenses_override", value)
 var public_debt: float:
 	get: return float(campaign_state.get("public_debt", 0.0))
@@ -1765,12 +1765,20 @@ func load_game() -> bool:
 	if typeof(saved_campaign) != TYPE_DICTIONARY or saved_campaign.is_empty():
 		return false
 	campaign_state = saved_campaign.duplicate(true)
-	Historical4X.from_dictionary({
-		"initialized": bool(parsed.get("campaign_initialized", campaign_state.get("campaign_initialized", true))),
-		"state": campaign_state
-	})
 	_country_state = COUNTRY_STATE_MODEL.new()
 	_country_state.bind_state(campaign_state)
+	if bool(parsed.get("campaign_initialized", campaign_state.get("campaign_initialized", false))):
+		Historical4X.from_dictionary({"initialized": true, "state": campaign_state})
+	else:
+		# Pre-4X saves are upgraded into the current scenario while preserving
+		# their complete legacy campaign payload under campaign_state.legacy.
+		var old_profile := country_profile.duplicate(true)
+		var old_player_id := str(campaign_state.get("player_id", country_state.country_id))
+		if old_profile.is_empty():
+			old_profile = {"id": old_player_id, "name": country_state.country_name, "map_name": country_state.country_name}
+		Historical4X.start_campaign(old_player_id, old_profile)
+		campaign_state["campaign_initialized"] = true
+		_country_state.bind_state(campaign_state)
 	if country_profile.is_empty():
 		_apply_profile_leaders(country_state.country_id)
 	if world_states.is_empty():
