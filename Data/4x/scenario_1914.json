@@ -7,7 +7,7 @@
   "starting_day": 1,
   "data_status": "partial",
   "historical_accuracy": "unverified_fields_explicitly_unknown",
-  "nations": "unknown",
+  "nations": [],
   "province_owners": "unknown",
   "leaders": "unknown",
   "relations": "unknown",
@@ -18,5 +18,6 @@
     "В текущем репозитории нет проверенной полной базы владельцев провинций на 1914 год.",
     "Неизвестные сведения намеренно не заменяются современными или вымышленными данными.",
     "Сценарий является каталоговой заготовкой и не должен считаться исторически завершённым."
-  ]
+  ],
+  "nations_data_status": "unknown"
 }
