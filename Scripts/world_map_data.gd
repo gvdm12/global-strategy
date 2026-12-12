@@ -413,6 +413,9 @@ func get_province_render_shapes(map_size: Vector2) -> Array[Dictionary]:
 			if i + 2 < indices.size():
 				triangles.append(PackedVector2Array([screen_points[indices[i]], screen_points[indices[i + 1]], screen_points[indices[i + 2]]]))
 		if triangles.is_empty():
+			for i in range(1, screen_points.size() - 1):
+				triangles.append(PackedVector2Array([screen_points[0], screen_points[i], screen_points[i + 1]]))
+		if triangles.is_empty():
 			continue
 		var border := screen_points.duplicate()
 		border.append(border[0])
