@@ -97,6 +97,28 @@ func _run() -> void:
 		_fail("Legacy diplomatic fields were not preserved for relation merge")
 		return
 
+	var legacy_only_save := {
+		"version": 2,
+		"current_turn": 7,
+		"current_year": 1940,
+		"current_month": 6,
+		"country_profile": profile,
+		"country_state": {"id":"DEU","name":"Germany","population":83000000,"treasury":90.0}
+	}
+	var migrated_legacy_only: Dictionary = MIGRATOR.migrate(legacy_only_save)
+	if bool(migrated_legacy_only.get("campaign_initialized", true)):
+		_fail("Pre-4X save was incorrectly marked as an initialized 4X campaign")
+		return
+	if int(migrated_legacy_only.get("campaign_state", {}).get("turn", 0)) != 7:
+		_fail("Pre-4X save clock was not migrated")
+		return
+	var initial_relation_count := game_state.relations.size()
+	game_state.relations.append({"id":"TEST_SHARED_RELATION","status":"peace","trust":50})
+	if game_state.campaign_state.get("relations", []).size() != initial_relation_count + 1:
+		_fail("Legacy diplomacy API is not backed by canonical relations")
+		return
+	game_state.relations.pop_back()
+
 	print("TEST: advance 12 monthly turns")
 	var initial_turn := int(game_state.campaign_state.get("turn", 0))
 	for _index in range(12):
@@ -136,6 +158,9 @@ func _run() -> void:
 		return
 	if game_state.campaign_state != historical.state:
 		_fail("GameState and Historical4X do not share the canonical state")
+		return
+	if game_state.auto_turn_enabled:
+		_fail("Loaded campaign must resume paused")
 		return
 	var restored_gold := float(game_state.campaign_state.get("resources", {}).get("gold", 0.0))
 	if not is_equal_approx(game_state.country_state.treasury, restored_gold):
