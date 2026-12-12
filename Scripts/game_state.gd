@@ -6,57 +6,227 @@ signal log_added(message: String)
 const COUNTRY_STATE_MODEL = preload("res://Scripts/country_state.gd")
 const SAVE_MIGRATOR = preload("res://Scripts/save_migrator.gd")
 const LEADERS_PATH := "res://Data/current_leaders.json"
+const SAVE_PATH := "user://global_strategy_save.json"
 
-var country_state: CountryState
-var country_profile: Dictionary = {}
-var country_profiles: Array = []
-var current_turn: int = 1
-var current_year: int = 1936
-var current_month: int = 1
-var current_day: int = 1
-var days_elapsed: int = 0
-var armies: Array[Dictionary] = []
-var next_army_id: int = 1
-var conflicts: Array[Dictionary] = []
-var world_diplomacy: Dictionary = {}
-var world_conflicts: Array[Dictionary] = []
-var tax_rate: int = 15
-var happiness: int = 62
-var government_trust: int = 55
-var president_name: String = "Глава государства не назначен"
-var government_name: String = "Национальное правительство"
-var political_course: String = "Сбалансированное развитие"
-var monthly_income: float = 0.0
-var monthly_expenses: float = 0.0
-var public_debt: float = 0.0
-var budget_breakdown: Dictionary = {}
-var education_budget: int = 12
-var healthcare_budget: int = 12
-var infrastructure_budget: int = 10
-var defense_budget: int = 14
-var construction_queue: Array[Dictionary] = []
-var trade_bonus: float = 0.0
-var policy_expense_modifier: float = 0.0
-var buildings: Array[Dictionary] = []
-var city_buildings: Dictionary = {}
-var relations: Array[Dictionary] = []
-var world_states: Dictionary = {}
-var current_leaders: Dictionary = {}
-var head_of_state_title: String = "Глава государства"
-var head_of_government_name: String = ""
-var head_of_government_title: String = "Глава правительства"
-var region_states: Dictionary = {}
-var region_country_id: String = ""
-var active_research: String = ""
-var research_progress: int = 0
-var completed_research: Array[String] = []
-var technologies: Array[Dictionary] = []
-var event_log: Array[String] = []
-
-# Canonical campaign model shared with the Historical4X systems facade.
+# The campaign dictionary is the only mutable game-state root. Historical4X
+# exposes this exact Dictionary; legacy UI fields below are views into it.
 var campaign_state: Dictionary = {}
-var auto_turn_enabled: bool = false
-var auto_turn_speed: int = 1
+var auto_turn_enabled: bool:
+	get: return bool(campaign_state.get("auto_turn_enabled", false))
+	set(value): campaign_state["auto_turn_enabled"] = value
+var auto_turn_speed: int:
+	get: return int(campaign_state.get("auto_turn_speed", 1))
+	set(value): campaign_state["auto_turn_speed"] = clampi(value, 1, 5)
+
+var _country_state: CountryState
+var country_state: CountryState:
+	get: return _country_state
+	set(value):
+		_country_state = value
+		if _country_state != null and not campaign_state.is_empty():
+			_country_state.bind_state(campaign_state)
+
+var country_profile: Dictionary:
+	get: return _legacy_dict("country_profile")
+	set(value): _legacy_set("country_profile", value)
+var country_profiles: Array:
+	get: return _legacy_array("country_profiles")
+	set(value): _legacy_set("country_profiles", value)
+
+var current_turn: int:
+	get: return int(campaign_state.get("turn", 1))
+	set(value): campaign_state["turn"] = maxi(1, value)
+var current_year: int:
+	get: return int(campaign_state.get("year", 1936))
+	set(value): campaign_state["year"] = maxi(1, value)
+var current_month: int:
+	get: return int(campaign_state.get("month", 1))
+	set(value): campaign_state["month"] = clampi(value, 1, 12)
+var current_day: int:
+	get: return 1
+	set(_value): campaign_state["day"] = 1
+var days_elapsed: int:
+	get: return maxi(0, (current_turn - 1) * 30)
+	set(_value): pass
+
+var armies: Array[Dictionary]:
+	get: return _legacy_dict_array("armies")
+	set(value): _legacy_set("armies", value)
+var next_army_id: int:
+	get: return int(_legacy_get("next_army_id", 1))
+	set(value): _legacy_set("next_army_id", maxi(1, value))
+var conflicts: Array[Dictionary]:
+	get: return _legacy_dict_array("conflicts")
+	set(value): _legacy_set("conflicts", value)
+var world_diplomacy: Dictionary:
+	get: return _legacy_dict("world_diplomacy")
+	set(value): _legacy_set("world_diplomacy", value)
+var world_conflicts: Array[Dictionary]:
+	get: return _legacy_dict_array("world_conflicts")
+	set(value): _legacy_set("world_conflicts", value)
+
+var tax_rate: int:
+	get: return roundi(float(campaign_state.get("tax_rate", 15)))
+	set(value): campaign_state["tax_rate"] = clampf(float(value), 5.0, 35.0)
+var happiness: int:
+	get: return int(campaign_state.get("happiness", 55))
+	set(value): campaign_state["happiness"] = clampi(value, 0, 100)
+var government_trust: int:
+	get: return int(campaign_state.get("government_trust", 50))
+	set(value): campaign_state["government_trust"] = clampi(value, 0, 100)
+var president_name: String:
+	get: return str(_legacy_get("president_name", "Глава государства не назначен"))
+	set(value): _legacy_set("president_name", value)
+var government_name: String:
+	get: return str(_legacy_get("government_name", "Национальное правительство"))
+	set(value): _legacy_set("government_name", value)
+var political_course: String:
+	get: return str(_legacy_get("political_course", "Сбалансированное развитие"))
+	set(value): _legacy_set("political_course", value)
+var monthly_income: float:
+	get: return float(campaign_state.get("last_economy", {}).get("income", 0.0))
+	set(value): _legacy_set("monthly_income_override", value)
+var monthly_expenses: float:
+	get: return float(campaign_state.get("last_economy", {}).get("upkeep", 0.0))
+	set(value): _legacy_set("monthly_expenses_override", value)
+var public_debt: float:
+	get: return float(campaign_state.get("public_debt", 0.0))
+	set(value): campaign_state["public_debt"] = maxf(0.0, value)
+var budget_breakdown: Dictionary:
+	get: return _legacy_dict("budget_breakdown")
+	set(value): _legacy_set("budget_breakdown", value)
+var education_budget: int:
+	get: return roundi(float(campaign_state.get("education_budget", 8)))
+	set(value): campaign_state["education_budget"] = clampf(float(value), 0.0, 30.0)
+var healthcare_budget: int:
+	get: return roundi(float(campaign_state.get("healthcare_budget", 7)))
+	set(value): campaign_state["healthcare_budget"] = clampf(float(value), 0.0, 30.0)
+var infrastructure_budget: int:
+	get: return roundi(float(campaign_state.get("infrastructure_budget", 6)))
+	set(value): campaign_state["infrastructure_budget"] = clampf(float(value), 0.0, 30.0)
+var defense_budget: int:
+	get: return roundi(float(campaign_state.get("defense_budget", 8)))
+	set(value): campaign_state["defense_budget"] = clampf(float(value), 0.0, 30.0)
+var construction_queue: Array[Dictionary]:
+	get: return _legacy_dict_array("construction_queue")
+	set(value): _legacy_set("construction_queue", value)
+var trade_bonus: float:
+	get: return float(_legacy_get("trade_bonus", 0.0))
+	set(value): _legacy_set("trade_bonus", value)
+var policy_expense_modifier: float:
+	get: return float(_legacy_get("policy_expense_modifier", 0.0))
+	set(value): _legacy_set("policy_expense_modifier", value)
+var buildings: Array[Dictionary]:
+	get: return _legacy_dict_array("buildings")
+	set(value): _legacy_set("buildings", value)
+var city_buildings: Dictionary:
+	get: return _legacy_dict("city_buildings")
+	set(value): _legacy_set("city_buildings", value)
+var relations: Array[Dictionary]:
+	get: return _legacy_dict_array("legacy_relations")
+	set(value): _legacy_set("legacy_relations", value)
+var world_states: Dictionary:
+	get: return _legacy_dict("world_states")
+	set(value): _legacy_set("world_states", value)
+var current_leaders: Dictionary = {}
+var head_of_state_title: String:
+	get: return str(_legacy_get("head_of_state_title", "Глава государства"))
+	set(value): _legacy_set("head_of_state_title", value)
+var head_of_government_name: String:
+	get: return str(_legacy_get("head_of_government_name", ""))
+	set(value): _legacy_set("head_of_government_name", value)
+var head_of_government_title: String:
+	get: return str(_legacy_get("head_of_government_title", "Глава правительства"))
+	set(value): _legacy_set("head_of_government_title", value)
+var region_states: Dictionary:
+	get: return _legacy_dict("region_states")
+	set(value): _legacy_set("region_states", value)
+var region_country_id: String:
+	get: return str(_legacy_get("region_country_id", ""))
+	set(value): _legacy_set("region_country_id", value)
+var active_research: String:
+	get: return str(campaign_state.get("active_technology", ""))
+	set(value): campaign_state["active_technology"] = value
+var research_progress: int:
+	get: return roundi(float(campaign_state.get("research_progress", 0.0)))
+	set(value): campaign_state["research_progress"] = float(maxi(0, value))
+var completed_research: Array[String]:
+	get: return _campaign_string_array("completed_technologies")
+	set(value): campaign_state["completed_technologies"] = value
+var technologies: Array:
+	get: return Historical4X.data.get("technologies", [])
+var event_log: Array[String]:
+	get: return _legacy_string_array("event_log")
+	set(value): _legacy_set("event_log", value)
+
+func _legacy_state() -> Dictionary:
+	if not campaign_state.has("legacy") or typeof(campaign_state.get("legacy")) != TYPE_DICTIONARY:
+		campaign_state["legacy"] = {}
+	return campaign_state["legacy"]
+
+func _legacy_get(key: String, fallback: Variant = null) -> Variant:
+	return _legacy_state().get(key, fallback)
+
+func _legacy_set(key: String, value: Variant) -> void:
+	var legacy := _legacy_state()
+	legacy[key] = value
+	campaign_state["legacy"] = legacy
+
+func _legacy_dict(key: String) -> Dictionary:
+	var legacy := _legacy_state()
+	var value = legacy.get(key, {})
+	if typeof(value) != TYPE_DICTIONARY:
+		value = {}
+		legacy[key] = value
+		campaign_state["legacy"] = legacy
+	return value
+
+func _legacy_array(key: String) -> Array:
+	var legacy := _legacy_state()
+	var value = legacy.get(key, [])
+	if typeof(value) != TYPE_ARRAY:
+		value = []
+		legacy[key] = value
+		campaign_state["legacy"] = legacy
+	return value
+
+func _legacy_dict_array(key: String) -> Array[Dictionary]:
+	var legacy := _legacy_state()
+	var value = legacy.get(key, null)
+	if value is Array and value.is_typed():
+		return value
+	var result: Array[Dictionary] = []
+	if value is Array:
+		for item in value:
+			if typeof(item) == TYPE_DICTIONARY:
+				result.append(item)
+	legacy[key] = result
+	campaign_state["legacy"] = legacy
+	return result
+
+func _legacy_string_array(key: String) -> Array[String]:
+	var legacy := _legacy_state()
+	var value = legacy.get(key, null)
+	if value is Array and value.is_typed():
+		return value
+	var result: Array[String] = []
+	if value is Array:
+		for item in value:
+			result.append(str(item))
+	legacy[key] = result
+	campaign_state["legacy"] = legacy
+	return result
+
+func _campaign_string_array(key: String) -> Array[String]:
+	var value = campaign_state.get(key, null)
+	if value is Array and value.is_typed():
+		return value
+	var result: Array[String] = []
+	if value is Array:
+		for item in value:
+			result.append(str(item))
+	campaign_state[key] = result
+	return result
 
 const SAVE_PATH := "user://global_strategy_save.json"
 
