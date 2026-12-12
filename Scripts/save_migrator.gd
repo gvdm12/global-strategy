@@ -29,6 +29,7 @@ static func migrate(source: Dictionary) -> Dictionary:
 			if typeof(old_state) == TYPE_DICTIONARY:
 				campaign = old_state.duplicate(true)
 
+	var had_4x_campaign := not campaign.is_empty()
 	var legacy_value = campaign.get("legacy", {})
 	var legacy: Dictionary = legacy_value.duplicate(true) if typeof(legacy_value) == TYPE_DICTIONARY else {}
 	for key in LEGACY_KEYS:
@@ -256,7 +257,7 @@ static func migrate(source: Dictionary) -> Dictionary:
 	for key in ["education_budget", "healthcare_budget", "infrastructure_budget", "defense_budget"]:
 		campaign[key] = clampf(float(campaign.get(key, payload.get(key, 8.0))), 0.0, 30.0)
 	campaign["legacy"] = legacy
-	campaign["campaign_initialized"] = bool(payload.get("campaign_initialized", not campaign.is_empty()))
+	campaign["campaign_initialized"] = bool(payload.get("campaign_initialized", had_4x_campaign))
 	campaign["auto_turn_enabled"] = bool(payload.get("auto_turn_enabled", false))
 	campaign["auto_turn_speed"] = clampi(int(payload.get("auto_turn_speed", 1)), 1, 5)
 	payload["campaign_state"] = campaign
