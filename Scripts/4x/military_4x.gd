@@ -35,12 +35,20 @@ static func initialize_armies(state: Dictionary) -> void:
 
 static func process_month(state: Dictionary, data: Dictionary) -> void:
 	var armies: Array = state.get("armies", [])
+	var province_index: Dictionary = {}
+	for province_value in state.get("provinces", []):
+		if typeof(province_value) == TYPE_DICTIONARY:
+			province_index[str(province_value.get("id", ""))] = province_value
+	var supply_cache: Dictionary = {}
 	for army_index in range(armies.size()):
 		if typeof(armies[army_index]) != TYPE_DICTIONARY:
 			continue
 		var army: Dictionary = armies[army_index]
 		var army_owner := str(army.get("owner", state.get("player_id", "")))
-		var supplied := _has_supply(state, army)
+		if not supply_cache.has(army_owner):
+			supply_cache[army_owner] = _supply_reachability(state, army_owner, province_index)
+		var supplied_provinces: Dictionary = supply_cache[army_owner]
+		var supplied := supplied_provinces.has(str(army.get("location", "")))
 		army["supplied"] = supplied
 		if not supplied:
 			army["strength"] = maxf(0.0, float(army.get("strength", 100.0)) - 7.0)
@@ -196,6 +204,30 @@ static func _find_unit(data: Dictionary, unit_id: String) -> Dictionary:
 		if typeof(unit_value) == TYPE_DICTIONARY and str(unit_value.get("id", "")) == unit_id:
 			return unit_value
 	return {"attack":12.0,"defense":10.0}
+
+static func _supply_reachability(state: Dictionary, owner: String, provinces: Dictionary) -> Dictionary:
+	var capital_id := ""
+	for province_value in provinces.values():
+		if str(province_value.get("owner", "")) == owner and bool(province_value.get("capital", false)):
+			capital_id = str(province_value.get("id", ""))
+			break
+	if capital_id.is_empty():
+		return {}
+	var reachable: Dictionary = {capital_id:true}
+	var queue: Array[String] = [capital_id]
+	while not queue.is_empty():
+		var current: String = queue.pop_front()
+		var current_province: Dictionary = provinces.get(current, {})
+		for neighbor_value in current_province.get("neighbors", []):
+			var neighbor_id := str(neighbor_value)
+			if reachable.has(neighbor_id) or not provinces.has(neighbor_id):
+				continue
+			var neighbor: Dictionary = provinces[neighbor_id]
+			if str(neighbor.get("owner", "")) != owner and str(neighbor.get("occupied_by", "")) != owner:
+				continue
+			reachable[neighbor_id] = true
+			queue.append(neighbor_id)
+	return reachable
 
 static func _has_supply(state: Dictionary, army: Dictionary) -> bool:
 	var owner := str(army.get("owner", state.get("player_id", "")))
