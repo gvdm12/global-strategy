@@ -402,12 +402,6 @@ func toggle_law(law_id: String) -> bool:
 		campaign_changed.emit()
 	return result
 
-func diplomatic_action(target_id: String, action: String) -> bool:
-	var result := DIPLOMACY_SCRIPT.act(state, target_id, action)
-	if result:
-		campaign_changed.emit()
-	return result
-
 func recruit(unit_id: String, province_id: String = "") -> bool:
 	for unit in data.get("units", []):
 		if str(unit.get("id", "")) == unit_id and str(unit.get("era", "industrial")) == str(state.get("era", "industrial")):
