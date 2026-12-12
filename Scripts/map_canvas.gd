@@ -294,30 +294,35 @@ func _refresh_map_metrics() -> void:
 		var country_id := str(profile.get("id", ""))
 		var map_name := str(profile.get("map_name", profile.get("name", "")))
 		var world_state: Dictionary = game_state.world_states.get(country_id, {})
-		if world_state.is_empty() or not country_metrics.has(map_name):
+		if world_state.is_empty():
 			continue
-		var metrics: Dictionary = country_metrics[map_name]
+		var metrics: Dictionary = country_metrics.get(map_name, {})
 		metrics["population_raw"] = _number_or(world_state.get("population", metrics.get("population_raw", 0)), 0.0)
 		metrics["development"] = _number_or(world_state.get("development", metrics.get("development", 45.0)), 45.0)
 		metrics["economy"] = _number_or(world_state.get("economy_index", metrics.get("economy", 45.0)), 45.0)
 		country_metrics[map_name] = metrics
+		country_metrics[country_id] = metrics
 	for relation in game_state.relations:
+		var relation_id := str(relation.get("id", ""))
 		var relation_map_name := str(relation.get("map_name", ""))
-		if country_metrics.has(relation_map_name):
-			var relation_metrics: Dictionary = country_metrics[relation_map_name]
-			relation_metrics["diplomacy"] = _number_or(relation.get("relation", 50), 50.0)
-			country_metrics[relation_map_name] = relation_metrics
+		var relation_metrics: Dictionary = country_metrics.get(relation_id, country_metrics.get(relation_map_name, {}))
+		if not relation_metrics.is_empty():
+			relation_metrics["diplomacy"] = _number_or(relation.get("relation", relation.get("trust", 50)), 50.0)
+			country_metrics[relation_id] = relation_metrics
+			if not relation_map_name.is_empty():
+				country_metrics[relation_map_name] = relation_metrics
 	var own_name := str(game_state.country_profile.get("map_name", game_state.country_state.country_name))
+	var own_id := str(game_state.country_state.country_id)
 	var own_population := _number_or(game_state.country_state.population, 0.0)
 	var max_population := maxf(1.0, own_population)
 	for metrics_value in country_metrics.values():
 		if typeof(metrics_value) == TYPE_DICTIONARY:
 			max_population = maxf(max_population, _number_or(metrics_value.get("population_raw", null), 0.0))
-	for map_name in country_metrics.keys():
-		var metrics: Dictionary = country_metrics[map_name]
+	for metric_key in country_metrics.keys():
+		var metrics: Dictionary = country_metrics[metric_key]
 		var raw_population := _number_or(metrics.get("population_raw", null), 0.0)
 		metrics["population"] = clampf(log(raw_population + 1.0) / log(max_population + 1.0) * 100.0, 0.0, 100.0)
-		country_metrics[map_name] = metrics
+		country_metrics[metric_key] = metrics
 	var own_metrics: Dictionary = country_metrics.get(own_name, {})
 	own_metrics["population_raw"] = own_population
 	own_metrics["population"] = clampf(log(own_population + 1.0) / log(max_population + 1.0) * 100.0, 0.0, 100.0)
@@ -325,13 +330,14 @@ func _refresh_map_metrics() -> void:
 	own_metrics["economy"] = _number_or(game_state.country_state.development, 0.0) * 0.45 + _number_or(game_state.country_state.industry, 0.0) * 0.55
 	own_metrics["diplomacy"] = 100.0
 	country_metrics[own_name] = own_metrics
+	country_metrics[own_id] = own_metrics
 	if map_viewport != null and map_viewport.get_child_count() > 0:
 		var renderer = map_viewport.get_child(0)
 		renderer.set("map_metrics", country_metrics)
 		renderer.set("map_mode", map_mode)
 		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		renderer.queue_redraw()
-	_refresh_region_ownership()
+	_refresh_historical_province_shapes()
 
 func set_map_mode(mode: String) -> void:
 	map_mode = mode
