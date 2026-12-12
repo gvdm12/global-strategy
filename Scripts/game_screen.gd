@@ -1554,61 +1554,88 @@ func _build_regions() -> void:
 
 
 func _build_army() -> void:
+	var player_id := str(GameState.campaign_state.get("player_id", ""))
+	var provinces: Array = GameState.campaign_state.get("provinces", [])
+	var armies: Array = GameState.campaign_state.get("armies", [])
+	var player_armies := 0
+	for army_value in armies:
+		if typeof(army_value) == TYPE_DICTIONARY and str(army_value.get("owner", player_id)) == player_id:
+			player_armies += 1
 	var summary := _card("ВОЕННОЕ УПРАВЛЕНИЕ")
-	var total_soldiers := 0
-	for army in GameState.armies:
-		total_soldiers += roundi(_number_or(army.get("soldiers", 0), 0.0))
-	summary.add_child(_label("Армий: %d  •  Личный состав: %s  •  Содержание: %.1f млн/месяц" % [GameState.armies.size(), _format_number(total_soldiers), float(total_soldiers) / 1000.0 * 1.2], 12, "#e4e9e1"))
-	summary.add_child(_label("Абстрактная игровая модель: гарнизоны защищают города, передислокация между ними занимает 3 игровых дня.", 11, "#aebfbd"))
-	var recruit := _card("ФОРМИРОВАНИЕ АРМИИ")
-	var city_select := OptionButton.new()
-	for city in available_cities:
-		city_select.add_item(city)
-	city_select.select(maxi(0, available_cities.find(selected_city)))
-	recruit.add_child(city_select)
-	var size_select := OptionButton.new()
-	var sizes := [1000, 3000, 5000, 10000, 20000]
-	for amount in sizes:
-		size_select.add_item("%s военнослужащих" % _format_number(amount))
-	recruit.add_child(size_select)
-	var recruit_button := _button("СФОРМИРОВАТЬ АРМИЮ")
+	summary.add_child(_label("Армейских соединений: %d  •  Провинций под контролем: %d" % [player_armies, GameState.campaign_state.get("owned_provinces", 0)], 12, "#e4e9e1"))
+	summary.add_child(_label("Один стратегический ход равен месяцу. Передвижение и бои обрабатываются военным модулем в конце каждого хода.", 11, "#aebfbd"))
+
+	var recruit := _card("ФОРМИРОВАНИЕ СОЕДИНЕНИЯ")
+	var unit_select := OptionButton.new()
+	var available_units: Array = []
+	for unit_value in Historical4X.data.get("units", []):
+		if typeof(unit_value) != TYPE_DICTIONARY:
+			continue
+		var unit: Dictionary = unit_value
+		if str(unit.get("era", "industrial")) != str(GameState.campaign_state.get("era", "industrial")):
+			continue
+		available_units.append(unit)
+		unit_select.add_item("%s • %.0f золота • %.0f материалов" % [str(unit.get("name", "Отряд")), float(unit.get("cost", 0.0)), float(unit.get("materials", 0.0))])
+		unit_select.set_item_metadata(unit_select.item_count - 1, str(unit.get("id", "")))
+	recruit.add_child(unit_select)
+	var recruit_button := _button("СФОРМИРОВАТЬ В СТОЛИЦЕ")
+	recruit_button.disabled = available_units.is_empty() or player_id.is_empty()
 	recruit_button.pressed.connect(func():
-		if city_select.selected >= 0 and size_select.selected >= 0:
-			GameState.recruit_army(available_cities[city_select.selected], sizes[size_select.selected])
+		if unit_select.selected >= 0:
+			Historical4X.recruit(str(unit_select.get_item_metadata(unit_select.selected)))
 	)
 	recruit.add_child(recruit_button)
-	var forces := _card("АРМИИ И ПЕРЕДИСЛОКАЦИЯ")
-	if GameState.armies.is_empty():
-		forces.add_child(_label("Армий пока нет. Сформируй первую армию в одном из городов.", 12, "#aebfbd"))
+
+	var forces := _card("СОЕДИНЕНИЯ И ПЕРЕДИСЛОКАЦИЯ")
+	if armies.is_empty():
+		forces.add_child(_label("На карте пока нет армий.", 12, "#aebfbd"))
 	else:
-		for army in GameState.armies:
+		for army_value in armies:
+			if typeof(army_value) != TYPE_DICTIONARY:
+				continue
+			var army: Dictionary = army_value
+			var owner_id := str(army.get("owner", player_id))
+			var is_player_army := owner_id == player_id
 			var row := VBoxContainer.new()
-			row.add_child(_label("%s  •  %s военнослужащих  •  Мораль %d/100" % [str(army.get("name", "Армия")), _format_number(roundi(_number_or(army.get("soldiers", 0), 0.0))), roundi(_number_or(army.get("morale", 70), 70.0))], 12, "#e4e9e1"))
-			var controls := VBoxContainer.new()
-			var destination := OptionButton.new()
-			destination.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			for city in available_cities:
-				destination.add_item(city)
-			var current_location := str(army.get("location", ""))
-			destination.select(maxi(0, available_cities.find(current_location)))
-			controls.add_child(destination)
-			var action_row := HBoxContainer.new()
-			var move := _button("ПЕРЕБРОСИТЬ")
-			move.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			move.pressed.connect(func():
-				if destination.selected >= 0:
-					GameState.move_army(int(army.get("id", -1)), available_cities[destination.selected])
-			)
-			action_row.add_child(move)
-			var disband := _button("РАСФОРМИРОВАТЬ")
-			disband.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			disband.pressed.connect(GameState.disband_army.bind(int(army.get("id", -1))))
-			action_row.add_child(disband)
-			controls.add_child(action_row)
-			row.add_child(controls)
-			var destination_name := str(army.get("destination", ""))
-			var status := "Местоположение: " + current_location if destination_name.is_empty() else "В пути к %s • осталось %d дней" % [destination_name, roundi(_number_or(army.get("movement_days", 0), 0.0))]
-			row.add_child(_label(status, 10, "#9fb3b3"))
+			var unit_name := str(army.get("name", army.get("unit_id", "Армия")))
+			var location_id := str(army.get("location", ""))
+			var location_name := location_id
+			for province_value in provinces:
+				if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("id", "")) == location_id:
+					location_name = str(province_value.get("name", location_id))
+					break
+			row.add_child(_label("%s  •  %s  •  Сила %.0f  •  Мораль %d/100" % [unit_name, location_name, float(army.get("strength", 0.0)), int(army.get("morale", 0))], 12, "#e4e9e1"))
+			if is_player_army:
+				var controls := HBoxContainer.new()
+				var destination := OptionButton.new()
+				destination.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				var targets := Historical4X.movement_targets(int(army.get("id", -1)))
+				for target_value in targets:
+					if typeof(target_value) != TYPE_DICTIONARY:
+						continue
+					var target: Dictionary = target_value
+					destination.add_item(str(target.get("name", target.get("id", "Провинция"))))
+					destination.set_item_metadata(destination.item_count - 1, str(target.get("id", "")))
+				controls.add_child(destination)
+				var move := _button("ПРИКАЗАТЬ ДВИЖЕНИЕ")
+				move.disabled = targets.is_empty()
+				move.pressed.connect(func():
+					if destination.selected >= 0:
+						Historical4X.move_army(int(army.get("id", -1)), str(destination.get_item_metadata(destination.selected)))
+				)
+				controls.add_child(move)
+				var disband := _button("РАСФОРМИРОВАТЬ")
+				disband.pressed.connect(func(): Historical4X.disband_army(int(army.get("id", -1))))
+				controls.add_child(disband)
+				row.add_child(controls)
+			var destination_id := str(army.get("destination", ""))
+			if not destination_id.is_empty():
+				var destination_name := destination_id
+				for province_value in provinces:
+					if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("id", "")) == destination_id:
+						destination_name = str(province_value.get("name", destination_id))
+						break
+				row.add_child(_label("Приказ: движение к %s" % destination_name, 10, "#d0bd8e"))
 			forces.add_child(row)
 
 func _toggle_auto_turns() -> void:
