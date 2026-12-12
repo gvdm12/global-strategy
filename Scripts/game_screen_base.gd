@@ -183,7 +183,7 @@ func _build_interface() -> void:
 	navigation.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	navigation.add_theme_constant_override("separation", 5)
 	navigation_scroll.add_child(navigation)
-	for page in ["Обзор", "Рейтинг", "Политика", "Экономика", "Города", "Регионы", "Строительство", "Армия", "Дипломатия", "Исследования", "Историческая 4X", "Сценарии", "Руководство"]:
+	for page in ["Обзор", "Рейтинг", "Политика", "Экономика", "Города", "Регионы", "Строительство", "Армия", "Дипломатия", "Исследования", "Историческая 4X", "Сценарии", "Журнал событий", "Руководство"]:
 		var nav_button := _button(page)
 		nav_button.toggle_mode = true
 		nav_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -354,6 +354,8 @@ func _show_page(page: String) -> void:
 			_build_historical_4x()
 		"Сценарии":
 			_build_scenarios()
+		"Журнал событий":
+			_build_event_journal()
 		"Руководство":
 			_build_guide()
 	_style_page_controls(page_body)
@@ -411,3 +413,57 @@ func _style_page_controls(root: Node) -> void:
 			child.add_theme_stylebox_override("background", progress_bg)
 			child.add_theme_stylebox_override("fill", progress_fill)
 		_style_page_controls(child)
+
+
+func _build_event_journal() -> void:
+	page_body.add_child(_label("ХРОНИКА КАМПАНИИ", 13, "#d4bd86"))
+	var entries: Array = GameState.event_log
+	if entries.is_empty():
+		page_body.add_child(_label("Событий пока нет. Продвигай ход, чтобы пополнять хронику.", 11, "#a9b3ad"))
+		return
+	for index in range(entries.size()):
+		var entry := PanelContainer.new()
+		_apply_panel_style(entry, "#17262b", "#435653")
+		var text_label := _label("%03d  %s" % [entries.size() - index, str(entries[index])], 11, "#e9e1cf")
+		text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		entry.add_child(text_label)
+		page_body.add_child(entry)
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	match event.keycode:
+		KEY_SPACE:
+			if turn_timer != null:
+				if turn_timer.is_stopped():
+					_toggle_auto_turns()
+				else:
+					turn_timer.stop()
+					GameState.auto_turn_enabled = false
+					if auto_turn_button != null:
+						auto_turn_button.text = "▶ АВТО"
+			get_viewport().set_input_as_handled()
+		KEY_KP_ADD, KEY_EQUAL:
+			_cycle_turn_speed()
+			get_viewport().set_input_as_handled()
+		KEY_KP_SUBTRACT, KEY_MINUS:
+			_cycle_turn_speed()
+			_cycle_turn_speed()
+			_cycle_turn_speed()
+			_cycle_turn_speed()
+			get_viewport().set_input_as_handled()
+		KEY_1:
+			_select_map_mode("political")
+			get_viewport().set_input_as_handled()
+		KEY_2:
+			_select_map_mode("population")
+			get_viewport().set_input_as_handled()
+		KEY_3:
+			_select_map_mode("income")
+			get_viewport().set_input_as_handled()
+		KEY_4:
+			_select_map_mode("diplomacy")
+			get_viewport().set_input_as_handled()
+		KEY_5:
+			_select_map_mode("war")
+			get_viewport().set_input_as_handled()
