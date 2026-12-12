@@ -508,3 +508,144 @@ func _show_campaign_outcome() -> void:
 	dialog.confirmed.connect(func(): get_tree().change_scene_to_file(MAIN_MENU_SCENE))
 	add_child(dialog)
 	dialog.popup_centered(Vector2i(560, 420))
+
+# Virtual extension points implemented by the UI layers.
+# Keeping their declarations in the base script lets Godot parse this class
+# before it loads the derived UI scripts.
+func _refresh_current_page() -> void:
+	pass
+
+func _refresh_header() -> void:
+	pass
+
+func _refresh_log() -> void:
+	pass
+
+func _on_campaign_country_selected(_country_name: String) -> void:
+	pass
+
+func _on_regions_loaded(_country_name: String, _regions: Array) -> void:
+	pass
+
+func _on_region_selected(_region_id: String, _region_name: String) -> void:
+	pass
+
+func _on_historical_province_selected(_province_id: String, _province_name: String) -> void:
+	pass
+
+func _on_map_empty_space_clicked() -> void:
+	pass
+
+func _toggle_auto_turns() -> void:
+	pass
+
+func _cycle_turn_speed() -> void:
+	pass
+
+func _select_city(_city: String) -> void:
+	pass
+
+func _on_build_requested(_building: Dictionary) -> void:
+	pass
+
+func _build_overview() -> void:
+	pass
+
+func _build_world_ranking() -> void:
+	pass
+
+func _build_politics() -> void:
+	pass
+
+func _build_economy() -> void:
+	pass
+
+func _build_cities() -> void:
+	pass
+
+func _build_regions() -> void:
+	pass
+
+func _build_construction() -> void:
+	pass
+
+func _build_army() -> void:
+	pass
+
+func _build_diplomacy() -> void:
+	pass
+
+func _build_research() -> void:
+	pass
+
+func _build_historical_4x() -> void:
+	pass
+
+func _build_scenarios() -> void:
+	pass
+
+func _build_guide() -> void:
+	pass
+
+func _card(_title: String) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_apply_panel_style(panel, "#2c3b3e", "#8c7953")
+	page_body.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 7)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_child(column)
+	column.add_child(_label(_title, 11, "#d4bd86"))
+	return column
+
+func _label(text_value: String, font_size: int, color_value: String) -> Label:
+	var label := Label.new()
+	label.text = text_value
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", Color(color_value))
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
+
+func _button(text_value: String) -> Button:
+	var button := Button.new()
+	button.text = text_value
+	button.custom_minimum_size.y = 31
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 11)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color("#34464a")
+	normal.border_color = Color("#8e7a50")
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(2)
+	normal.content_margin_left = 8
+	normal.content_margin_right = 8
+	normal.content_margin_top = 5
+	normal.content_margin_bottom = 5
+	var hover := normal.duplicate()
+	hover.bg_color = Color("#465b58")
+	hover.border_color = Color("#d7c18d")
+	var pressed := normal.duplicate()
+	pressed.bg_color = Color("#75613d")
+	pressed.border_color = Color("#e1cc99")
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("hover_pressed", pressed)
+	button.add_theme_color_override("font_color", Color("#eee7d6"))
+	button.add_theme_color_override("font_hover_color", Color("#fffaf0"))
+	button.add_theme_color_override("font_pressed_color", Color("#fff0c8"))
+	return button
+
+func _apply_panel_style(panel: PanelContainer, background: String, border_color: String) -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(background)
+	style.border_color = Color(border_color)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(3)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 9
+	style.content_margin_bottom = 9
+	panel.add_theme_stylebox_override("panel", style)
+
