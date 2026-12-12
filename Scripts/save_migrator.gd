@@ -89,7 +89,7 @@ static func _migrate_world_provinces(campaign: Dictionary) -> void:
 			continue
 		var center := Vector2(float(center_value[0]), float(center_value[1]))
 		var original_owner := str(old_province.get("province_of", old_province.get("original_owner", old_province.get("owner", ""))))
-		var original_iso3 := iso2_to_iso3.get(original_owner, original_owner)
+		var original_iso3: String = str(iso2_to_iso3.get(original_owner, original_owner))
 		var best_index := -1
 		var best_distance := INF
 		for index in range(migrated_provinces.size()):
