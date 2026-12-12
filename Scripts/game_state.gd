@@ -1145,6 +1145,7 @@ func load_game() -> bool:
 		_country_state.bind_state(campaign_state)
 	Historical4X.absorb_legacy_relations()
 	_country_state.bind_state(campaign_state)
+	auto_turn_enabled = false
 	if country_profile.is_empty():
 		_apply_profile_leaders(country_state.country_id)
 	if world_states.is_empty():
