@@ -241,10 +241,18 @@ static func migrate(source: Dictionary) -> Dictionary:
 	campaign["relations"] = relations
 	legacy.erase("conflicts")
 
-	# Preserve the old clock only when the canonical campaign did not contain it.
-	campaign["turn"] = maxi(1, int(campaign.get("turn", payload.get("current_turn", 1))))
-	campaign["year"] = maxi(1, int(campaign.get("year", payload.get("current_year", 1936))))
-	campaign["month"] = clampi(int(campaign.get("month", payload.get("current_month", 1))), 1, 12)
+	# Legacy daily turns are converted to monthly strategic turns. A true
+	# 4X save keeps its exact canonical clock.
+	if had_4x_campaign:
+		campaign["turn"] = maxi(1, int(campaign.get("turn", payload.get("current_turn", 1))))
+		campaign["year"] = maxi(1, int(campaign.get("year", payload.get("current_year", 1936))))
+		campaign["month"] = clampi(int(campaign.get("month", payload.get("current_month", 1))), 1, 12)
+	else:
+		var old_year := maxi(1936, int(payload.get("current_year", 1936)))
+		var old_month := clampi(int(payload.get("current_month", 1)), 1, 12)
+		campaign["year"] = old_year
+		campaign["month"] = old_month
+		campaign["turn"] = maxi(1, (old_year - 1936) * 12 + old_month)
 	campaign["public_debt"] = maxf(0.0, float(campaign.get("public_debt", payload.get("public_debt", 0.0))))
 	legacy["monthly_income_override"] = float(legacy.get("monthly_income_override", payload.get("monthly_income", 0.0)))
 	legacy["monthly_expenses_override"] = float(legacy.get("monthly_expenses_override", payload.get("monthly_expenses", 0.0)))
