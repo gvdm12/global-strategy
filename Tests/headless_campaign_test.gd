@@ -100,7 +100,7 @@ func _run() -> void:
 	if int(migrated.get("version", 0)) != MIGRATOR.CURRENT_VERSION:
 		_fail("Legacy save version was not upgraded")
 		return
-	if str(migrated_state.get("legacy", {}).get("country_profile", {}).get("id", "")) != "DEU":
+	if str(migrated_state.get("legacy", {}).get("country_profile", {}).get("id", "")) != "DE":
 		_fail("Legacy country profile was lost during migration")
 		return
 	if migrated_state.get("armies", []).is_empty() or not str(migrated_state["armies"][0].get("location", "")).begins_with("DEU-"):
