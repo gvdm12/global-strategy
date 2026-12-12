@@ -59,6 +59,7 @@ static func _migrate_world_provinces(campaign: Dictionary) -> void:
 			iso3_to_iso2[iso3] = iso2
 			iso2_to_iso3[iso2] = iso3
 	var old_provinces: Array = campaign.get("provinces", [])
+	print("WORLD MAP MIGRATION: legacy provinces=", old_provinces.size())
 	var migrated_provinces: Array = []
 	for source_value in province_data.get("provinces", []):
 		if typeof(source_value) != TYPE_DICTIONARY:
@@ -90,6 +91,7 @@ static func _migrate_world_provinces(campaign: Dictionary) -> void:
 		var center := Vector2(float(center_value[0]), float(center_value[1]))
 		var original_owner := str(old_province.get("province_of", old_province.get("original_owner", old_province.get("owner", ""))))
 		var original_iso3: String = str(iso2_to_iso3.get(original_owner, original_owner))
+		print("WORLD MAP MIGRATION: mapping ", old_id, " owner=", original_owner, " country=", original_iso3)
 		var best_index := -1
 		var best_distance := INF
 		for index in range(migrated_provinces.size()):
@@ -137,6 +139,7 @@ static func _migrate_world_provinces(campaign: Dictionary) -> void:
 			migrated["population"] = float(old_province.get("population", migrated.get("population", 0.0)))
 		migrated_provinces[best_index] = migrated
 		old_id_to_new_id[old_id] = str(migrated.get("id", ""))
+		print("WORLD MAP MIGRATION: mapped ", old_id, " -> ", old_id_to_new_id[old_id])
 		old_name_to_new_id[str(old_province.get("name", ""))] = str(migrated.get("id", ""))
 	campaign["provinces"] = migrated_provinces
 	var player_id := _normalize_country_id(str(campaign.get("player_id", "")), iso3_to_iso2)
