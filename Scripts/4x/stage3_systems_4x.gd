@@ -60,7 +60,8 @@ static func _process_ai_peace_responses(state: Dictionary) -> void:
 		var requested: Array = offer.get("province_ids", [])
 		var war_score := float(relation.get("war_score", 0.0))
 		var months_at_war := int(state.get("turn", 1)) - int(relation.get("war_started_turn", state.get("turn", 1)))
-		var accepted := requested.size() <= 1 and (war_score >= 12.0 or months_at_war >= 4)
+		var requested_count := requested.size()
+		var accepted := requested_count <= 3 and (war_score >= 12.0 + float(requested_count) * 8.0 or months_at_war >= 4 + requested_count)
 		if accepted:
 			var transferred := 0
 			for province_index in range(provinces.size()):
