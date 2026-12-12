@@ -109,8 +109,8 @@ func _run() -> void:
 	if bool(migrated_legacy_only.get("campaign_initialized", true)):
 		_fail("Pre-4X save was incorrectly marked as an initialized 4X campaign")
 		return
-	if int(migrated_legacy_only.get("campaign_state", {}).get("turn", 0)) != 7:
-		_fail("Pre-4X save clock was not migrated")
+	if int(migrated_legacy_only.get("campaign_state", {}).get("turn", 0)) != 54:
+		_fail("Pre-4X daily clock was not converted to monthly turns")
 		return
 	var initial_relation_count := game_state.relations.size()
 	game_state.relations.append({"id":"TEST_SHARED_RELATION","status":"peace","trust":50})
