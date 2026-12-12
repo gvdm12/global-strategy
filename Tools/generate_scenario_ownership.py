@@ -150,7 +150,8 @@ def feature_owner(properties: dict[str, Any], year: int, historical_ids: dict[st
         return historical_ids.get(str(properties.get("SUBJECTO", "")).strip(), "")
     if str(properties.get("geom_origin", "")) == "current_carried_back":
         return ""
-    license_name = str(properties.get("src_license", "")).strip()
+    license_value = properties.get("src_license")
+    license_name = "" if license_value is None else str(license_value).strip()
     license_lower = license_name.lower()
     if not license_name or "gadm" in license_lower or "non-commercial" in license_lower or "noncommercial" in license_lower:
         return ""
