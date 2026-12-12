@@ -108,21 +108,13 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 				news.push_front({"turn":turn,"year":year,"month":int(state.get("month", 1)),"category":"diplomacy","headline":"Мирные переговоры сорваны","body":"Государство %s отклонило предложение о мире." % str(relation.get("name", nation_id))})
 				state["world_news"] = news
 		if personality == "aggressor" and status == "peace":
-			var earliest_year := int({"DEU":1939,"ITA":1940,"SOV":1939,"JPN":1937}.get(nation_id, 1936))
-			var aggression := (power_ratio * 38.0 + float(100 - trust) * 0.42 + float(relation.get("tension", 0)) * 0.28) * (1.25 if str(state.get("difficulty", "normal")) == "hard" else (0.8 if str(state.get("difficulty", "normal")) == "easy" else 1.0))
-			if year >= earliest_year and aggression >= 58.0 and _deterministic_roll(nation_id, turn, "war") < clampi(roundi(aggression - 48.0), 3, 18):
-				relation["status"] = "war"
-				relation["war_started_turn"] = turn
-				relation["trust"] = maxi(0, trust - 35)
-				status = "war"
-				action = "Объявлена война"
-			else:
-				strategy = "military_buildup" if threat > 0.9 else "regional_pressure"
+			# War declarations are handled by the bilateral planner after evaluating borders and coalitions.
+			strategy = "military_buildup" if threat > 0.9 else "regional_pressure"
 		elif personality == "trader":
 			strategy = "economic_growth"
 			industry = minf(100.0, industry + (0.6 if treasury > 15.0 else 0.1))
 			science = minf(30.0, science + 0.08)
-			if not bool(relation.get("trade", false)) and trust >= 42 and status == "peace" and _deterministic_roll(nation_id, turn, "trade") < 12:
+			if not bool(relation.get("trade", false)) and trust >= 42 and status == "peace" and _seeded_roll(nation_id, turn, "trade", int(state.get("ai_seed", 1936))) < 12:
 				relation["trade"] = true
 				relation["trade_income"] = 1.5 + float(owned_count) * 0.2
 				relation["trust"] = mini(100, trust + 4)
@@ -465,7 +457,7 @@ static func initialize_world(state: Dictionary) -> void:
 			"ai_government_form":"parliamentary","ai_government_cooldown":0,
 			"ai_factions":{"people":35.0,"merchants":30.0,"nobility":35.0},
 			"ai_ideology_support":{"communism":7.0,"socialism":12.0,"social_democracy":20.0,"liberalism":18.0,"conservatism":17.0,"nationalism":10.0,"fascism":4.0,"agrarianism":8.0,"monarchism":4.0},
-			"ai_ruling_faction":"people","ai_months_to_election":48,"ai_ideology_support":{},
+			"ai_ruling_faction":"people","ai_months_to_election":48,
 			"ai_party_support":{"social_democrats":30.0,"liberals":22.0,"conservatives":22.0,"nationalists":16.0,"agrarians":10.0},
 			"ai_parliament":{},"ai_ruling_party":"social_democrats","ai_cabinet":{}
 		})
@@ -578,7 +570,7 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 			if other_owner != player_id and not relation_by_id.has(other_owner):
 				continue
 			var key := _pair_key(owner, other_owner)
-			border_pairs[key] = {"a":min_str(owner, other_owner),"b":max_str(owner, other_owner)}
+			border_pairs[key] = {"a":(owner if owner < other_owner else other_owner),"b":(other_owner if owner < other_owner else owner)}
 	var ai_pairs: Array = state.get("ai_diplomacy", [])
 	var pair_indices: Dictionary = {}
 	for index in range(ai_pairs.size()):
@@ -938,7 +930,7 @@ static func _count_ai_wars(pairs: Array) -> int:
 	return count
 
 static func _pair_key(a: String, b: String) -> String:
-	return min_str(a, b) + "|" + max_str(a, b)
+	return (a if a < b else b) + "|" + (b if a < b else a)
 
 static func _country_name(relation: Dictionary, fallback: String) -> String:
 	return str(relation.get("name", fallback))
