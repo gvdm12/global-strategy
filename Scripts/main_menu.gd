@@ -112,7 +112,21 @@ func _add_feature(parent: VBoxContainer, heading: String, description: String) -
 	parent.add_child(row)
 
 func _open_world_map() -> void:
-	get_tree().change_scene_to_file(WORLD_MAP_SCENE)
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "ВЫБОР СЦЕНАРИЯ"
+	dialog.dialog_text = "Выбери историческую точку старта. Для сценариев с неполной базой неизвестные сведения будут явно отмечены."
+	var options := OptionButton.new()
+	options.add_item("1936 — Мир на пороге перемен", 0)
+	options.add_item("1914 — Мир перед Первой мировой войной", 1)
+	options.add_item("2025 — Современный мир", 2)
+	options.select(0)
+	dialog.add_child(options)
+	dialog.confirmed.connect(func():
+		GameState.pending_scenario_id = ["world_1936", "world_1914", "world_2025"][options.selected]
+		get_tree().change_scene_to_file(WORLD_MAP_SCENE)
+	)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(560, 190))
 
 func _resume_game() -> void:
 	if GameState.load_game():
