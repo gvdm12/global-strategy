@@ -33,7 +33,6 @@ var country_shapes: Array[Dictionary] = []
 var country_spatial_grid: Dictionary = {}
 var country_label_data: Array[Dictionary] = []
 var capital_lookup: Dictionary = {}
-var loaded_region_country_name := ""
 const MAP_GRID_COLUMNS := 36
 const MAP_GRID_ROWS := 18
 const MAP_TEXTURE_SIZE := Vector2(2400.0, 1200.0)
@@ -48,7 +47,6 @@ var country_metrics: Dictionary = {}
 var country_iso3_by_map_name: Dictionary = {}
 var country_area_by_map_name: Dictionary = {}
 var game_state: Node
-var historical_province_shapes: Array[Dictionary] = []
 var selected_historical_province_id := ""
 
 
@@ -368,7 +366,7 @@ func _create_cached_map() -> void:
 	renderer.set_script(MAP_RENDERER_SCRIPT)
 	renderer.set("map_size", map_size)
 	renderer.set("render_shapes", shapes_for_renderer)
-	 renderer.set("province_shapes", provinces_for_renderer)
+	renderer.set("province_shapes", provinces_for_renderer)
 	renderer.set("owner_colors", WorldMapData.country_color_by_iso2)
 	renderer.set("map_metrics", country_metrics)
 	renderer.set("map_mode", map_mode)
