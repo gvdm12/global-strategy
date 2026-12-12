@@ -265,6 +265,16 @@ func _run() -> void:
 		game_state.advance_turn()
 	if int(game_state.campaign_state.get("turn", 0)) != initial_turn + 12:
 		print("DEBUG 12-TURN STOP: initial=%d actual=%d outcome=%s victory=%s defeat=%s gold=%.2f bankruptcy=%d owned=%d target=%d prestige=%d" % [initial_turn, int(game_state.campaign_state.get("turn", 0)), str(game_state.campaign_state.get("outcome", "")), str(game_state.campaign_state.get("victory_reason", "")), str(game_state.campaign_state.get("defeat_reason", "")), float(game_state.campaign_state.get("resources", {}).get("gold", 0.0)), int(game_state.campaign_state.get("bankruptcy_months", 0)), int(game_state.campaign_state.get("owned_provinces", 0)), int(game_state.campaign_state.get("victory_province_control", 0)), int(game_state.campaign_state.get("prestige", 0))])
+		var capital_id_debug := str(game_state.campaign_state.get("player_capital_id", ""))
+		var capital_owner_debug := ""
+		for province_debug in game_state.campaign_state.get("provinces", []):
+			if typeof(province_debug) == TYPE_DICTIONARY and str(province_debug.get("id", "")) == capital_id_debug:
+				capital_owner_debug = str(province_debug.get("owner", "")) + "/" + str(province_debug.get("occupied_by", ""))
+		print("DEBUG CAPITAL %s owner=%s player=%s wars=%d" % [capital_id_debug, capital_owner_debug, str(game_state.campaign_state.get("player_id", "")), int(game_state.campaign_state.get("ai_metrics", {}).get("wars_started", 0))])
+		for relation_debug in game_state.campaign_state.get("relations", []):
+			if typeof(relation_debug) == TYPE_DICTIONARY and str(relation_debug.get("status", "peace")) == "war":
+				print("DEBUG WAR RELATION %s %s" % [str(relation_debug.get("id", "")), str(relation_debug.get("war_started_turn", 0))])
+		print("DEBUG NEWS %s" % str(game_state.campaign_state.get("world_news", []).slice(0, 5)))
 		_fail("12 strategic turns did not advance")
 		return
 	if int(game_state.current_day) != 1:
