@@ -1000,6 +1000,9 @@ func advance_turn() -> void:
 	# Dictionary once; no daily or secondary monthly clock is advanced here.
 	Historical4X.advance_month()
 	_sync_legacy_snapshot_from_campaign()
+	var autosave_interval := maxi(1, int(campaign_state.get("autosave_interval_turns", 5)))
+	if current_turn % autosave_interval == 0:
+		save_game()
 	_add_log("Завершён стратегический ход: %02d.%04d." % [current_month, current_year])
 	state_changed.emit()
 
