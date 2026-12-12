@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import unicodedata
 from pathlib import Path
@@ -44,6 +45,38 @@ HISTORICAL_IDS = {
     "Armenia": "ARM", "Azerbaijan": "AZE", "Finland": "FIN", "Iceland": "ISL",
     "Luxembourg": "LUX", "Malta": "MLT", "Cyprus": "CYP", "Kuwait": "KWT",
     "Qatar": "QAT", "Brunei": "BRN", "Samoa": "WSM", "Fiji": "FJI",
+}
+
+CAPITAL_COORDS_1914 = {
+    "DEU": ("Berlin", 13.4050, 52.5200),
+    "AUT": ("Vienna", 16.3738, 48.2082),
+    "TUR": ("Constantinople", 28.9784, 41.0082),
+    "RUS": ("Saint Petersburg", 30.3351, 59.9343),
+    "GBR": ("London", -0.1276, 51.5072),
+    "FRA": ("Paris", 2.3522, 48.8566),
+    "ITA": ("Rome", 12.4964, 41.9028),
+    "JPN": ("Tokyo", 139.6917, 35.6895),
+    "CHN": ("Beijing", 116.4074, 39.9042),
+    "IRN": ("Tehran", 51.3890, 35.6892),
+    "THA": ("Bangkok", 100.5018, 13.7563),
+    "SRB": ("Belgrade", 20.4489, 44.7866),
+    "ROU": ("Bucharest", 26.1025, 44.4268),
+    "BGR": ("Sofia", 23.3219, 42.6977),
+    "GRC": ("Athens", 23.7275, 37.9838),
+    "BEL": ("Brussels", 4.3517, 50.8503),
+    "NLD": ("Amsterdam", 4.9041, 52.3676),
+    "PRT": ("Lisbon", -9.1393, 38.7223),
+    "ESP": ("Madrid", -3.7038, 40.4168),
+    "SWE": ("Stockholm", 18.0686, 59.3293),
+    "DNK": ("Copenhagen", 12.5683, 55.6761),
+    "NOR": ("Kristiania", 10.7522, 59.9139),
+    "CHE": ("Bern", 7.4474, 46.9480),
+    "MNE": ("Cetinje", 18.9230, 42.3900),
+    "ALB": ("Durres", 19.4500, 41.3200),
+    "AFG": ("Kabul", 69.2075, 34.5553),
+    "ETH": ("Addis Ababa", 38.7469, 9.0300),
+    "MEX": ("Mexico City", -99.1332, 19.4326),
+    "BRA": ("Rio de Janeiro", -43.1729, -22.9068),
 }
 
 
@@ -125,6 +158,29 @@ def feature_owner(properties: dict[str, Any], year: int, historical_ids: dict[st
     return iso2_by_iso3.get(iso3, "")
 
 
+def historical_capital_markers(provinces: list[dict[str, Any]], owners: dict[str, str]) -> dict[str, str]:
+    markers: dict[str, str] = {}
+    for owner_id, (_, longitude, latitude) in CAPITAL_COORDS_1914.items():
+        best_id = ""
+        best_distance = float("inf")
+        for province in provinces:
+            province_id = str(province.get("id", ""))
+            if owners.get(province_id) != owner_id:
+                continue
+            center = province.get("center", [])
+            if len(center) < 2:
+                continue
+            dx = (float(center[0]) - longitude) * math.cos(math.radians(latitude))
+            dy = float(center[1]) - latitude
+            distance_km = math.sqrt(dx * dx + dy * dy) * 111.0
+            if distance_km < best_distance:
+                best_distance = distance_km
+                best_id = province_id
+        if best_id and best_distance <= 350.0:
+            markers[owner_id] = best_id
+    return markers
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--year", type=int, choices=(1914, 2025), required=True)
@@ -189,6 +245,7 @@ def main() -> int:
         else:
             ambiguous.append(province_id)
 
+    capital_province_ids = historical_capital_markers(provinces, owners) if args.year == 1914 else {}
     if args.year == 1914:
         source_url = "https://github.com/aourednik/historical-basemaps/blob/master/geojson/world_1914.geojson"
         source_license = "GPL-3.0"
@@ -207,6 +264,7 @@ def main() -> int:
         "ambiguous_ids": ambiguous,
         "skipped_source_features": skipped_source_features,
         "provenance_by_owner": provenance,
+        "capital_province_ids": capital_province_ids,
         "owners": owners,
     }
     output_path = args.output or ROOT / "Data" / "4x" / f"province_owners_{args.year}.json"
