@@ -228,7 +228,7 @@ def main() -> None:
         iso3 = str(profile.get("iso3", ""))
         rings = country["rings"]
         component_areas = [max(0.0001, ring_area(ring)) for ring in rings]
-        allocations = [max(1, round(country_count * area / sum(component_areas))) for area in component_areas]
+        allocations = [max(1, math.floor(country_count * area / sum(component_areas) + 0.5)) for area in component_areas]
         while sum(allocations) > country_count and max(allocations) > 1:
             largest = max(range(len(allocations)), key=lambda i: allocations[i])
             allocations[largest] -= 1
