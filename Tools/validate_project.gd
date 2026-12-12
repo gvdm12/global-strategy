@@ -13,13 +13,13 @@ func _run_validation() -> void:
 
 	var game_scene: PackedScene = load("res://GameScreen.tscn") as PackedScene
 	if game_scene == null:
-		_failures_append("Не удалось загрузить res://GameScreen.tscn")
+		failures_append("Не удалось загрузить res://GameScreen.tscn")
 	else:
 		print("VALIDATION: GameScreen.tscn resource loaded")
 
 	var world_scene: PackedScene = load("res://WorldMap.tscn") as PackedScene
 	if world_scene == null:
-		_failures_append("Не удалось загрузить res://WorldMap.tscn")
+		failures_append("Не удалось загрузить res://WorldMap.tscn")
 	else:
 		print("VALIDATION: WorldMap.tscn resource loaded")
 
@@ -36,7 +36,7 @@ func _run_validation() -> void:
 func _validate_directory(directory_path: String) -> void:
 	var directory := DirAccess.open(directory_path)
 	if directory == null:
-		_failures_append("Не удалось открыть каталог: " + directory_path)
+		failures_append("Не удалось открыть каталог: " + directory_path)
 		return
 
 	for file_name in directory.get_files():
@@ -46,9 +46,9 @@ func _validate_directory(directory_path: String) -> void:
 		var resource := ResourceLoader.load(script_path, "GDScript", ResourceLoader.CACHE_MODE_REPLACE)
 		checked_scripts += 1
 		if resource == null:
-			_failures.append("Не удалось разобрать GDScript: " + script_path)
+			failures.append("Не удалось разобрать GDScript: " + script_path)
 		elif not resource is GDScript:
-			_failures.append("Ресурс не является GDScript: " + script_path)
+			failures.append("Ресурс не является GDScript: " + script_path)
 		else:
 			print("VALIDATION: OK " + script_path)
 
@@ -57,5 +57,5 @@ func _validate_directory(directory_path: String) -> void:
 			continue
 		_validate_directory(directory_path.path_join(subdirectory))
 
-func _failures_append(message: String) -> void:
+func failures_append(message: String) -> void:
 	failures.append(message)
