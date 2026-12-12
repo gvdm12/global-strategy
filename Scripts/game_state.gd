@@ -890,19 +890,22 @@ func propose_peace(country_id: String) -> void:
 		state_changed.emit()
 
 func get_city_garrison(city_name: String) -> int:
-	var total := 0
-	for army in armies:
-		if str(army.get("location", "")) == city_name and str(army.get("destination", "")).is_empty():
-			total += roundi(_number_or(army.get("soldiers", 0), 0.0))
-	return total
+	var province_id := _resolve_campaign_province_id(city_name)
+	for province_value in campaign_state.get("provinces", []):
+		if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("id", "")) == province_id:
+			return roundi(float(province_value.get("garrison", 0.0)) * 1000.0)
+	return 0
 
 func get_city_defense(city_name: String) -> int:
-	var garrison := get_city_garrison(city_name)
-	var fortifications := 0
-	for building in city_buildings.get(city_name, []):
-		if str(building.get("id", "")) == "fortification":
-			fortifications += 1
-	return clampi(roundi(float(garrison) / 1000.0 * 2.0) + fortifications * 15, 0, 100)
+	var province_id := _resolve_campaign_province_id(city_name)
+	for province_value in campaign_state.get("provinces", []):
+		if typeof(province_value) != TYPE_DICTIONARY or str(province_value.get("id", "")) != province_id:
+			continue
+		var province: Dictionary = province_value
+		var garrison_score := float(province.get("garrison", 0.0)) * 0.25
+		var fort_score := float(province.get("fort_level", 0)) * 15.0
+		return clampi(roundi(garrison_score + fort_score), 0, 100)
+	return 0
 
 func recruit_army(_city_name: String, _soldiers: int) -> bool:
 	# Compatibility wrapper: new recruitment always creates a province-based
