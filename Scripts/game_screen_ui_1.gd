@@ -245,7 +245,6 @@ func _build_historical_4x() -> void:
 			var peace_select := ItemList.new()
 			peace_select.select_mode = ItemList.SELECT_MULTI
 			peace_select.custom_minimum_size.y = 90
-			peace_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			var occupied_ids: Array[String] = []
 			for occupied_value in campaign.get("provinces", []):
 				if typeof(occupied_value) != TYPE_DICTIONARY:
@@ -253,8 +252,7 @@ func _build_historical_4x() -> void:
 				var occupied: Dictionary = occupied_value
 				if str(occupied.get("owner", "")) == target_id and str(occupied.get("occupied_by", "")) == str(campaign.get("player_id", "")):
 					peace_select.add_item(str(occupied.get("name", occupied.get("id", "Провинция"))))
-					peace_select.set_item_metadata(peace_select.get_item_count() - 1, str(occupied.get("id", "")))
-					occupied_ids.append(str(occupied.get("id", "")))
+							occupied_ids.append(str(occupied.get("id", "")))
 			diplomacy.add_child(peace_select)
 			var peace_button := _button("ПРЕДЛОЖИТЬ МИР • ВЫБРАННЫЕ ПРОВИНЦИИ: " + relation_name)
 			peace_button.disabled = occupied_ids.is_empty()
