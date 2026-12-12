@@ -1,7 +1,7 @@
 extends RefCounted
 class_name SaveMigrator
 
-const CURRENT_VERSION := 4
+const CURRENT_VERSION := 5
 
 const LEGACY_KEYS := [
 	"country_profile", "country_profiles", "country_state",
@@ -13,6 +13,177 @@ const LEGACY_KEYS := [
 	"head_of_government_title", "region_states", "region_country_id",
 	"event_log"
 ]
+
+const LEGACY_PROVINCE_CENTERS := {
+	"P01":[13.4,52.5],"P02":[11.5,48.8],"P03":[7.5,50.0],"P04":[13.3,51.0],"P05":[21.0,54.5],
+	"P06":[2.35,48.85],"P07":[0.0,49.0],"P08":[-3.0,48.0],"P09":[0.0,44.0],"P10":[6.0,43.5],
+	"P11":[-0.1,51.5],"P12":[-4.2,56.0],"P13":[-3.5,52.5],"P14":[-1.5,52.5],"P15":[-2.5,54.5],
+	"P16":[12.5,41.9],"P17":[9.5,45.5],"P18":[12.3,45.4],"P19":[11.0,43.0],"P20":[14.0,37.5],
+	"P21":[21.0,52.2],"P22":[16.9,52.4],"P23":[19.9,50.0],"P24":[22.6,51.2],"P25":[18.0,54.0],
+	"P26":[37.6,55.7],"P27":[30.3,59.9],"P28":[31.0,49.0],"P29":[28.0,53.0],"P30":[44.0,43.0],
+	"P31":[-77.0,38.9],"P32":[-74.0,40.7],"P33":[-120.0,37.0],"P34":[-99.0,31.0],"P35":[-89.0,40.0],
+	"P36":[139.7,35.7],"P37":[135.5,34.7],"P38":[142.5,43.0],"P39":[130.7,32.5],"P40":[133.0,34.5]
+}
+
+static func _normalize_country_id(country_id: String, iso3_to_iso2: Dictionary) -> String:
+	if iso3_to_iso2.has(country_id):
+		return str(iso3_to_iso2[country_id])
+	match country_id:
+		"SOV":
+			return "RU"
+		_:
+			return country_id
+
+static func _migrate_world_provinces(campaign: Dictionary) -> void:
+	if int(campaign.get("world_map_version", 0)) >= 1:
+		return
+	var province_file := FileAccess.open("res://Data/world_provinces.json", FileAccess.READ)
+	var profile_file := FileAccess.open("res://Data/world_country_profiles.json", FileAccess.READ)
+	if province_file == null or profile_file == null:
+		push_warning("World province migration skipped: local province database is unavailable.")
+		return
+	var province_data = JSON.parse_string(province_file.get_as_text())
+	var profile_data = JSON.parse_string(profile_file.get_as_text())
+	if typeof(province_data) != TYPE_DICTIONARY or typeof(profile_data) != TYPE_DICTIONARY:
+		push_warning("World province migration skipped: invalid local data format.")
+		return
+	var iso3_to_iso2: Dictionary = {}
+	var iso2_to_iso3: Dictionary = {}
+	for profile_value in profile_data.get("profiles", []):
+		if typeof(profile_value) != TYPE_DICTIONARY:
+			continue
+		var profile: Dictionary = profile_value
+		var iso2 := str(profile.get("id", ""))
+		var iso3 := str(profile.get("iso3", ""))
+		if not iso2.is_empty() and not iso3.is_empty():
+			iso3_to_iso2[iso3] = iso2
+			iso2_to_iso3[iso2] = iso3
+	var old_provinces: Array = campaign.get("provinces", [])
+	var migrated_provinces: Array = []
+	for source_value in province_data.get("provinces", []):
+		if typeof(source_value) != TYPE_DICTIONARY:
+			continue
+		var source: Dictionary = source_value
+		var province: Dictionary = source.duplicate(true)
+		var owner_id := _normalize_country_id(str(province.get("owner", province.get("country", ""))), iso3_to_iso2)
+		province["owner"] = owner_id
+		province["province_of"] = owner_id
+		province["original_owner"] = owner_id
+		province["occupied_by"] = ""
+		province["population"] = float(province.get("population_millions", 0.0))
+		province.erase("polygon")
+		province.erase("population_millions")
+		province.erase("center")
+		province["buildings"] = province.get("buildings", []).duplicate(true)
+		migrated_provinces.append(province)
+	var old_id_to_new_id: Dictionary = {}
+	var old_name_to_new_id: Dictionary = {}
+	var assigned_targets: Dictionary = {}
+	for old_value in old_provinces:
+		if typeof(old_value) != TYPE_DICTIONARY or migrated_provinces.is_empty():
+			continue
+		var old_province: Dictionary = old_value
+		var old_id := str(old_province.get("id", ""))
+		var center_value = LEGACY_PROVINCE_CENTERS.get(old_id, [])
+		if typeof(center_value) != TYPE_ARRAY or center_value.size() < 2:
+			continue
+		var center := Vector2(float(center_value[0]), float(center_value[1]))
+		var original_owner := str(old_province.get("province_of", old_province.get("original_owner", old_province.get("owner", ""))))
+		var original_iso3 := iso2_to_iso3.get(original_owner, original_owner)
+		var best_index := -1
+		var best_distance := INF
+		for index in range(migrated_provinces.size()):
+			if assigned_targets.has(index):
+				continue
+			var candidate: Dictionary = migrated_provinces[index]
+			if not original_iso3.is_empty() and str(candidate.get("country", "")) != original_iso3:
+				continue
+			var candidate_center_value = candidate.get("center", [])
+			if typeof(candidate_center_value) != TYPE_ARRAY or candidate_center_value.size() < 2:
+				continue
+			var candidate_center := Vector2(float(candidate_center_value[0]), float(candidate_center_value[1]))
+			var distance := center.distance_squared_to(candidate_center)
+			if distance < best_distance:
+				best_distance = distance
+				best_index = index
+		if best_index < 0:
+			for index in range(migrated_provinces.size()):
+				if assigned_targets.has(index):
+					continue
+				var candidate: Dictionary = migrated_provinces[index]
+				var candidate_center_value = candidate.get("center", [])
+				if typeof(candidate_center_value) != TYPE_ARRAY or candidate_center_value.size() < 2:
+					continue
+				var candidate_center := Vector2(float(candidate_center_value[0]), float(candidate_center_value[1]))
+				var distance := center.distance_squared_to(candidate_center)
+				if distance < best_distance:
+					best_distance = distance
+					best_index = index
+		if best_index < 0:
+			continue
+		assigned_targets[best_index] = true
+		var migrated: Dictionary = migrated_provinces[best_index]
+		var old_owner := _normalize_country_id(str(old_province.get("owner", original_owner)), iso3_to_iso2)
+		migrated["owner"] = old_owner
+		migrated["province_of"] = _normalize_country_id(original_owner, iso3_to_iso2)
+		migrated["original_owner"] = migrated["province_of"]
+		migrated["occupied_by"] = _normalize_country_id(str(old_province.get("occupied_by", "")), iso3_to_iso2)
+		migrated["fort_level"] = maxi(int(migrated.get("fort_level", 0)), int(old_province.get("fort_level", 0)))
+		migrated["garrison"] = maxf(float(migrated.get("garrison", 0.0)), float(old_province.get("garrison", 0.0)))
+		for key in ["buildings", "unrest", "happiness", "development", "industry", "resource"]:
+			if old_province.has(key):
+				migrated[key] = old_province[key].duplicate(true) if old_province[key] is Array or old_province[key] is Dictionary else old_province[key]
+		if float(old_province.get("population", 0.0)) > 0.0:
+			migrated["population"] = float(old_province.get("population", migrated.get("population", 0.0)))
+		migrated_provinces[best_index] = migrated
+		old_id_to_new_id[old_id] = str(migrated.get("id", ""))
+		old_name_to_new_id[str(old_province.get("name", ""))] = str(migrated.get("id", ""))
+	campaign["provinces"] = migrated_provinces
+	var player_id := _normalize_country_id(str(campaign.get("player_id", "")), iso3_to_iso2)
+	campaign["player_id"] = player_id
+	for relation_index in range(campaign.get("relations", []).size()):
+		var relations: Array = campaign.get("relations", [])
+		if typeof(relations[relation_index]) != TYPE_DICTIONARY:
+			continue
+		var relation: Dictionary = relations[relation_index]
+		relation["id"] = _normalize_country_id(str(relation.get("id", "")), iso3_to_iso2)
+		relations[relation_index] = relation
+		campaign["relations"] = relations
+	for army_index in range(campaign.get("armies", []).size()):
+		var armies: Array = campaign.get("armies", [])
+		if typeof(armies[army_index]) != TYPE_DICTIONARY:
+			continue
+		var army: Dictionary = armies[army_index]
+		var old_location := str(army.get("location", ""))
+		var old_destination := str(army.get("destination", ""))
+		army["owner"] = _normalize_country_id(str(army.get("owner", player_id)), iso3_to_iso2)
+		army["location"] = str(old_id_to_new_id.get(old_location, old_name_to_new_id.get(old_location, old_location)))
+		army["destination"] = str(old_id_to_new_id.get(old_destination, old_name_to_new_id.get(old_destination, old_destination)))
+		armies[army_index] = army
+		campaign["armies"] = armies
+	for project_index in range(campaign.get("construction_queue", []).size()):
+		var queue: Array = campaign.get("construction_queue", [])
+		if typeof(queue[project_index]) != TYPE_DICTIONARY:
+			continue
+		var project: Dictionary = queue[project_index]
+		var old_province_id := str(project.get("province_id", ""))
+		project["province_id"] = str(old_id_to_new_id.get(old_province_id, old_province_id))
+		queue[project_index] = project
+		campaign["construction_queue"] = queue
+	campaign["player_capital_id"] = ""
+	for province_value in migrated_provinces:
+		if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("owner", "")) == player_id and bool(province_value.get("capital", false)):
+			campaign["player_capital_id"] = str(province_value.get("id", ""))
+			break
+	var owned_count := 0
+	var total_population := 0.0
+	for province_value in migrated_provinces:
+		if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("owner", "")) == player_id:
+			owned_count += 1
+			total_population += float(province_value.get("population", 0.0))
+	campaign["owned_provinces"] = owned_count
+	campaign["population"] = total_population
+	campaign["world_map_version"] = 1
 
 static func migrate(source: Dictionary) -> Dictionary:
 	var payload := source.duplicate(true)
@@ -264,6 +435,7 @@ static func migrate(source: Dictionary) -> Dictionary:
 	campaign["government_trust"] = clampi(int(campaign.get("government_trust", payload.get("government_trust", 50))), 0, 100)
 	for key in ["education_budget", "healthcare_budget", "infrastructure_budget", "defense_budget"]:
 		campaign[key] = clampf(float(campaign.get(key, payload.get(key, 8.0))), 0.0, 30.0)
+	_migrate_world_provinces(campaign)
 	campaign["legacy"] = legacy
 	campaign["campaign_initialized"] = bool(payload.get("campaign_initialized", had_4x_campaign))
 	campaign["auto_turn_enabled"] = bool(payload.get("auto_turn_enabled", false))
