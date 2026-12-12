@@ -195,9 +195,11 @@ def province_cells(ring: list[list[float]], seeds: list[tuple[float, float]],
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--target", type=int, default=2000)
+    parser.add_argument("--countries", type=Path, default=COUNTRIES_PATH)
+    parser.add_argument("--output", type=Path, default=OUTPUT_PATH)
     args = parser.parse_args()
     target = max(1500, min(3000, args.target))
-    countries_json = json.loads(COUNTRIES_PATH.read_text(encoding="utf-8"))
+    countries_json = json.loads(args.countries.read_text(encoding="utf-8"))
     profiles_json = json.loads(PROFILES_PATH.read_text(encoding="utf-8"))
     cities_json = json.loads(CITIES_PATH.read_text(encoding="utf-8")) if CITIES_PATH.exists() else {"places": []}
     profiles = {str(p.get("name", "")).casefold(): p for p in profiles_json.get("profiles", [])}
@@ -333,14 +335,15 @@ def main() -> None:
 
     for province in provinces:
         province["neighbors"] = sorted(set(province["neighbors"]))
-    OUTPUT_PATH.write_text(json.dumps({
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps({
         "version": 1,
         "generator": "Tools/generate_world_provinces.py",
         "projection": "equirectangular",
         "province_count": len(provinces),
         "provinces": provinces
     }, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"Generated {len(provinces)} provinces -> {OUTPUT_PATH}")
+    print(f"Generated {len(provinces)} provinces -> {args.output}")
 
 
 if __name__ == "__main__":
