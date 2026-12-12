@@ -1,6 +1,7 @@
 extends Node
 
 const MIGRATOR = preload("res://Scripts/save_migrator.gd")
+const MAP_CANVAS_SCRIPT = preload("res://Scripts/map_canvas.gd")
 
 func _ready() -> void:
 	call_deferred("_run")
@@ -50,6 +51,21 @@ func _run() -> void:
 		_fail("Legacy UI state was not namespaced under canonical campaign")
 		return
 
+	var map_canvas = MAP_CANVAS_SCRIPT.new()
+	map_canvas.size = Vector2(1280.0, 720.0)
+	add_child(map_canvas)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if map_canvas.map_viewport == null or map_canvas.map_viewport.get_child_count() == 0:
+		_fail("Map canvas did not create its cached local province viewport")
+		return
+	var map_renderer = map_canvas.map_viewport.get_child(0)
+	if map_renderer.get("province_shapes").size() < 1500:
+		_fail("Map renderer did not receive the full local province geometry")
+		return
+	await RenderingServer.frame_post_draw
+	map_canvas.queue_free()
+	await get_tree().process_frame
 	print("TEST: single-source aliases")
 	game_state.campaign_state["shared_probe"] = "visible"
 	if str(historical.state.get("shared_probe", "")) != "visible":
