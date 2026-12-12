@@ -715,6 +715,14 @@ func transfer_region_ownership(region_id: String, target_country_id: String, not
 		state_changed.emit()
 
 
+func get_campaign_province_for_region(region_id: String) -> Dictionary:
+	var region: Dictionary = region_states.get(region_id, {})
+	var province_id := _resolve_campaign_province_id(str(region.get("name", "")))
+	for province_value in campaign_state.get("provinces", []):
+		if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("id", "")) == province_id:
+			return province_value
+	return {}
+
 func get_region_building_slots(region_id: String) -> int:
 	var region: Dictionary = region_states.get(region_id, {})
 	return 4 if not _resolve_campaign_province_id(str(region.get("name", ""))).is_empty() else 0
