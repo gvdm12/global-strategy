@@ -445,7 +445,7 @@ static func initialize_world(state: Dictionary) -> void:
 		var province_count := int(info.get("count", 1))
 		var estimated_power := clampf(18.0 + sqrt(float(province_count)) * 5.5 + float(info.get("population", 0.0)) * 0.25, 18.0, 100.0)
 		var personality_roll := _seeded_roll(owner, 0, "personality", int(state.get("ai_seed", 1936))) % 3
-		var personality := ["cautious", "trader", "aggressor"][personality_roll]
+		var personality: String = ["cautious", "trader", "aggressor"][personality_roll]
 		relations.append({
 			"id":owner,"name":str(info.get("name", owner)),"map_name":str(info.get("name", owner)),"status":"peace","trust":48,
 			"personality":personality,"power":estimated_power,"benefit":20.0,"trade":false,
