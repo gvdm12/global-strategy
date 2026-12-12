@@ -245,6 +245,8 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 	GameState.country_state.bind_state(state, country_seed)
 	MILITARY_SCRIPT.initialize_armies(state)
 	_sync_player_provinces()
+	var victory_rules: Dictionary = scenario.get("victory", {})
+	state["victory_province_control"] = maxi(int(victory_rules.get("province_control", 15)), int(state.get("owned_provinces", 0)) * 2)
 	campaign_changed.emit()
 
 func absorb_legacy_relations() -> void:
@@ -312,7 +314,7 @@ func _check_outcome() -> void:
 	if not str(state.get("outcome", "")).is_empty():
 		return
 	var victory: Dictionary = data.get("scenario", {}).get("victory", {})
-	if int(state.get("owned_provinces", 0)) >= int(victory.get("province_control", 24)) or int(state.get("prestige", 0)) >= int(victory.get("prestige", 180)):
+	if int(state.get("owned_provinces", 0)) >= int(state.get("victory_province_control", victory.get("province_control", 24))) or int(state.get("prestige", 0)) >= int(victory.get("prestige", 180)):
 		state["outcome"] = "victory"
 		return
 	if int(state.get("bankruptcy_months", 0)) >= int(victory.get("bankruptcy_months", 6)):
