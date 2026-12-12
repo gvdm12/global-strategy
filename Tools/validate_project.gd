@@ -49,6 +49,8 @@ func _validate_directory(directory_path: String) -> void:
 			failures.append("Не удалось разобрать GDScript: " + script_path)
 		elif not resource is GDScript:
 			failures.append("Ресурс не является GDScript: " + script_path)
+		elif not (resource as GDScript).can_instantiate():
+			failures.append("GDScript не компилируется или не может быть создан: " + script_path)
 		else:
 			print("VALIDATION: OK " + script_path)
 
