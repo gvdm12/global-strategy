@@ -209,6 +209,7 @@ func _build_historical_4x() -> void:
 				_claim_4x_territory(target_id, str(claim_select.get_item_metadata(claim_select.selected)))
 		)
 		diplomacy.add_child(claim_button)
+		var casus_belli: Dictionary = relation.get("casus_belli", {})
 		var justify_button := _button("ОБОСНОВАТЬ ВОЙНУ • 8 ОЧКОВ: " + relation_name)
 		justify_button.disabled = int(campaign.get("diplomacy_points", 0)) < 8 or str(relation.get("status", "peace")) in ["war", "alliance", "vassal"] or not casus_belli.is_empty()
 		justify_button.pressed.connect(func():
@@ -258,7 +259,6 @@ func _build_historical_4x() -> void:
 			release_button.disabled = int(campaign.get("diplomacy_points", 0)) < 2
 			release_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "release_vassal"))
 			diplomacy.add_child(release_button)
-		var casus_belli: Dictionary = relation.get("casus_belli", {})
 		var war_button := _button("ОБЪЯВИТЬ ВОЙНУ • 3 ОЧКА: " + relation_name)
 		war_button.disabled = int(campaign.get("diplomacy_points", 0)) < 3 or casus_belli.is_empty() or str(relation.get("status", "peace")) in ["war", "alliance", "vassal"]
 		war_button.pressed.connect(func():
