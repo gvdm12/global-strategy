@@ -746,8 +746,8 @@ func file_territorial_claim(target_id: String, province_id: String) -> bool:
 		campaign_changed.emit()
 	return result
 
-func offer_peace(target_id: String, province_ids: Array = [], reparations: float = 0.0) -> bool:
-	var result := DIPLOMACY_SCRIPT.offer_peace(state, target_id, province_ids, reparations)
+func offer_peace(target_id: String, province_ids: Array = [], reparations: float = 0.0, settlement: String = "annexation") -> bool:
+	var result := DIPLOMACY_SCRIPT.offer_peace(state, target_id, province_ids, reparations, settlement)
 	if result:
 		campaign_changed.emit()
 	return result
