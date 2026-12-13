@@ -40,18 +40,23 @@ func _offer_4x_peace(target_id: String) -> void:
 		if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("owner", "")) == target_id and str(province_value.get("occupied_by", "")) == str(Historical4X.state.get("player_id", "")):
 			occupied_ids.append(str(province_value.get("id", "")))
 	if Historical4X.offer_peace(target_id, occupied_ids, 0.0):
+		AudioManager.play_sfx("peace")
 		_refresh_4x_page()
 
 func _diplomacy_4x_action(target_id: String, action: String) -> void:
 	Historical4X.diplomatic_action(target_id, action)
+	if action.to_lower().contains("war"):
+		AudioManager.play_sfx("war")
 	_refresh_4x_page()
 
 func _recruit_4x_unit(unit_id: String) -> void:
-	Historical4X.recruit(unit_id)
+	if Historical4X.recruit(unit_id):
+		AudioManager.play_sfx("recruit")
 	_refresh_4x_page()
 
 func _recruit_4x_unit_at(unit_id: String, province_id: String) -> void:
-	Historical4X.recruit(unit_id, province_id)
+	if Historical4X.recruit(unit_id, province_id):
+		AudioManager.play_sfx("recruit")
 	_refresh_4x_page()
 
 func _move_4x_army(army_id: int, target_id: String) -> void:

@@ -43,6 +43,8 @@ var country_metrics: Dictionary = {}
 var game_state: Node
 var selected_historical_province_id := ""
 var initialized_region_countries: Dictionary = {}
+var _last_province_owners: Dictionary = {}
+var _owner_change_flash: Dictionary = {}
 
 
 func _number_or(value: Variant, fallback: float = 0.0) -> float:
@@ -208,6 +210,17 @@ func _create_cached_map() -> void:
 	_refresh_historical_province_shapes()
 	queue_redraw()
 
+func _process(delta: float) -> void:
+	if _owner_change_flash.is_empty():
+		return
+	for province_id in _owner_change_flash.keys():
+		var remaining := float(_owner_change_flash[province_id]) - delta
+		if remaining <= 0.0:
+			_owner_change_flash.erase(province_id)
+		else:
+			_owner_change_flash[province_id] = remaining
+	queue_redraw()
+
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#183343"))
 	if map_texture == null:
@@ -223,6 +236,7 @@ func _draw() -> void:
 
 	draw_set_transform(transform_origin, 0.0, Vector2.ONE * map_scale)
 	_draw_historical_province_overlay(map_size, map_scale)
+	_draw_owner_change_flash(map_size)
 	if selected_country != "":
 		var selected_shape = _get_country_shape(selected_country)
 		if not selected_shape.is_empty():
@@ -704,3 +718,20 @@ func _notification(what: int) -> void:
 		# Keep the already triangulated world atlas; only its display transform changes.
 		_clamp_map_offset()
 		queue_redraw()
+
+
+func _draw_owner_change_flash(map_size: Vector2) -> void:
+	for province_id_value in _owner_change_flash.keys():
+		var province := WorldMapData.get_province_by_id(str(province_id_value))
+		if province.is_empty():
+			continue
+		var points: PackedVector2Array = province.get("points", PackedVector2Array())
+		if points.size() < 3:
+			continue
+		var polygon := PackedVector2Array()
+		for point in points:
+			polygon.append(Vector2((point.x + 180.0) / 360.0 * map_size.x, (90.0 - point.y) / 180.0 * map_size.y))
+		var strength := clampf(float(_owner_change_flash[province_id_value]) / 0.75, 0.0, 1.0)
+		draw_colored_polygon(polygon, Color(1.0, 0.88, 0.48, strength * 0.28))
+		polygon.append(polygon[0])
+		draw_polyline(polygon, Color(1.0, 0.88, 0.48, strength * 0.85), 1.8, true)

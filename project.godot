@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 GameState="*res://Scripts/game_state.gd"
 WorldMapData="*res://Scripts/world_map_data.gd"
 Historical4X="*res://Scripts/historical_4x.gd"
+AudioManager="*res://Scripts/audio_manager.gd"
 
 [display]
 
