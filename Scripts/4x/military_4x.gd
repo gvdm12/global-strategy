@@ -111,7 +111,13 @@ static func process_month(state: Dictionary, data: Dictionary) -> void:
 			army["destination"] = ""
 			army["movement_progress"] = 0
 		armies[army_index] = army
+	var surviving_armies: Array = []
+	for army_value in armies:
+		if typeof(army_value) == TYPE_DICTIONARY and float(army_value.get("strength", 0.0)) > 0.0:
+			surviving_armies.append(army_value)
+	armies = surviving_armies
 	state["armies"] = armies
+	state["army_count"] = armies.size()
 	_process_sieges(state, data)
 
 static func _resolve_province_battle(state: Dictionary, army: Dictionary, target: Dictionary, destination: String, data: Dictionary) -> void:
@@ -137,18 +143,52 @@ static func _resolve_province_battle(state: Dictionary, army: Dictionary, target
 		"urban", "city": terrain_defense = 1.28
 		"marsh", "swamp": terrain_defense = 1.15
 		"river": terrain_defense = 1.2
+	var defending_armies: Array[int] = []
+	var enemy_army_strength := 0.0
+	var enemy_morale_weight := 0.0
+	var army_roster: Array = state.get("armies", [])
+	var defender_owner := str(target.get("owner", ""))
+	for defender_index in range(army_roster.size()):
+		if typeof(army_roster[defender_index]) != TYPE_DICTIONARY:
+			continue
+		var defending_army: Dictionary = army_roster[defender_index]
+		if str(defending_army.get("owner", "")) == defender_owner and str(defending_army.get("location", "")) == destination:
+			defending_armies.append(defender_index)
+			var stack_strength := maxf(0.0, float(defending_army.get("strength", 0.0)))
+			enemy_army_strength += stack_strength
+			enemy_morale_weight += stack_strength * clampf(float(defending_army.get("morale", 60.0)), 0.0, 100.0)
+	var garrison_strength := maxf(0.0, float(target.get("garrison", 70.0)))
+	var total_defender_strength := garrison_strength + enemy_army_strength
+	var defender_morale := float(target.get("garrison_morale", 65.0))
+	if enemy_army_strength > 0.0:
+		defender_morale = (defender_morale * garrison_strength + enemy_morale_weight) / maxf(1.0, total_defender_strength)
 	var defender := {
 		"defense":(10.0 + float(target.get("fort_level", 0)) * 4.0) * terrain_defense * (1.0 + float(technology_modifiers.get("military_defense", 0.0)) + defender_quality),
-		"strength":float(target.get("garrison", 70.0)),
-		"morale":float(target.get("garrison_morale", 65.0)),
+		"strength":total_defender_strength,
+		"morale":defender_morale,
 		"terrain":terrain,
 		"fort_level":int(target.get("fort_level", 0))
 	}
 	var battle := resolve_battle(attacker, defender)
-	army["strength"] = maxf(0.0, float(army.get("strength", 100.0)) * (1.0 - float(battle.get("attacker_losses", 0.1))))
-	army["morale"] = maxi(0, int(army.get("morale", 60)) - (8 if str(battle.get("winner", "defender")) == "defender" else 3))
-	target["garrison"] = maxf(0.0, float(target.get("garrison", 70.0)) * (1.0 - float(battle.get("defender_losses", 0.2))))
-	target["garrison_morale"] = maxi(0, int(target.get("garrison_morale", 65)) - (10 if str(battle.get("winner", "defender")) == "attacker" else 3))
+	var attacker_losses := float(battle.get("attacker_losses", 0.1))
+	var defender_losses := float(battle.get("defender_losses", 0.2))
+	var attacker_won := str(battle.get("winner", "defender")) == "attacker"
+	army["strength"] = maxf(0.0, float(army.get("strength", 100.0)) * (1.0 - attacker_losses))
+	army["morale"] = maxi(0, int(army.get("morale", 60)) - (8 if not attacker_won else 3))
+	target["garrison"] = maxf(0.0, garrison_strength * (1.0 - defender_losses))
+	target["garrison_morale"] = maxi(0, int(target.get("garrison_morale", 65)) - (10 if attacker_won else 3))
+	for defender_index in defending_armies:
+		var defending_army: Dictionary = army_roster[defender_index]
+		defending_army["strength"] = maxf(0.0, float(defending_army.get("strength", 0.0)) * (1.0 - defender_losses))
+		defending_army["morale"] = maxi(0, int(defending_army.get("morale", 60)) - (10 if attacker_won else 3))
+		if attacker_won:
+			var retreat_to := _nearest_owned_neighbor(state, destination, defender_owner)
+			if not retreat_to.is_empty():
+				defending_army["location"] = retreat_to
+				defending_army["destination"] = ""
+				defending_army["movement_progress"] = 0
+		army_roster[defender_index] = defending_army
+	state["armies"] = army_roster
 	if str(battle.get("winner", "defender")) == "attacker":
 		var army_owner := str(army.get("owner", state.get("player_id", "")))
 		target["occupied_by"] = army_owner
@@ -167,6 +207,16 @@ static func _resolve_province_battle(state: Dictionary, army: Dictionary, target
 		state["last_military_report"] = "Атака на провинцию %s отбита." % str(target.get("name", destination))
 	army["movement_progress"] = 0
 	_write_province(state, target)
+
+static func _nearest_owned_neighbor(state: Dictionary, province_id: String, owner_id: String) -> String:
+	var province := _find_province(state, province_id)
+	if province.is_empty():
+		return ""
+	for neighbor_value in province.get("neighbors", []):
+		var neighbor := _find_province(state, str(neighbor_value))
+		if not neighbor.is_empty() and str(neighbor.get("owner", "")) == owner_id and str(neighbor.get("occupied_by", "")) in ["", owner_id]:
+			return str(neighbor.get("id", ""))
+	return ""
 
 static func _record_war_result(state: Dictionary, attacker_owner: String, defender_owner: String, score_gain: float, exhaustion_gain: float) -> void:
 	var relations: Array = state.get("relations", [])
