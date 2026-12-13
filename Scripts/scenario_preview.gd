@@ -101,6 +101,11 @@ func _draw() -> void:
 			var scaled_triangle := PackedVector2Array()
 			for point in triangle:
 				scaled_triangle.append(Vector2(point.x * size.x, point.y * size.y))
+			if scaled_triangle.size() != 3:
+				continue
+			var twice_area := absf((scaled_triangle[1] - scaled_triangle[0]).cross(scaled_triangle[2] - scaled_triangle[0]))
+			if twice_area < 0.05:
+				continue
 			draw_colored_polygon(scaled_triangle, fill)
 		scaled.append(scaled[0])
 		draw_polyline(scaled, Color("#17242a", 0.62), 0.55, true)
