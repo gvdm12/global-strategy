@@ -134,7 +134,7 @@ func _build_interface() -> void:
 
 	var identity := VBoxContainer.new()
 	identity.custom_minimum_size.x = 150
-	identity.add_child(_label("⚑ " + GameState.country_state.country_name.to_upper(), 12, "#f2ead8"))
+	identity.add_child(_label(_country_flag(str(GameState.country_profile.get("id", ""))) + " " + GameState.country_state.country_name.to_upper(), 12, "#f2ead8"))
 	date_label = _label("", 10, "#d0bd8e")
 	identity.add_child(date_label)
 	header_row.add_child(identity)
