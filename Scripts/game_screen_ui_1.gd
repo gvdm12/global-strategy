@@ -319,6 +319,7 @@ func _build_historical_4x() -> void:
 			settlement_select.set_item_metadata(1, "vassal")
 			settlement_select.add_item("Контрибуция без территорий")
 			settlement_select.set_item_metadata(2, "contribution")
+			settlement_select.select(0)
 			diplomacy.add_child(settlement_select)
 			var reparations_input := SpinBox.new()
 			reparations_input.min_value = 0
