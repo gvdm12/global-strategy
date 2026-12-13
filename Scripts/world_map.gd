@@ -138,7 +138,7 @@ func _on_scenario_country_picked(index: int) -> void:
 	}
 	selected_country_profile = profile
 	selected_country_state = COUNTRY_STATE_MODEL.from_profile(profile)
-	selected_country_label.text = str(nation.get("name", nation_id)).to_upper()
+	selected_country_label.text = "⚑  " + str(nation.get("name", nation_id)).to_upper()
 	start_game_button.disabled = false
 	var owned_count := int(nation.get("province_count", 0))
 	country_info_label.text = "ИСТОРИЧЕСКОЕ ГОСУДАРСТВО\n%s\n\nНачало сценария: 1 июля 1914 года\nПровинций по исторической реконструкции: %d\nСтолица: %s\nРуководитель: %s\nВоенная мощь и дипломатические отношения: нет проверенных данных.\n\nНеопределённые территории остаются без владельца." % [
@@ -249,10 +249,10 @@ func _create_country_info_panel() -> void:
 
 func _create_map_controls() -> void:
 	var controls := PanelContainer.new()
-	controls.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	controls.offset_left = -64
+	controls.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	controls.offset_left = 14
 	controls.offset_top = -154
-	controls.offset_right = -14
+	controls.offset_right = 64
 	controls.offset_bottom = -14
 	UI.apply_panel(controls, "dark")
 	add_child(controls)
