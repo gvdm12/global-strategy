@@ -57,6 +57,9 @@ static func process_month(state: Dictionary, data: Dictionary) -> void:
 			army["morale"] = maxi(0, int(army.get("morale", 60)) - 4)
 		else:
 			army["morale"] = mini(100, int(army.get("morale", 60)) + 1)
+		var owner_exhaustion := float(state.get("war_exhaustion", {}).get(army_owner, 0.0))
+		if owner_exhaustion >= 40.0:
+			army["morale"] = maxi(0, int(army.get("morale", 60)) - int(floor((owner_exhaustion - 30.0) / 35.0)))
 		var destination := str(army.get("destination", ""))
 		if destination.is_empty() or float(army.get("strength", 0.0)) <= 0.0:
 			armies[army_index] = army
