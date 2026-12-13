@@ -146,6 +146,7 @@ static func _resolve_province_battle(state: Dictionary, army: Dictionary, target
 	var defending_armies: Array[int] = []
 	var enemy_army_strength := 0.0
 	var enemy_morale_weight := 0.0
+	var enemy_defense_weight := 0.0
 	var army_roster: Array = state.get("armies", [])
 	var defender_owner := str(target.get("owner", ""))
 	for defender_index in range(army_roster.size()):
@@ -157,13 +158,18 @@ static func _resolve_province_battle(state: Dictionary, army: Dictionary, target
 			var stack_strength := maxf(0.0, float(defending_army.get("strength", 0.0)))
 			enemy_army_strength += stack_strength
 			enemy_morale_weight += stack_strength * clampf(float(defending_army.get("morale", 60.0)), 0.0, 100.0)
+			var defending_unit := _find_unit(data, str(defending_army.get("unit_id", "infantry")))
+			enemy_defense_weight += stack_strength * float(defending_unit.get("defense", 10.0))
 	var garrison_strength := maxf(0.0, float(target.get("garrison", 70.0)))
 	var total_defender_strength := garrison_strength + enemy_army_strength
 	var defender_morale := float(target.get("garrison_morale", 65.0))
 	if enemy_army_strength > 0.0:
 		defender_morale = (defender_morale * garrison_strength + enemy_morale_weight) / maxf(1.0, total_defender_strength)
+	var base_defense := 10.0 + float(target.get("fort_level", 0)) * 4.0
+	if enemy_army_strength > 0.0:
+		base_defense = (base_defense * garrison_strength + (enemy_defense_weight / enemy_army_strength) * enemy_army_strength) / maxf(1.0, total_defender_strength)
 	var defender := {
-		"defense":(10.0 + float(target.get("fort_level", 0)) * 4.0) * terrain_defense * (1.0 + float(technology_modifiers.get("military_defense", 0.0)) + defender_quality),
+		"defense":base_defense * terrain_defense * (1.0 + float(technology_modifiers.get("military_defense", 0.0)) + defender_quality),
 		"strength":total_defender_strength,
 		"morale":defender_morale,
 		"terrain":terrain,
@@ -187,6 +193,8 @@ static func _resolve_province_battle(state: Dictionary, army: Dictionary, target
 				defending_army["location"] = retreat_to
 				defending_army["destination"] = ""
 				defending_army["movement_progress"] = 0
+			else:
+				defending_army["strength"] = 0.0
 		army_roster[defender_index] = defending_army
 	state["armies"] = army_roster
 	if str(battle.get("winner", "defender")) == "attacker":
