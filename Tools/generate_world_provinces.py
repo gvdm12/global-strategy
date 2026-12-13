@@ -110,9 +110,10 @@ def main() -> None:
     country_doc = json.loads(args.countries.read_text(encoding="utf-8"))
     for feature in country_doc.get("features", []):
         country_name = clean_name(feature.get("n"))
+        country_key = country_name.casefold()
         profile = next((p for p in profiles.values()
-                        if country_name.casefold() in {clean_name(p.get("name")).casefold(),
-                           clean_name(p.get("map_name")).casefold()}), None)
+                        if any(candidate and (candidate.casefold() in country_key or country_key in candidate.casefold())
+                               for candidate in [clean_name(p.get("name")), clean_name(p.get("map_name"))])), None)
         if not profile: continue
         iso3 = str(profile.get("iso3",""))
         area_km2 = float(profile.get("area_km2") or 0.0)
@@ -135,6 +136,11 @@ def main() -> None:
     for iso3 in sorted(by_country):
         profile = profiles[iso3]
         regions = by_country[iso3]
+        area_km2 = float(profile.get("area_km2") or 0.0)
+        population_count = float(profile.get("population") or 0.0)
+        is_small_country = area_km2 <= 50000.0 or (population_count <= 1000000.0 and area_km2 <= 500000.0)
+        if is_small_country and len(regions) > 3:
+            regions = sorted(regions, key=lambda region: region["area"], reverse=True)[:3]
         iso2 = str(profile.get("id", iso3))
         country_name = clean_name(profile.get("map_name")) or clean_name(profile.get("name")) or iso3
         used: set[str] = set()
