@@ -1,7 +1,7 @@
 extends RefCounted
 class_name SaveMigrator
 
-const CURRENT_VERSION := 6
+const CURRENT_VERSION := 7
 
 const LEGACY_KEYS := [
 	"country_profile", "country_profiles", "country_state",
@@ -35,7 +35,7 @@ static func _normalize_country_id(country_id: String, iso3_to_iso2: Dictionary) 
 			return country_id
 
 static func _migrate_world_provinces(campaign: Dictionary) -> void:
-	if int(campaign.get("world_map_version", 0)) >= 1:
+	if int(campaign.get("world_map_version", 0)) >= 2:
 		return
 	var province_file := FileAccess.open("res://Data/world_provinces.json", FileAccess.READ)
 	var profile_file := FileAccess.open("res://Data/world_country_profiles.json", FileAccess.READ)
@@ -77,13 +77,13 @@ static func _migrate_world_provinces(campaign: Dictionary) -> void:
 		migrated_provinces.append(province)
 	var old_id_to_new_id: Dictionary = {}
 	var old_name_to_new_id: Dictionary = {}
-	var assigned_targets: Dictionary = {}
+	var merged_by_target: Dictionary = {}
 	for old_value in old_provinces:
 		if typeof(old_value) != TYPE_DICTIONARY or migrated_provinces.is_empty():
 			continue
 		var old_province: Dictionary = old_value
 		var old_id := str(old_province.get("id", ""))
-		var center_value = LEGACY_PROVINCE_CENTERS.get(old_id, [])
+		var center_value = old_province.get("center", LEGACY_PROVINCE_CENTERS.get(old_id, []))
 		if typeof(center_value) != TYPE_ARRAY or center_value.size() < 2:
 			continue
 		var center := Vector2(float(center_value[0]), float(center_value[1]))
@@ -91,9 +91,10 @@ static func _migrate_world_provinces(campaign: Dictionary) -> void:
 		var original_iso3: String = str(iso2_to_iso3.get(original_owner, original_owner))
 		var best_index := -1
 		var best_distance := INF
+		# Allow multiple legacy cells to fold into the nearest new admin-1 region.
+		# This preserves the full old country totals instead of dropping cells when
+		# the new administrative dataset has fewer regions in a country.
 		for index in range(migrated_provinces.size()):
-			if assigned_targets.has(index):
-				continue
 			var candidate: Dictionary = migrated_provinces[index]
 			if not original_iso3.is_empty() and str(candidate.get("country", "")) != original_iso3:
 				continue
@@ -107,8 +108,6 @@ static func _migrate_world_provinces(campaign: Dictionary) -> void:
 				best_index = index
 		if best_index < 0:
 			for index in range(migrated_provinces.size()):
-				if assigned_targets.has(index):
-					continue
 				var candidate: Dictionary = migrated_provinces[index]
 				var candidate_center_value = candidate.get("center", [])
 				if typeof(candidate_center_value) != TYPE_ARRAY or candidate_center_value.size() < 2:
@@ -120,23 +119,122 @@ static func _migrate_world_provinces(campaign: Dictionary) -> void:
 					best_index = index
 		if best_index < 0:
 			continue
-		assigned_targets[best_index] = true
 		var migrated: Dictionary = migrated_provinces[best_index]
+		var target_id := str(migrated.get("id", ""))
+		var aggregate: Dictionary = merged_by_target.get(target_id, {
+			"owner_weights": {}, "original_weights": {}, "occupied_weights": {},
+			"resource_weights": {}, "metric_sums": {}, "metric_weights": {},
+			"population": 0.0, "has_population": false,
+			"income": 0.0, "has_income": false, "gold": 0.0, "has_gold": false,
+			"food": 0.0, "has_food": false, "materials": 0.0, "has_materials": false,
+			"garrison": 0.0, "fort_level": 0, "buildings": [], "capital": false,
+			"capital_city": ""
+		})
 		var old_owner := _normalize_country_id(str(old_province.get("owner", original_owner)), iso3_to_iso2)
-		migrated["owner"] = old_owner
-		migrated["province_of"] = _normalize_country_id(original_owner, iso3_to_iso2)
-		migrated["original_owner"] = migrated["province_of"]
-		migrated["occupied_by"] = _normalize_country_id(str(old_province.get("occupied_by", "")), iso3_to_iso2)
-		migrated["fort_level"] = maxi(int(migrated.get("fort_level", 0)), int(old_province.get("fort_level", 0)))
-		migrated["garrison"] = maxf(float(migrated.get("garrison", 0.0)), float(old_province.get("garrison", 0.0)))
-		for key in ["buildings", "unrest", "happiness", "development", "industry", "resource"]:
-			if old_province.has(key):
-				migrated[key] = old_province[key].duplicate(true) if old_province[key] is Array or old_province[key] is Dictionary else old_province[key]
-		if float(old_province.get("population", 0.0)) > 0.0:
-			migrated["population"] = float(old_province.get("population", migrated.get("population", 0.0)))
-		migrated_provinces[best_index] = migrated
-		old_id_to_new_id[old_id] = str(migrated.get("id", ""))
-		old_name_to_new_id[str(old_province.get("name", ""))] = str(migrated.get("id", ""))
+		var normalized_original := _normalize_country_id(original_owner, iso3_to_iso2)
+		var weight := maxf(1.0, float(old_province.get("population", 0.0)))
+		var owner_weights: Dictionary = aggregate.get("owner_weights", {})
+		owner_weights[old_owner] = float(owner_weights.get(old_owner, 0.0)) + weight
+		aggregate["owner_weights"] = owner_weights
+		var original_weights: Dictionary = aggregate.get("original_weights", {})
+		original_weights[normalized_original] = float(original_weights.get(normalized_original, 0.0)) + weight
+		aggregate["original_weights"] = original_weights
+		var occupied_owner := _normalize_country_id(str(old_province.get("occupied_by", "")), iso3_to_iso2)
+		if not occupied_owner.is_empty():
+			var occupied_weights: Dictionary = aggregate.get("occupied_weights", {})
+			occupied_weights[occupied_owner] = float(occupied_weights.get(occupied_owner, 0.0)) + weight
+			aggregate["occupied_weights"] = occupied_weights
+		for field in ["population", "income", "gold", "food", "materials"]:
+			var source_value = old_province.get(field, old_province.get("gold", 0.0) if field == "income" else 0.0)
+			if old_province.has(field) or (field == "income" and old_province.has("gold")):
+				aggregate[field] = float(aggregate.get(field, 0.0)) + maxf(0.0, float(source_value))
+				aggregate["has_" + field] = true
+		aggregate["garrison"] = float(aggregate.get("garrison", 0.0)) + maxf(0.0, float(old_province.get("garrison", 0.0)))
+		aggregate["fort_level"] = maxi(int(aggregate.get("fort_level", 0)), int(old_province.get("fort_level", 0)))
+		var buildings: Array = aggregate.get("buildings", [])
+		for building_value in old_province.get("buildings", []):
+			if typeof(building_value) == TYPE_DICTIONARY:
+				buildings.append(building_value.duplicate(true))
+		aggregate["buildings"] = buildings
+		aggregate["capital"] = bool(aggregate.get("capital", false)) or bool(old_province.get("capital", false))
+		if bool(old_province.get("capital", false)):
+			aggregate["capital_city"] = str(old_province.get("capital_city", ""))
+		var metric_sums: Dictionary = aggregate.get("metric_sums", {})
+		var metric_weights: Dictionary = aggregate.get("metric_weights", {})
+		for metric in ["unrest", "happiness", "development", "industry"]:
+			if old_province.has(metric):
+				metric_sums[metric] = float(metric_sums.get(metric, 0.0)) + float(old_province.get(metric, 0.0)) * weight
+				metric_weights[metric] = float(metric_weights.get(metric, 0.0)) + weight
+		aggregate["metric_sums"] = metric_sums
+		aggregate["metric_weights"] = metric_weights
+		var resource := str(old_province.get("resource", ""))
+		if not resource.is_empty():
+			var resource_weights: Dictionary = aggregate.get("resource_weights", {})
+			resource_weights[resource] = float(resource_weights.get(resource, 0.0)) + weight
+			aggregate["resource_weights"] = resource_weights
+		merged_by_target[target_id] = aggregate
+		old_id_to_new_id[old_id] = target_id
+		old_name_to_new_id[str(old_province.get("name", ""))] = target_id
+
+	for index in range(migrated_provinces.size()):
+		var migrated: Dictionary = migrated_provinces[index]
+		var target_id := str(migrated.get("id", ""))
+		var aggregate: Dictionary = merged_by_target.get(target_id, {})
+		if aggregate.is_empty():
+			continue
+		var owner_weights: Dictionary = aggregate.get("owner_weights", {})
+		var best_owner := str(migrated.get("owner", ""))
+		var best_owner_weight := -1.0
+		for owner_key in owner_weights.keys():
+			var owner_weight := float(owner_weights[owner_key])
+			if owner_weight > best_owner_weight:
+				best_owner_weight = owner_weight
+				best_owner = str(owner_key)
+		migrated["owner"] = best_owner
+		var original_weights: Dictionary = aggregate.get("original_weights", {})
+		var best_original := best_owner
+		var best_original_weight := -1.0
+		for original_key in original_weights.keys():
+			var original_weight := float(original_weights[original_key])
+			if original_weight > best_original_weight:
+				best_original_weight = original_weight
+				best_original = str(original_key)
+		migrated["province_of"] = best_original
+		migrated["original_owner"] = best_original
+		var occupied_weights: Dictionary = aggregate.get("occupied_weights", {})
+		var best_occupied := ""
+		var best_occupied_weight := -1.0
+		for occupied_key in occupied_weights.keys():
+			var occupied_weight := float(occupied_weights[occupied_key])
+			if occupied_weight > best_occupied_weight:
+				best_occupied_weight = occupied_weight
+				best_occupied = str(occupied_key)
+		migrated["occupied_by"] = best_occupied
+		for field in ["population", "income", "gold", "food", "materials"]:
+			if bool(aggregate.get("has_" + field, false)):
+				migrated[field] = float(aggregate.get(field, 0.0))
+		migrated["garrison"] = float(aggregate.get("garrison", migrated.get("garrison", 0.0)))
+		migrated["fort_level"] = maxi(int(migrated.get("fort_level", 0)), int(aggregate.get("fort_level", 0)))
+		migrated["buildings"] = aggregate.get("buildings", []).duplicate(true)
+		migrated["capital"] = bool(migrated.get("capital", false)) or bool(aggregate.get("capital", false))
+		if not str(aggregate.get("capital_city", "")).is_empty():
+			migrated["capital_city"] = str(aggregate.get("capital_city", ""))
+		var metric_sums: Dictionary = aggregate.get("metric_sums", {})
+		var metric_weights: Dictionary = aggregate.get("metric_weights", {})
+		for metric in metric_sums.keys():
+			var total_weight := float(metric_weights.get(metric, 0.0))
+			if total_weight > 0.0:
+				migrated[str(metric)] = float(metric_sums[metric]) / total_weight
+		var resource_weights: Dictionary = aggregate.get("resource_weights", {})
+		var best_resource := str(migrated.get("resource", "none"))
+		var best_resource_weight := -1.0
+		for resource_key in resource_weights.keys():
+			var resource_weight := float(resource_weights[resource_key])
+			if resource_weight > best_resource_weight:
+				best_resource_weight = resource_weight
+				best_resource = str(resource_key)
+		migrated["resource"] = best_resource
+		migrated_provinces[index] = migrated
 	campaign["provinces"] = migrated_provinces
 	var player_id := _normalize_country_id(str(campaign.get("player_id", "")), iso3_to_iso2)
 	campaign["player_id"] = player_id
@@ -193,7 +291,7 @@ static func _migrate_world_provinces(campaign: Dictionary) -> void:
 	campaign["owned_provinces"] = owned_count
 	campaign["victory_province_control"] = maxi(15, owned_count * 2)
 	campaign["population"] = total_population
-	campaign["world_map_version"] = 1
+	campaign["world_map_version"] = 2
 
 static func migrate(source: Dictionary) -> Dictionary:
 	var payload := source.duplicate(true)

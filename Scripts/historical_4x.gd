@@ -164,7 +164,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		}
 	state = {
 		"version": 2,
-		"world_map_version": 1,
+		"world_map_version": 2,
 		"scenario_id": str(scenario.get("id", "world_1936")),
 		"historical_accuracy": str(scenario.get("historical_accuracy", "unknown")),
 		"scenario_data_status": str(scenario.get("data_status", "unknown")),
