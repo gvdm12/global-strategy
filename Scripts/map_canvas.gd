@@ -238,6 +238,7 @@ func _draw() -> void:
 
 	_draw_place_labels(map_size, transform_origin)
 	_draw_army_markers(map_size, transform_origin)
+	_draw_minimap(map_size, transform_origin, map_scale)
 
 
 
@@ -313,34 +314,73 @@ func _draw_army_markers(map_size: Vector2, transform_origin: Vector2) -> void:
 	if not Historical4X.initialized:
 		return
 	var font: Font = ThemeDB.fallback_font
-	var player_id := str(Historical4X.state.get("player_id", ""))
+	var stacks: Dictionary = {}
 	for army_value in Historical4X.state.get("armies", []):
 		if typeof(army_value) != TYPE_DICTIONARY:
 			continue
 		var army: Dictionary = army_value
 		var location := str(army.get("location", ""))
-		var province := WorldMapData.get_province_by_id(location)
+		if location.is_empty():
+			continue
+		if not stacks.has(location):
+			stacks[location] = {"owner": str(army.get("owner", "")), "troops": 0.0, "count": 0}
+		var stack: Dictionary = stacks[location]
+		stack["troops"] = float(stack.get("troops", 0.0)) + _number_or(army.get("troops", army.get("soldiers", army.get("strength", 0))), 0.0)
+		stack["count"] = int(stack.get("count", 0)) + 1
+		stacks[location] = stack
+		var destination := str(army.get("destination", ""))
+		if not destination.is_empty():
+			var target := WorldMapData.get_province_by_id(destination)
+			var source := WorldMapData.get_province_by_id(location)
+			if not target.is_empty() and not source.is_empty():
+				var source_center: Vector2 = source.get("center_point", Vector2.ZERO)
+				var target_center: Vector2 = target.get("center_point", Vector2.ZERO)
+				var source_point := _geographic_to_screen(source_center.x, source_center.y, map_size, transform_origin)
+				var target_point := _geographic_to_screen(target_center.x, target_center.y, map_size, transform_origin)
+				if _point_is_visible(source_point) or _point_is_visible(target_point):
+					draw_line(source_point, target_point, Color("#26343c", 0.75), 2.0, true)
+					draw_line(source_point, target_point, Color("#f1dfad", 0.92), 1.0, true)
+	for province_id_value in stacks.keys():
+		var province := WorldMapData.get_province_by_id(str(province_id_value))
 		if province.is_empty():
 			continue
 		var center: Vector2 = province.get("center_point", Vector2.ZERO)
 		var point := _geographic_to_screen(center.x, center.y, map_size, transform_origin)
 		if not _point_is_visible(point):
 			continue
-		var marker_color := Color("#e1b85f") if str(army.get("owner", "")) == player_id else Color("#d87568")
-		draw_circle(point, 8.0, Color("#172a31"))
-		draw_circle(point, 5.2, marker_color)
-		draw_string(font, point + Vector2(8, -6), "A" + str(army.get("id", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#fff1d2"))
-		var destination := str(army.get("destination", ""))
-		if not destination.is_empty():
-			var target := WorldMapData.get_province_by_id(destination)
-			if not target.is_empty():
-				var target_center: Vector2 = target.get("center_point", Vector2.ZERO)
-				var target_point := _geographic_to_screen(target_center.x, target_center.y, map_size, transform_origin)
-				if _point_is_visible(target_point):
-					draw_line(point, target_point, Color("#f1c96e", 0.85), 1.8, true)
+		var stack: Dictionary = stacks[province_id_value]
+		var owner_id := str(stack.get("owner", ""))
+		var flag_color: Color = WorldMapData.country_color_by_iso2.get(owner_id, Color("#d2b66f"))
+		var marker := Rect2(point + Vector2(-9, -8), Vector2(18, 15))
+		draw_rect(marker.grow(1.5), Color("#202b30"))
+		draw_rect(marker, flag_color)
+		draw_line(point + Vector2(-8, -1), point + Vector2(8, -1), Color("#f7f0dc", 0.8), 1.0)
+		var troops := int(roundi(float(stack.get("troops", 0.0))))
+		var count_text := str(troops) if troops > 0 else str(stack.get("count", 1))
+		var label_size := font.get_string_size(count_text, HORIZONTAL_ALIGNMENT_CENTER, -1, 9)
+		draw_rect(Rect2(point + Vector2(-label_size.x * 0.5 - 3, 8), Vector2(label_size.x + 6, 12)), Color("#202b30", 0.94))
+		draw_string(font, point + Vector2(-label_size.x * 0.5, 17), count_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#fff5d8"))
+
+func _draw_minimap(map_size: Vector2, transform_origin: Vector2, map_scale: float) -> void:
+	if map_texture == null or size.x < 420.0 or size.y < 300.0:
+		return
+	var mini_size := Vector2(190.0, 96.0)
+	var mini_rect := Rect2(Vector2(size.x - mini_size.x - 18.0, 18.0), mini_size)
+	draw_rect(mini_rect.grow(5.0), Color("#18262d", 0.94))
+	draw_rect(mini_rect.grow(2.0), Color("#d6d0b9", 0.9), false, 1.0)
+	draw_texture_rect(map_texture, mini_rect, false)
+	var visible_left := clampf((0.0 - transform_origin.x) / (map_size.x * map_scale), 0.0, 1.0)
+	var visible_top := clampf((0.0 - transform_origin.y) / (map_size.y * map_scale), 0.0, 1.0)
+	var visible_right := clampf((size.x - transform_origin.x) / (map_size.x * map_scale), 0.0, 1.0)
+	var visible_bottom := clampf((size.y - transform_origin.y) / (map_size.y * map_scale), 0.0, 1.0)
+	var view_rect := Rect2(
+		mini_rect.position + Vector2(visible_left, visible_top) * mini_size,
+		Vector2(maxf(2.0, visible_right - visible_left), maxf(2.0, visible_bottom - visible_top)) * mini_size
+	)
+	draw_rect(view_rect, Color("#fff2bd", 0.95), false, 1.5)
 
 func _draw_province_names(map_size: Vector2, transform_origin: Vector2, font: Font, occupied_labels: Dictionary) -> void:
-	if zoom_level < 3.0:
+	if zoom_level < 3.7:
 		return
 	var drawn_province_ids: Dictionary = {}
 	for province in WorldMapData.province_label_data:
@@ -375,7 +415,7 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 	var capital_screen_points: Array[Vector2] = []
 	var historical_1936 := Historical4X.initialized and str(Historical4X.state.get("scenario_id", "")) == "world_1936"
 
-	if zoom_level >= 1.8 and not historical_1936:
+	if zoom_level >= 1.0 and not historical_1936:
 		for capital in capital_points:
 			var point := _geographic_to_screen(
 				_number_or(capital.get("longitude", null), 0.0),
@@ -395,7 +435,7 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 				if _label_is_free(label_rect, occupied_labels):
 					draw_string(font, point + Vector2(6, -3), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fff4d8"))
 
-	if zoom_level >= 1.8 and historical_1936:
+	if zoom_level >= 1.0 and historical_1936:
 		_draw_historical_capital_labels(map_size, transform_origin, font, occupied_labels, capital_screen_points)
 
 	_draw_cached_country_names(map_size, transform_origin, font, occupied_labels)
@@ -409,7 +449,7 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 	if zoom_level >= 4.8:
 		minimum_city_population = 1500000
 
-	if zoom_level >= 2.8 and not historical_1936:
+	if zoom_level >= 2.35 and not historical_1936:
 		for city in city_points:
 			if roundi(_number_or(city.get("population", null), 0.0)) < minimum_city_population:
 				continue
