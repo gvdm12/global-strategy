@@ -252,6 +252,8 @@ static func declare_rivalry(state: Dictionary, target_id: String) -> bool:
 	return false
 
 static func file_territorial_claim(state: Dictionary, target_id: String, province_id: String) -> bool:
+	if int(state.get("diplomacy_points", 0)) < 2:
+		return false
 	var target_province: Dictionary = {}
 	for province_value in state.get("provinces", []):
 		if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("id", "")) == province_id:
@@ -269,6 +271,7 @@ static func file_territorial_claim(state: Dictionary, target_id: String, provinc
 			return false
 		claims.append(province_id)
 		relation["claims"] = claims
+		state["diplomacy_points"] = int(state.get("diplomacy_points", 0)) - 2
 		relation["trust"] = maxi(0, int(relation.get("trust", 50)) - 5)
 		relation["tension"] = mini(100, int(relation.get("tension", 0)) + 12)
 		relations[index] = relation
@@ -278,6 +281,8 @@ static func file_territorial_claim(state: Dictionary, target_id: String, provinc
 	return false
 
 static func offer_peace(state: Dictionary, target_id: String, province_ids: Array = [], reparations: float = 0.0, settlement: String = "annexation") -> bool:
+	if int(state.get("diplomacy_points", 0)) < 2:
+		return false
 	var relations: Array = state.get("relations", [])
 	for index in range(relations.size()):
 		if typeof(relations[index]) != TYPE_DICTIONARY or str(relations[index].get("id", "")) != target_id:
@@ -296,6 +301,7 @@ static func offer_peace(state: Dictionary, target_id: String, province_ids: Arra
 					validated_ids.append(province_id)
 					break
 		var requested_reparations := clampf(reparations, 0.0, 25.0)
+		state["diplomacy_points"] = int(state.get("diplomacy_points", 0)) - 2
 		relation["peace_offer"] = {
 			"from": str(state.get("player_id", "")),
 			"province_ids": validated_ids,
