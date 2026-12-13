@@ -285,27 +285,32 @@ func _button(text_value: String) -> Button:
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_size_override("font_size", 11)
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color("#34464a")
-	normal.border_color = Color("#8e7a50")
+	normal.bg_color = Color("#304149")
+	normal.border_color = Color("#b99a5c")
 	normal.set_border_width_all(1)
-	normal.set_corner_radius_all(2)
-	normal.content_margin_left = 8
-	normal.content_margin_right = 8
+	normal.set_corner_radius_all(3)
+	normal.content_margin_left = 9
+	normal.content_margin_right = 9
 	normal.content_margin_top = 5
 	normal.content_margin_bottom = 5
 	var hover := normal.duplicate()
-	hover.bg_color = Color("#465b58")
-	hover.border_color = Color("#d7c18d")
+	hover.bg_color = normal.bg_color.lightened(0.13)
+	hover.border_color = Color("#dfc78f")
 	var pressed := normal.duplicate()
-	pressed.bg_color = Color("#75613d")
-	pressed.border_color = Color("#e1cc99")
+	pressed.bg_color = normal.bg_color.darkened(0.12)
+	pressed.border_color = Color("#dfc78f")
+	var disabled := normal.duplicate()
+	disabled.bg_color = Color("#17252b")
+	disabled.border_color = Color("#39484b")
 	button.add_theme_stylebox_override("normal", normal)
 	button.add_theme_stylebox_override("hover", hover)
 	button.add_theme_stylebox_override("pressed", pressed)
 	button.add_theme_stylebox_override("hover_pressed", pressed)
+	button.add_theme_stylebox_override("disabled", disabled)
 	button.add_theme_color_override("font_color", Color("#eee7d6"))
-	button.add_theme_color_override("font_hover_color", Color("#fffaf0"))
-	button.add_theme_color_override("font_pressed_color", Color("#fff0c8"))
+	button.add_theme_color_override("font_hover_color", Color("#fff9e9"))
+	button.add_theme_color_override("font_pressed_color", Color("#dfc78f"))
+	button.add_theme_color_override("font_disabled_color", Color("#78827d"))
 	return button
 
 func _apply_panel_style(panel: PanelContainer, background: String, border_color: String) -> void:
