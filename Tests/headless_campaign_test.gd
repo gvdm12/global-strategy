@@ -127,7 +127,7 @@ func _run() -> void:
 		"economy": {"gdp_usd": 400000000000.0, "gdp_year": 1936},
 		"gameplay": {"development": 65, "industry": 70, "stability": 60}
 	}
-	game_state.start_new_game(profile, [])
+	game_state.start_new_game(profile, WorldMapData.country_profiles)
 	if not historical.initialized:
 		_fail("Scenario campaign did not initialize")
 		return
@@ -143,6 +143,18 @@ func _run() -> void:
 	var turkey_totals: Dictionary = game_state.campaign_state.get("country_totals", {}).get("TR", {})
 	if float(turkey_totals.get("population", 0.0)) <= 0.0 or float(turkey_totals.get("income", 0.0)) <= 0.0:
 		_fail("Türkiye has zero population or income in the 1936 country overview")
+	var turkey_relation_found := false
+	var unknown_kazakhstan_found := false
+	for relation_value in game_state.campaign_state.get("relations", []):
+		if typeof(relation_value) != TYPE_DICTIONARY:
+			continue
+		var relation: Dictionary = relation_value
+		if str(relation.get("id", "")) == "TR":
+			turkey_relation_found = str(relation.get("name", "")) == "Турция" and str(relation.get("leader_name", "")) == "Mustafa Kemal Atatürk"
+		if str(relation.get("id", "")) == "KZ":
+			unknown_kazakhstan_found = str(relation.get("name", "")) == "unknown" and str(relation.get("leader_name", "")) == "unknown"
+	if not turkey_relation_found or not unknown_kazakhstan_found:
+		_fail("1936 relations exposed modern country names or leaders instead of scenario/unknown values")
 	if game_state.campaign_state.is_empty():
 		_fail("Canonical campaign state is empty")
 		return

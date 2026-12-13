@@ -467,7 +467,7 @@ func _sync_player_world_state() -> void:
 	world_states[country_state.country_id] = {
 		"id": country_state.country_id,
 		"name": country_state.country_name,
-		"map_name": str(country_profile.get("map_name", country_state.country_name)),
+		"map_name": country_state.country_name if str(campaign_state.get("scenario_id", "")) == "world_1936" else str(country_profile.get("map_name", country_state.country_name)),
 		"population": country_state.population,
 		"income": float(campaign_state.get("income", country_state.income)),
 		"development": country_state.development,
@@ -486,6 +486,12 @@ func _sync_player_world_state() -> void:
 		var foreign: Dictionary = world_states.get(country_id, {})
 		if foreign.is_empty():
 			foreign = {"id":country_id,"name":str(relation.get("name", country_id)),"map_name":str(relation.get("map_name", ""))}
+		if str(campaign_state.get("scenario_id", "")) == "world_1936":
+			foreign["name"] = str(relation.get("name", "unknown"))
+			foreign["map_name"] = str(relation.get("map_name", "unknown"))
+			foreign["leader_name"] = str(relation.get("leader_name", "unknown"))
+			foreign["head_of_state"] = str(relation.get("head_of_state", "unknown"))
+			foreign["head_of_government"] = str(relation.get("head_of_government", "unknown"))
 		var province_totals: Dictionary = campaign_state.get("country_totals", {}).get(country_id, {})
 		if not province_totals.is_empty():
 			foreign["population"] = roundi(float(province_totals.get("population", 0.0)) * 1000000.0)

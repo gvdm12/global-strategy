@@ -119,6 +119,10 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 				"name": str(nation.get("name", "unknown")) if is_1914 or is_1936 else str(nation_profile.get("name", nation.get("name", "unknown"))),
 				"map_name": str(nation.get("name", "unknown")) if is_1914 or is_1936 else str(nation_profile.get("map_name", nation_profile.get("name", "unknown"))),
 				"leader_name": str(historical_leader.get("head_of_state", "unknown")) if is_1936 else str(nation_profile.get("leader_name", "unknown")),
+				"head_of_state": str(historical_leader.get("head_of_state", "unknown")) if is_1936 else "",
+				"head_of_state_title": str(historical_leader.get("head_of_state_title", "unknown")) if is_1936 else "",
+				"head_of_government": str(historical_leader.get("head_of_government", "unknown")) if is_1936 else "",
+				"head_of_government_title": str(historical_leader.get("head_of_government_title", "unknown")) if is_1936 else "",
 				"status": "peace",
 				"trust": 50,
 				"personality": str(nation.get("personality", "cautious")),
@@ -326,13 +330,21 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 			if str(relation.get("id", "")) != str(old_relation.get("id", "")):
 				continue
 			for key in old_relation.keys():
+				if scenario_id == "world_1936" and ["name", "map_name", "leader_name", "head_of_state", "head_of_state_title", "head_of_government", "head_of_government_title"].has(str(key)):
+					continue
 				relation[key] = old_relation[key]
 			relation["trust"] = int(old_relation.get("relation", relation.get("trust", 50)))
 			scenario_relations[index] = relation
 			found = true
 			break
 		if not found:
-			scenario_relations.append(old_relation.duplicate(true))
+			if scenario_id == "world_1936":
+				var unknown_relation := old_relation.duplicate(true)
+				for field in ["name", "map_name", "leader_name", "head_of_state", "head_of_state_title", "head_of_government", "head_of_government_title"]:
+					unknown_relation[field] = "unknown"
+				scenario_relations.append(unknown_relation)
+			else:
+				scenario_relations.append(old_relation.duplicate(true))
 	state["relations"] = scenario_relations
 	legacy_state.erase("legacy_relations")
 	state["legacy"] = legacy_state
