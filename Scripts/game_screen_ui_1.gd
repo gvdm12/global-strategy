@@ -196,6 +196,12 @@ func _build_historical_4x() -> void:
 		if claim_count > 0:
 			claim_select.select(0)
 		diplomacy.add_child(claim_select)
+		var cb_reason_select := OptionButton.new()
+		cb_reason_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for cb_option in [{"id":"territorial_claim","name":"Повод: территориальная претензия"},{"id":"border_incident","name":"Повод: пограничный инцидент"},{"id":"protect_ally","name":"Повод: защита союзника"},{"id":"humiliation","name":"Повод: унижение"}]:
+			cb_reason_select.add_item(str(cb_option["name"]))
+			cb_reason_select.set_item_metadata(cb_reason_select.item_count - 1, str(cb_option["id"]))
+		diplomacy.add_child(cb_reason_select)
 		var claim_button := _button("Заявить территориальную претензию: " + relation_name)
 		claim_button.disabled = claim_count == 0 or str(relation.get("status", "peace")) == "war"
 		claim_button.pressed.connect(func():
@@ -204,10 +210,14 @@ func _build_historical_4x() -> void:
 		)
 		diplomacy.add_child(claim_button)
 		var justify_button := _button("ОБОСНОВАТЬ ВОЙНУ • 8 ОЧКОВ: " + relation_name)
-		justify_button.disabled = claim_count == 0 or int(campaign.get("diplomacy_points", 0)) < 8 or str(relation.get("status", "peace")) in ["war", "alliance", "vassal"]
+		justify_button.disabled = int(campaign.get("diplomacy_points", 0)) < 8 or str(relation.get("status", "peace")) in ["war", "alliance", "vassal"] or not casus_belli.is_empty()
 		justify_button.pressed.connect(func():
-			if claim_select.selected >= 0:
-				Historical4X.justify_war(target_id, "territorial_claim", str(claim_select.get_item_metadata(claim_select.selected)))
+			if cb_reason_select.selected < 0:
+				return
+			var reason := str(cb_reason_select.get_item_metadata(cb_reason_select.selected))
+			var province_id := str(claim_select.get_item_metadata(claim_select.selected)) if reason == "territorial_claim" and claim_select.selected >= 0 else ""
+			if reason != "territorial_claim" or not province_id.is_empty():
+				Historical4X.justify_war(target_id, reason, province_id)
 				_refresh_4x_page()
 		)
 		diplomacy.add_child(justify_button)
