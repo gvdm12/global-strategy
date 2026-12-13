@@ -45,6 +45,8 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		for army_value in armies:
 			if typeof(army_value) == TYPE_DICTIONARY and str(army_value.get("owner", "")) == nation_id:
 				nation_armies += 1
+		var ai_manpower_capacity := maxf(10.0, population * 8.0 + float(owned_count) * 2.0)
+		var ai_manpower := minf(ai_manpower_capacity, float(relation.get("ai_manpower", ai_manpower_capacity * 0.45)) + 0.5 + float(owned_count) * 0.12)
 		var treasury := float(relation.get("ai_treasury", 45.0 + power * 0.65))
 		var industry := float(relation.get("ai_industry", power))
 		var science := float(relation.get("ai_science", 3.0))
@@ -413,6 +415,8 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		relation["ai_treasury"] = treasury
 		relation["ai_debt"] = ai_debt
 		relation["ai_inflation"] = ai_inflation
+		relation["ai_manpower"] = ai_manpower
+		relation["ai_manpower_capacity"] = ai_manpower_capacity
 		relation["ai_bankrupt"] = ai_debt > maxf(50.0, income * 12.0) and treasury <= 0.0
 		relation["ai_tax_rate"] = ai_tax_rate
 		relation["ai_active_laws"] = ai_laws
@@ -975,11 +979,13 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 		var difficulty_army_limit := 3 if difficulty == "easy" else (6 if difficulty == "hard" else 5)
 		var max_armies := mini(difficulty_army_limit, maxi(1, int(owner_counts.get(nation_id, 1)) / 2))
 		var treasury := float(relation.get("ai_treasury", 0.0))
-		if count < max_armies and treasury >= 42.0 and not capital_id.is_empty():
+		var ai_reserve_manpower := float(relation.get("ai_manpower", maxf(10.0, float(relation.get("ai_owned_provinces", 1)) * 3.0)))
+		if count < max_armies and treasury >= 42.0 and ai_reserve_manpower >= 2.0 and not capital_id.is_empty():
 			var new_id := int(state.get("next_army_id", 1))
 			armies.append({"id":new_id,"unit_id":"infantry","name":"Резервная армия","owner":nation_id,"strength":clampf(58.0 + float(relation.get("power", 30.0)) * 0.25, 65.0, 90.0),"morale":65,"supplied":true,"location":capital_id,"destination":"","movement_progress":0})
 			state["next_army_id"] = new_id + 1
 			relation["ai_treasury"] = treasury - 24.0
+			relation["ai_manpower"] = ai_reserve_manpower - 2.0
 			relation["ai_last_action"] = "Сформирован военный резерв"
 		relations[relation_index] = relation
 	state["relations"] = relations
