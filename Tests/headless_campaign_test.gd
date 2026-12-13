@@ -140,6 +140,9 @@ func _run() -> void:
 	if float(game_state.campaign_state.get("income", 0.0)) <= 0.0 or float(game_state.campaign_state.get("population", 0.0)) <= 0.0:
 		_fail("Player population/income were not aggregated from owned provinces")
 		return
+	var turkey_totals: Dictionary = game_state.campaign_state.get("country_totals", {}).get("TR", {})
+	if float(turkey_totals.get("population", 0.0)) <= 0.0 or float(turkey_totals.get("income", 0.0)) <= 0.0:
+		_fail("Türkiye has zero population or income in the 1936 country overview")
 	if game_state.campaign_state.is_empty():
 		_fail("Canonical campaign state is empty")
 		return

@@ -96,6 +96,15 @@
       "power": 68,
       "prestige": 58,
       "province_owner_id": "JP"
+    },
+    {
+      "id": "TUR",
+      "province_owner_id": "TR",
+      "name": "Турция",
+      "capital": "Ankara",
+      "personality": "cautious",
+      "power": 34,
+      "prestige": 42
     }
   ],
   "provinces": [
@@ -466,6 +475,12 @@
       "head_of_state": "Hirohito",
       "head_of_state_title": "Emperor",
       "head_of_government": "Keisuke Okada",
+      "head_of_government_title": "Prime Minister"
+    },
+    "TUR": {
+      "head_of_state": "Mustafa Kemal Atatürk",
+      "head_of_state_title": "President",
+      "head_of_government": "İsmet İnönü",
       "head_of_government_title": "Prime Minister"
     }
   },
