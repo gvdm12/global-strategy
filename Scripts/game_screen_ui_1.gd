@@ -214,13 +214,18 @@ func _build_historical_4x() -> void:
 		)
 		diplomacy.add_child(claim_button)
 		var casus_belli: Dictionary = relation.get("casus_belli", {})
+		var has_allied_partner := false
+		for ally_value in campaign.get("relations", []):
+			if typeof(ally_value) == TYPE_DICTIONARY and str(ally_value.get("id", "")) != target_id and (str(ally_value.get("status", "peace")) == "alliance" or bool(ally_value.get("alliance", false)):
+				has_allied_partner = true
+				break
 		var justify_button := _button("ОБОСНОВАТЬ ВОЙНУ • 8 ОЧКОВ: " + relation_name)
 		var cb_locked := int(campaign.get("diplomacy_points", 0)) < 8 or str(relation.get("status", "peace")) in ["war", "alliance", "vassal"] or not casus_belli.is_empty()
 		var cb_initial_reason := str(cb_reason_select.get_item_metadata(cb_reason_select.selected))
-		justify_button.disabled = cb_locked or (cb_initial_reason == "territorial_claim" and claim_count == 0) or (cb_initial_reason == "border_incident" and int(relation.get("tension", 0)) < 45 and int(relation.get("border_pressure", 0)) < 25) or (cb_initial_reason == "protect_ally" and not bool(relation.get("alliance", false))) or (cb_initial_reason == "humiliation" and int(relation.get("trust", 50)) > 35)
+		justify_button.disabled = cb_locked or (cb_initial_reason == "territorial_claim" and claim_count == 0) or (cb_initial_reason == "border_incident" and int(relation.get("tension", 0)) < 45 and int(relation.get("border_pressure", 0)) < 25) or (cb_initial_reason == "protect_ally" and (not has_allied_partner or int(relation.get("tension", 0)) < 30)) or (cb_initial_reason == "humiliation" and int(relation.get("trust", 50)) > 35)
 		cb_reason_select.item_selected.connect(func(index: int):
 			var reason := str(cb_reason_select.get_item_metadata(index))
-			justify_button.disabled = cb_locked or (reason == "territorial_claim" and claim_count == 0) or (reason == "border_incident" and int(relation.get("tension", 0)) < 45 and int(relation.get("border_pressure", 0)) < 25) or (reason == "protect_ally" and not bool(relation.get("alliance", false))) or (reason == "humiliation" and int(relation.get("trust", 50)) > 35)
+			justify_button.disabled = cb_locked or (reason == "territorial_claim" and claim_count == 0) or (reason == "border_incident" and int(relation.get("tension", 0)) < 45 and int(relation.get("border_pressure", 0)) < 25) or (reason == "protect_ally" and (not has_allied_partner or int(relation.get("tension", 0)) < 30)) or (reason == "humiliation" and int(relation.get("trust", 50)) > 35)
 		)
 		justify_button.pressed.connect(func():
 			if cb_reason_select.selected < 0:
