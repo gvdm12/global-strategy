@@ -904,7 +904,7 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 				building_id = "market"
 			elif str(relation.get("personality", "cautious")) == "trader":
 				building_id = "port"
-			elif nation_armies >= 2 and treasury >= 85.0:
+			elif int(relation.get("ai_armies", 0)) >= 2 and treasury >= 85.0:
 				building_id = "barracks"
 			var build_province := _best_build_province(provinces, nation_id, building_id)
 			var gold_cost := 24.0 if building_id == "farm" or building_id == "barracks" else (38.0 if building_id == "port" else (34.0 if building_id == "factory" else 28.0))
