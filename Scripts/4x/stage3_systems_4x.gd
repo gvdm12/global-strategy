@@ -247,7 +247,15 @@ static func justify_war(state: Dictionary, target_id: String, reason: String, pr
 		if int(relation.get("tension", 0)) < 45 and int(relation.get("border_pressure", 0)) < 25:
 			return false
 	elif reason == "protect_ally":
-		if not bool(relation.get("alliance", false)) and status != "alliance":
+		var has_allied_partner := false
+		for ally_value in relations:
+			if typeof(ally_value) != TYPE_DICTIONARY:
+				continue
+			var ally_relation: Dictionary = ally_value
+			if str(ally_relation.get("id", "")) != target_id and (str(ally_relation.get("status", "peace")) == "alliance" or bool(ally_relation.get("alliance", false))):
+				has_allied_partner = true
+				break
+		if not has_allied_partner or int(relation.get("tension", 0)) < 30:
 			return false
 	elif reason == "humiliation":
 		if trust > 35:
