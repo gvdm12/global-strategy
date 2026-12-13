@@ -88,7 +88,10 @@ static func _process_ai_peace_responses(state: Dictionary) -> void:
 				relation["monthly_tribute"] = maxf(1.0, float(relation.get("power", 30.0)) * 0.025)
 			if settlement != "vassal":
 				relation["status"] = "peace"
-			resources["gold"] = float(resources.get("gold", 0.0)) + clampf(float(offer.get("reparations", 0.0)), 0.0, 25.0)
+			var requested_reparations := clampf(float(offer.get("reparations", 0.0)), 0.0, 25.0)
+			var paid_reparations := minf(requested_reparations, float(relation.get("ai_treasury", 0.0)))
+			relation["ai_treasury"] = maxf(0.0, float(relation.get("ai_treasury", 0.0)) - paid_reparations)
+			resources["gold"] = float(resources.get("gold", 0.0)) + paid_reparations
 			relation["war_score"] = 0.0
 			relation["tension"] = maxi(0, int(relation.get("tension", 0)) - 20)
 			_add_news(state, "Мирная конференция завершена", "Государство %s приняло условия: %s. Передано провинций: %d." % [str(relation.get("name", relation.get("id", ""))), settlement, transferred], "diplomacy")
