@@ -735,6 +735,11 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 				pair["status"] = "alliance"
 				metrics["alliances_formed"] = int(metrics.get("alliances_formed", 0)) + 1
 				_add_ai_news(state, "Военный союз", "%s и %s заключили оборонительный союз." % [_country_name(a_relation, a), _country_name(b_relation, b)])
+			if trust >= 70 and not bool(pair.get("guaranteed", false)) and (a_threat > 1.15 or b_threat > 1.15) and _seeded_roll(a, turn, "guarantee:" + b, seed) < 5:
+				pair["guaranteed"] = true
+				_add_ai_news(state, "Гарантия независимости", "%s и %s договорились о взаимных гарантиях независимости." % [_country_name(a_relation, a), _country_name(b_relation, b)])
+			if trust >= 80 and not bool(pair.get("military_access", false)) and _seeded_roll(a, turn, "passage:" + b, seed) < 4:
+				pair["military_access"] = true
 			# Aggressive states seek limited wars only when they have a local advantage.
 			var attacker := ""
 			var defender := ""
@@ -828,6 +833,8 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 			relation["trade"] = bool(pair.get("trade", relation.get("trade", false)))
 			relation["non_aggression"] = bool(pair.get("non_aggression", relation.get("non_aggression", false)))
 			relation["alliance"] = bool(pair.get("alliance", relation.get("alliance", false)))
+			relation["guaranteed"] = bool(pair.get("guaranteed", relation.get("guaranteed", false)))
+			relation["military_access"] = bool(pair.get("military_access", relation.get("military_access", false)))
 			break
 		# AI construction queue: economy chooses food, industry or border defense according to conditions.
 		var treasury := float(relation.get("ai_treasury", 0.0))
