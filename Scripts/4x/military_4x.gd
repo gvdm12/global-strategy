@@ -138,10 +138,13 @@ static func _resolve_province_battle(state: Dictionary, army: Dictionary, target
 	}
 	var battle := resolve_battle(attacker, defender)
 	army["strength"] = maxf(0.0, float(army.get("strength", 100.0)) * (1.0 - float(battle.get("attacker_losses", 0.1))))
+	army["morale"] = maxi(0, int(army.get("morale", 60)) - (8 if str(battle.get("winner", "defender")) == "defender" else 3))
+	target["garrison"] = maxf(0.0, float(target.get("garrison", 70.0)) * (1.0 - float(battle.get("defender_losses", 0.2))))
+	target["garrison_morale"] = maxi(0, int(target.get("garrison_morale", 65)) - (10 if str(battle.get("winner", "defender")) == "attacker" else 3))
 	if str(battle.get("winner", "defender")) == "attacker":
 		var army_owner := str(army.get("owner", state.get("player_id", "")))
 		target["occupied_by"] = army_owner
-		target["garrison"] = maxf(18.0, float(target.get("garrison", 70.0)) * (1.0 - float(battle.get("defender_losses", 0.2))))
+		target["garrison"] = 0.0)
 		army["location"] = destination
 		army["destination"] = ""
 		if army_owner == str(state.get("player_id", "")):
@@ -239,7 +242,8 @@ static func _process_war_exhaustion(state: Dictionary) -> void:
 		var owner := str(owner_value)
 		exhaustion[owner] = clampf(float(exhaustion[owner]) + (0.65 if at_war.has(owner) else -0.35), 0.0, 100.0)
 	for owner in at_war.keys():
-		exhaustion[owner] = clampf(float(exhaustion.get(owner, 0.0)) + 0.65, 0.0, 100.0)
+		if not exhaustion.has(owner):
+			exhaustion[owner] = 0.65
 	state["war_exhaustion"] = exhaustion
 
 static func _has_active_siege(state: Dictionary, province_id: String) -> bool:
