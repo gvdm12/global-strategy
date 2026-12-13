@@ -396,7 +396,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 	STAGE3_SCRIPT.initialize(state)
 	AI_SCRIPT.initialize_world(state)
 	state["auto_turn_enabled"] = false
-	state["auto_turn_speed"] = 1
+	state["auto_turn_speed"] = int(GameState.user_settings.get("auto_turn_speed", 1))
 	GameState.country_state.bind_state(state, country_seed)
 	MILITARY_SCRIPT.initialize_armies(state)
 	_sync_player_provinces()
