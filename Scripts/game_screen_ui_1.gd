@@ -13,6 +13,15 @@ func _build_historical_4x() -> void:
 	overview.add_child(_label("Долг: %.1f • Инфляция: %.1f%% • Очки дипломатии: %d • Недовольство: %.0f/100" % [float(campaign.get("debt", 0.0)), float(campaign.get("inflation", 0.0)), int(campaign.get("diplomacy_points", 0)), float(campaign.get("national_unrest", 0.0))], 10, "#d9c58f"))
 	var war_exhaustion: Dictionary = campaign.get("war_exhaustion", {})
 	overview.add_child(_label("Военная усталость: %.1f/100" % float(war_exhaustion.get(str(campaign.get("player_id", "")), 0.0)), 10, "#e5a078"))
+	var national_goal: Dictionary = campaign.get("country_goal", {})
+	if not national_goal.is_empty():
+		var goal_card := _card("НАЦИОНАЛЬНАЯ ЦЕЛЬ")
+		goal_card.add_child(_label(str(national_goal.get("description", "Выполнить стратегические задачи государства.")), 11, "#e8d5a5"))
+		if int(national_goal.get("min_additional_provinces", 0)) > 0:
+			var required_owned := int(campaign.get("victory_initial_owned_provinces", 0)) + int(national_goal.get("min_additional_provinces", 0))
+			goal_card.add_child(_label("Территория: %d / %d провинций" % [int(campaign.get("owned_provinces", 0)), required_owned], 10, "#c7d0c8"))
+		if int(national_goal.get("survival_turns", 0)) > 0:
+			goal_card.add_child(_label("Выживание: %d / %d ходов" % [int(campaign.get("statistics", {}).get("turns_survived", 0)), int(national_goal.get("survival_turns", 0))], 10, "#c7d0c8"))
 	var economy: Dictionary = campaign.get("last_economy", {})
 	overview.add_child(_label("Последний баланс: %+.1f  •  Доход: %.1f  •  Содержание: %.1f" % [float(economy.get("balance", 0.0)), float(economy.get("income", 0.0)), float(economy.get("upkeep", 0.0))], 10, "#c7d0c8"))
 	var military_report := str(campaign.get("last_military_report", ""))
