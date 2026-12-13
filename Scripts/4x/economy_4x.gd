@@ -7,6 +7,7 @@ const BUILDING_CATALOG := {
 	"road":{"name":"Дорожная сеть","gold":18.0,"materials":10.0,"months":2,"upkeep":0.3},
 	"railway":{"name":"Железнодорожный узел","gold":32.0,"materials":20.0,"months":3,"upkeep":0.6},
 	"port":{"name":"Морской порт","gold":38.0,"materials":24.0,"months":4,"upkeep":0.9},
+	"market":{"name":"Рынок","gold":28.0,"materials":12.0,"months":2,"upkeep":0.55},
 	"university":{"name":"Университет","gold":30.0,"materials":15.0,"months":3,"upkeep":0.7},
 	"fortification":{"name":"Укрепления","gold":26.0,"materials":18.0,"months":3,"upkeep":0.5},
 	"barracks":{"name":"Казармы","gold":24.0,"materials":16.0,"months":2,"upkeep":0.6},
@@ -28,6 +29,8 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	var player_id := str(state.get("player_id", ""))
 	var provinces: Array = state.get("provinces", [])
 	var stability_factor := clampf(0.82 + float(state.get("stability", 0)) * 0.045, 0.55, 1.12)
+	var inflation := clampf(float(state.get("inflation", 0.0)), 0.0, 50.0)
+	var inflation_factor := clampf(1.0 - inflation * 0.004, 0.65, 1.0)
 	var tax_rate := clampf(float(state.get("tax_rate", 15.0)), 5.0, 35.0)
 	var law_modifiers: Dictionary = state.get("law_modifiers", {})
 	var tax_efficiency := 1.0 + float(law_modifiers.get("tax_efficiency", 0.0))
@@ -54,7 +57,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		population += local_population
 		var modifier := float(province.get("modifier", 0.0))
 		var infrastructure := float(province.get("infrastructure", 40.0)) / 100.0
-		var output_factor := maxf(0.25, 1.0 + modifier) * stability_factor * (0.85 + infrastructure * 0.3) * (1.0 + float(technology_modifiers.get("production", 0.0)) + float(law_modifiers.get("production", 0.0)))
+		var output_factor := maxf(0.25, 1.0 + modifier) * stability_factor * inflation_factor * (0.85 + infrastructure * 0.3) * (1.0 + float(technology_modifiers.get("production", 0.0)) + float(law_modifiers.get("production", 0.0)))
 		gross_output["gold"] += float(province.get("gold", 1.0)) * output_factor
 		gross_output["food"] += float(province.get("food", 1.0)) * output_factor
 		gross_output["materials"] += float(province.get("materials", 1.0)) * output_factor
@@ -99,7 +102,8 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	for army_value in state.get("armies", []):
 		if typeof(army_value) == TYPE_DICTIONARY and str(army_value.get("owner", player_id)) == player_id:
 			army_count += 1
-	var army_upkeep := float(army_count) * 0.9
+	var army_budget := clampf(float(state.get("army_budget", 6.0)), 0.0, 30.0)
+	var army_upkeep := float(army_count) * 0.9 * (0.4 + army_budget / 10.0)
 	var administration := float(region_count) * 0.22
 	var education := float(state.get("education_budget", 8.0))
 	var healthcare := float(state.get("healthcare_budget", 7.0))
@@ -108,7 +112,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	var social := float(state.get("social_budget", 4.0))
 	var total_income: float = tax_income + industrial_income + float(gross_output.get("gold", 0.0)) + trade_income
 	var debt: float = maxf(0.0, float(state.get("debt", 0.0)))
-	var debt_interest := debt * 0.01
+	var debt_interest := debt * (0.01 + inflation * 0.0004)
 	var total_expenses: float = administration + education + healthcare + infrastructure_cost + defense + social + army_upkeep + building_upkeep + trade_cost + debt_interest
 	total_income += float(law_modifiers.get("gold", 0.0))
 	food_consumption = maxf(0.0, food_consumption - float(law_modifiers.get("food", 0.0)))
@@ -116,6 +120,8 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	social += float(law_modifiers.get("social", 0.0))
 	total_expenses = administration + education + healthcare + infrastructure_cost + defense + social + army_upkeep + building_upkeep + trade_cost + float(law_modifiers.get("recurring_cost", 0.0)) + debt_interest
 	var balance: float = total_income - total_expenses
+	inflation = clampf(inflation + maxf(0.0, -balance) * 0.018 + (0.08 if float(resources.get("gold", 0.0)) <= 0.0 else 0.0) - (0.05 if balance > 0.0 else 0.0), 0.0, 50.0)
+	state["inflation"] = inflation
 	var treasury_after_balance := float(resources.get("gold", 0.0)) + balance
 	if treasury_after_balance < 0.0:
 		state["debt"] = debt + absf(treasury_after_balance)
@@ -140,6 +146,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		"infrastructure":infrastructure_cost,"defense":defense,"social":social,
 		"building_upkeep":building_upkeep,"trade_cost":trade_cost,
 		"debt_interest":debt_interest,"debt":float(state.get("debt", 0.0)),
+		"inflation":inflation,"army_budget":army_budget,
 		"population":population,"regions":region_count
 	}
 	var food_stock := float(resources.get("food", 0.0))
@@ -149,6 +156,11 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		state["last_economy"]["shortage"] = "Продовольственный кризис"
 	elif food_stock > population * 3.0:
 		state["happiness"] = mini(100, int(state.get("happiness", 50)) + 1)
+	if float(state.get("debt", 0.0)) > maxf(50.0, total_income * 12.0) and float(resources.get("gold", 0.0)) <= 0.0:
+		state["bankrupt"] = true
+		state["bankruptcy_penalty"] = minf(100.0, float(state.get("bankruptcy_penalty", 0.0)) + 5.0)
+	else:
+		state["bankrupt"] = false
 	if balance < -8.0:
 		state["stability"] = maxi(-3, int(state.get("stability", 0)) - 1)
 		state["government_trust"] = maxi(0, int(state.get("government_trust", 50)) - 2)
@@ -160,7 +172,7 @@ static func set_tax_rate(state: Dictionary, value: float) -> bool:
 	return true
 
 static func set_budget(state: Dictionary, category: String, value: float) -> bool:
-	if not ["education", "healthcare", "infrastructure", "defense", "social"].has(category):
+	if not ["education", "healthcare", "infrastructure", "defense", "social", "army"].has(category):
 		return false
 	state[category + "_budget"] = clampf(value, 0.0, 30.0)
 	return true
@@ -202,6 +214,10 @@ static func _process_construction(state: Dictionary) -> void:
 				"port":
 					province["gold"] = float(province.get("gold", 1.0)) + 1.0
 					province["infrastructure"] = mini(100, int(province.get("infrastructure", 40)) + 8)
+				"market":
+					province["gold"] = float(province.get("gold", 1.0)) + 1.6
+					province["market_level"] = mini(5, int(province.get("market_level", 0)) + 1)
+					province["trade_value"] = float(province.get("trade_value", 0.0)) + 0.8
 				"university":
 					province["development"] = mini(100, int(province.get("development", 40)) + 12)
 					state["science"] = float(state.get("science", 4.0)) + 0.5
