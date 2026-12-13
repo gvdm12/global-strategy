@@ -542,11 +542,16 @@ func _draw_cached_country_names(map_size: Vector2, transform_origin: Vector2, fo
 		if estimated_size.x > max_text_width:
 			font_size = maxi(7, roundi(base_size * 1.0 * max_text_width / estimated_size.x))
 		var label_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_CENTER, -1, font_size)
-		var label_rect := Rect2(position - Vector2(label_size.x * 0.5, 8.0), Vector2(label_size.x + 5.0, 17.0))
+		# Long north-south territories use their dominant axis; compact labels stay horizontal.
+		var label_angle := PI * 0.5 if _number_or(country.get("height", 0.0)) > _number_or(country.get("width", 0.0)) * 1.45 else 0.0
+		var collision_size := Vector2(label_size.y + 5.0, label_size.x + 5.0) if not is_zero_approx(label_angle) else Vector2(label_size.x + 5.0, 17.0)
+		var label_rect := Rect2(position - collision_size * 0.5, collision_size)
 		if not _label_is_free(label_rect, occupied_labels):
 			continue
-		draw_string(font, position + Vector2(-label_size.x * 0.5 + 1.0, 1.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#fff1d2", 0.85))
-		draw_string(font, position + Vector2(-label_size.x * 0.5, 0.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#293238"))
+		draw_set_transform(position, label_angle, Vector2.ONE)
+		draw_string(font, Vector2(-label_size.x * 0.5 + 1.0, 1.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#fff1d2", 0.85))
+		draw_string(font, Vector2(-label_size.x * 0.5, 0.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#293238"))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _geographic_to_screen(longitude: float, latitude: float, map_size: Vector2, transform_origin: Vector2) -> Vector2:
 	var local_point := Vector2(
