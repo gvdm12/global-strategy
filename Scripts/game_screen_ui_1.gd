@@ -165,6 +165,12 @@ func _build_historical_4x() -> void:
 			diplomacy.add_child(_label("В стране усилилась роль военного руководства после политического кризиса.", 9, "#e5a078"))
 		var target_id := str(relation.get("id", ""))
 		diplomacy.add_child(_label("Напряжённость: %d/100  •  Давление у границ: %d  •  Риск войны: %s" % [int(relation.get("tension", 0)), int(relation.get("border_pressure", 0)), "ВЫСОКИЙ" if bool(relation.get("war_risk", false)) else "низкий"], 9, "#e4c98c"))
+		if str(relation.get("status", "peace")) == "war":
+			var exhaustion: Dictionary = campaign.get("war_exhaustion", {})
+			diplomacy.add_child(_label("Военный счёт: %+.0f • усталость вашей страны %.1f/100 • противника %.1f/100" % [float(relation.get("war_score", 0.0)), float(exhaustion.get(str(campaign.get("player_id", "")), 0.0)), float(exhaustion.get(target_id, 0.0))], 9, "#e5a078"))
+			var war_goal: Dictionary = relation.get("war_goal", {})
+			if not war_goal.is_empty():
+				diplomacy.add_child(_label("Цель войны: %s • провинция: %s" % [str(war_goal.get("type", "не указана")), str(war_goal.get("province_id", "—"))], 9, "#d9c58f"))
 		diplomacy.add_child(_label("Соперничество: %s  •  Территориальные претензии: %d" % ["да" if bool(relation.get("rivalry", false)) else "нет", relation.get("claims", []).size()], 9, "#aebfbd"))
 		var improve_button := _button("Улучшить отношения • 2 очка + 5 золота: " + relation_name)
 		improve_button.disabled = int(campaign.get("diplomacy_points", 0)) < 2 or str(relation.get("status", "peace")) == "war" or float(resources.get("gold", 0.0)) < 5.0
@@ -271,6 +277,14 @@ func _build_historical_4x() -> void:
 			settlement_select.add_item("Контрибуция без территорий")
 			settlement_select.set_item_metadata(2, "contribution")
 			diplomacy.add_child(settlement_select)
+			var reparations_input := SpinBox.new()
+			reparations_input.min_value = 0
+			reparations_input.max_value = 25
+			reparations_input.step = 1
+			reparations_input.value = 0
+			reparations_input.prefix = "Контрибуция: "
+			reparations_input.suffix = " золота"
+			diplomacy.add_child(reparations_input)
 			var peace_button := _button("НАПРАВИТЬ УСЛОВИЯ МИРА: " + relation_name)
 			peace_button.disabled = occupied_ids.is_empty()
 			settlement_select.item_selected.connect(func(index: int):
@@ -284,7 +298,7 @@ func _build_historical_4x() -> void:
 						selected_ids.append(occupied_ids[selected_index])
 				var settlement := str(settlement_select.get_item_metadata(settlement_select.selected))
 				if settlement != "annexation" or not selected_ids.is_empty():
-					Historical4X.offer_peace(target_id, selected_ids, 0.0, settlement)
+					Historical4X.offer_peace(target_id, selected_ids, reparations_input.value, settlement)
 					_refresh_4x_page()
 			)
 			diplomacy.add_child(peace_button)
