@@ -58,6 +58,43 @@ func _build_scenarios() -> void:
 			saved.add_child(row)
 	saved.add_child(_label("Примечание: редактор сохраняет игровые снимки и дату начала. Исторические значения населения, экономики и границ для прошлых эпох ещё требуют отдельной базы данных.", 10, "#e4c98c"))
 
+func _build_settings() -> void:
+	var audio_card := _card("ЗВУК")
+	audio_card.add_child(_label("Общая громкость игры", 11, "#aebfbd"))
+	var volume := HSlider.new()
+	volume.min_value = 0.0
+	volume.max_value = 1.0
+	volume.step = 0.05
+	volume.value = float(GameState.user_settings.get("master_volume", 0.8))
+	volume.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	volume.value_changed.connect(func(value: float): GameState.set_user_setting("master_volume", value))
+	audio_card.add_child(volume)
+	var gameplay_card := _card("ИГРОВОЙ ПРОЦЕСС")
+	var speed := OptionButton.new()
+	var speeds := [1, 2, 3, 5]
+	for value in speeds:
+		speed.add_item("x%d" % value, value)
+	var current_speed := int(GameState.user_settings.get("auto_turn_speed", 1))
+	speed.select(speeds.find(current_speed) if speeds.has(current_speed) else 0)
+	speed.item_selected.connect(func(index: int):
+		turn_speed = speeds[index]
+		GameState.set_user_setting("auto_turn_speed", turn_speed)
+		if speed_button != null:
+			speed_button.text = "x%d" % turn_speed
+		if turn_timer != null:
+			turn_timer.wait_time = 3.0 / float(turn_speed)
+	)
+	gameplay_card.add_child(_label("Скорость автоматического хода", 11, "#aebfbd"))
+	gameplay_card.add_child(speed)
+	var language_card := _card("ЯЗЫК")
+	var language := OptionButton.new()
+	language.add_item("Русский", 0)
+	language.add_item("English", 1)
+	language.select(1 if str(GameState.user_settings.get("language", "ru")) == "en" else 0)
+	language.item_selected.connect(func(index: int): GameState.set_user_setting("language", "en" if index == 1 else "ru"))
+	language_card.add_child(language)
+	language_card.add_child(_label("Настройка языка сохраняется в профиле приложения.", 10, "#aebfbd"))
+
 func _build_research() -> void:
 	var card := _card("ТЕХНОЛОГИИ И ИССЛЕДОВАНИЯ")
 	card.add_child(_label("Начни исследование. Прогресс увеличивается каждый игровой месяц.", 13, "#aebfbd"))
