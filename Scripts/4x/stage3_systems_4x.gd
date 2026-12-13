@@ -152,6 +152,7 @@ static func diplomatic_action(state: Dictionary, target_id: String, action: Stri
 		return false
 	var relations: Array = state.get("relations", [])
 	var relation: Dictionary = relations[relation_index]
+	var resources: Dictionary = state.get("resources", {})
 	var points := int(state.get("diplomacy_points", 0))
 	var cost := 0
 	match action:
@@ -195,7 +196,6 @@ static func diplomatic_action(state: Dictionary, target_id: String, action: Stri
 			return false
 		var paid := minf(8.0, float(relation.get("ai_treasury", 0.0)))
 		relation["ai_treasury"] = float(relation.get("ai_treasury", 0.0)) - paid
-		var resources: Dictionary = state.get("resources", {})
 		resources["gold"] = float(resources.get("gold", 0.0)) + paid
 		state["resources"] = resources
 		relation["trust"] = maxi(0, trust - 4)
