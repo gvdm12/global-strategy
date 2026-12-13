@@ -87,6 +87,13 @@ static func _process_ai_peace_responses(state: Dictionary) -> void:
 				relation["status"] = "vassal"
 				relation["vassal_of"] = player_id
 				relation["monthly_tribute"] = maxf(1.0, float(relation.get("power", 30.0)) * 0.025)
+			for province_index in range(provinces.size()):
+				if typeof(provinces[province_index]) != TYPE_DICTIONARY:
+					continue
+				var occupied_province: Dictionary = provinces[province_index]
+				if str(occupied_province.get("owner", "")) == str(relation.get("id", "")) and str(occupied_province.get("occupied_by", "")) == player_id:
+					occupied_province["occupied_by"] = ""
+					provinces[province_index] = occupied_province
 			if settlement != "vassal":
 				relation["status"] = "peace"
 			var requested_reparations := clampf(float(offer.get("reparations", 0.0)), 0.0, 25.0)
