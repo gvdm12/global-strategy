@@ -63,17 +63,18 @@ func _normalize_scenario(source: Dictionary) -> Dictionary:
 		scenario["starting_day"] = int(date_parts[2]) if date_parts.size() > 2 and date_parts[2].is_valid_int() else 1
 	scenario["schema_version"] = maxi(1, int(scenario.get("schema_version", 1)))
 	for field in ["nations", "relations", "armies", "goals", "start_events"]:
-		if typeof(scenario.get(field, [])) != TYPE_ARRAY:
+		if not scenario.has(field) or typeof(scenario.get(field)) != TYPE_ARRAY:
 			scenario[field] = []
-	if typeof(scenario.get("leaders", {})) != TYPE_DICTIONARY:
+	if not scenario.has("leaders") or typeof(scenario.get("leaders")) != TYPE_DICTIONARY:
 		scenario["leaders"] = {}
-	if typeof(scenario.get("victory", {})) != TYPE_DICTIONARY:
+	if not scenario.has("victory") or typeof(scenario.get("victory")) != TYPE_DICTIONARY:
 		scenario["victory"] = {}
-	if typeof(scenario.get("province_owners", "")) != TYPE_STRING:
+	if not scenario.has("province_owners") or typeof(scenario.get("province_owners")) != TYPE_STRING:
 		scenario["province_owners"] = ""
 	var victory: Dictionary = scenario["victory"]
-	if not scenario["goals"].is_empty() and not victory.has("country_goals"):
-		victory["country_goals"] = scenario["goals"].duplicate(true)
+	var goals: Array = scenario["goals"]
+	if not goals.is_empty() and not victory.has("country_goals"):
+		victory["country_goals"] = goals.duplicate(true)
 	scenario["victory"] = victory
 	return scenario
 
