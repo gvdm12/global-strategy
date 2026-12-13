@@ -300,10 +300,10 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 	if scenario_id == "world_1936":
 		var player_leader_value = scenario_leaders.get(player_iso3, {})
 		var player_leader: Dictionary = player_leader_value if typeof(player_leader_value) == TYPE_DICTIONARY else {}
-		GameState.president_name = str(player_leader.get("head_of_state", "unknown"))
-		GameState.head_of_state_title = str(player_leader.get("head_of_state_title", "unknown"))
-		GameState.head_of_government_name = str(player_leader.get("head_of_government", "unknown"))
-		GameState.head_of_government_title = str(player_leader.get("head_of_government_title", "unknown"))
+		legacy_state["president_name"] = str(player_leader.get("head_of_state", "unknown"))
+		legacy_state["head_of_state_title"] = str(player_leader.get("head_of_state_title", "unknown"))
+		legacy_state["head_of_government_name"] = str(player_leader.get("head_of_government", "unknown"))
+		legacy_state["head_of_government_title"] = str(player_leader.get("head_of_government_title", "unknown"))
 	state["player_capital_id"] = ""
 	for province_value in state.get("provinces", []):
 		if typeof(province_value) == TYPE_DICTIONARY:
