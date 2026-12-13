@@ -342,7 +342,12 @@ func _draw_army_markers(map_size: Vector2, transform_origin: Vector2) -> void:
 func _draw_province_names(map_size: Vector2, transform_origin: Vector2, font: Font, occupied_labels: Dictionary) -> void:
 	if zoom_level < 3.0:
 		return
+	var drawn_province_ids: Dictionary = {}
 	for province in WorldMapData.province_label_data:
+		var province_id := str(province.get("id", ""))
+		if province_id.is_empty() or drawn_province_ids.has(province_id):
+			continue
+		drawn_province_ids[province_id] = true
 		var width := _number_or(province.get("width", 0.0)) / 360.0 * map_size.x * _get_base_map_scale() * zoom_level
 		var height := _number_or(province.get("height", 0.0)) / 180.0 * map_size.y * _get_base_map_scale() * zoom_level
 		if width < 24.0 or height < 7.0:
@@ -350,9 +355,9 @@ func _draw_province_names(map_size: Vector2, transform_origin: Vector2, font: Fo
 		var point := _geographic_to_screen(_number_or(province.get("longitude", 0.0)), _number_or(province.get("latitude", 0.0)), map_size, transform_origin)
 		if not _point_is_visible(point):
 			continue
-		var label := str(province.get("name", ""))
+		var label := str(province.get("name", "unknown"))
 		if label.is_empty():
-			continue
+			label = "unknown"
 		var font_size := 7 if zoom_level < 4.0 else 8
 		var label_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_CENTER, -1, font_size)
 		if label_size.x > minf(110.0, width * 0.9):

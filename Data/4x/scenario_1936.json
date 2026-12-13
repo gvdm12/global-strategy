@@ -409,5 +409,58 @@
     "prestige": 180,
     "capital_loss": true,
     "bankruptcy_months": 6
-  }
+  },
+  "province_owners": "Data/4x/province_owners_1936.json",
+  "leaders": {
+    "DEU": {
+      "head_of_state": "Adolf Hitler",
+      "head_of_state_title": "Führer",
+      "head_of_government": "Adolf Hitler",
+      "head_of_government_title": "Chancellor"
+    },
+    "FRA": {
+      "head_of_state": "Albert Lebrun",
+      "head_of_state_title": "President",
+      "head_of_government": "Albert Sarraut",
+      "head_of_government_title": "Prime Minister"
+    },
+    "GBR": {
+      "head_of_state": "George V",
+      "head_of_state_title": "King",
+      "head_of_government": "Stanley Baldwin",
+      "head_of_government_title": "Prime Minister"
+    },
+    "ITA": {
+      "head_of_state": "Victor Emmanuel III",
+      "head_of_state_title": "King",
+      "head_of_government": "Benito Mussolini",
+      "head_of_government_title": "Prime Minister"
+    },
+    "POL": {
+      "head_of_state": "Ignacy Mościcki",
+      "head_of_state_title": "President",
+      "head_of_government": "Marian Zyndram-Kościałkowski",
+      "head_of_government_title": "Prime Minister"
+    },
+    "SOV": {
+      "head_of_state": "Mikhail Kalinin",
+      "head_of_state_title": "Chairman of the Central Executive Committee",
+      "head_of_government": "Joseph Stalin",
+      "head_of_government_title": "General Secretary"
+    },
+    "USA": {
+      "head_of_state": "Franklin D. Roosevelt",
+      "head_of_state_title": "President",
+      "head_of_government": "Franklin D. Roosevelt",
+      "head_of_government_title": "President"
+    },
+    "JPN": {
+      "head_of_state": "Hirohito",
+      "head_of_state_title": "Emperor",
+      "head_of_government": "Keisuke Okada",
+      "head_of_government_title": "Prime Minister"
+    }
+  },
+  "data_status": "partial_historical_leaders_with_explicit_unknown_territories",
+  "historical_accuracy": "1936_scenario_roster_and_leaders; territory_ownership_proxy_until_historical_province_overlay_is_completed"
 }

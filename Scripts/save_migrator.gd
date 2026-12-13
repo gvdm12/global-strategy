@@ -1,7 +1,7 @@
 extends RefCounted
 class_name SaveMigrator
 
-const CURRENT_VERSION := 5
+const CURRENT_VERSION := 6
 
 const LEGACY_KEYS := [
 	"country_profile", "country_profiles", "country_state",
@@ -447,6 +447,28 @@ static func migrate(source: Dictionary) -> Dictionary:
 		campaign[key] = clampf(float(campaign.get(key, payload.get(key, 8.0))), 0.0, 30.0)
 	campaign["legacy"] = legacy
 	_migrate_world_provinces(campaign)
+	# Rebuild country aggregates from province records without touching saved buildings,
+	# armies, ownership, or diplomacy. This is safe for both old and current saves.
+	var totals: Dictionary = {"population": 0.0, "income": 0.0, "province_count": 0}
+	var player_for_totals := str(campaign.get("player_id", ""))
+	var country_totals: Dictionary = {}
+	for province_value in campaign.get("provinces", []):
+		if typeof(province_value) != TYPE_DICTIONARY:
+			continue
+		var province: Dictionary = province_value
+		var owner := str(province.get("owner", ""))
+		if owner.is_empty() or bool(province.get("owner_unknown", false)):
+			continue
+		var owner_totals: Dictionary = country_totals.get(owner, {"population": 0.0, "income": 0.0, "province_count": 0})
+		owner_totals["population"] = float(owner_totals.get("population", 0.0)) + maxf(0.0, float(province.get("population", 0.0)))
+		owner_totals["income"] = float(owner_totals.get("income", province.get("gold", 0.0))) + maxf(0.0, float(province.get("income", province.get("gold", 0.0))))
+		owner_totals["province_count"] = int(owner_totals.get("province_count", 0)) + 1
+		country_totals[owner] = owner_totals
+	totals = country_totals.get(player_for_totals, totals)
+	campaign["population"] = float(totals.get("population", campaign.get("population", 0.0)))
+	campaign["income"] = float(totals.get("income", campaign.get("income", 0.0)))
+	campaign["owned_provinces"] = int(totals.get("province_count", campaign.get("owned_provinces", 0)))
+	campaign["country_totals"] = country_totals
 	campaign["campaign_initialized"] = bool(payload.get("campaign_initialized", had_4x_campaign))
 	campaign["auto_turn_enabled"] = bool(payload.get("auto_turn_enabled", false))
 	campaign["auto_turn_speed"] = clampi(int(payload.get("auto_turn_speed", 1)), 1, 5)

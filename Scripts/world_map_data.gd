@@ -393,7 +393,7 @@ func _load_provinces() -> void:
 				province_spatial_grid[key].append(index)
 		province_label_data.append({
 			"id": str(province.get("id", "")),
-			"name": str(province.get("name", "")),
+			"name": str(province.get("name", "unknown")),
 			"longitude": center.x,
 			"latitude": center.y,
 			"width": bounds.size.x,
