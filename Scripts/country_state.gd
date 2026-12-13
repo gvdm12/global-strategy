@@ -110,6 +110,20 @@ var population: int:
 		else:
 			_campaign["population"] = float(maxi(0, value)) / 1000000.0
 
+var income: float:
+	get:
+		if _campaign.is_empty():
+			return float(_seed.get("income", 0.0))
+		return float(_campaign.get("income", _country().get("income", _seed.get("income", 0.0))))
+	set(value):
+		if _campaign.is_empty():
+			_seed["income"] = maxf(0.0, value)
+		else:
+			_campaign["income"] = maxf(0.0, value)
+			var country := _country()
+			country["income"] = maxf(0.0, value)
+			_campaign["country"] = country
+
 var area_km2: float:
 	get: return float(_country().get("area_km2", _seed.get("area_km2", 0.0)))
 	set(value): _set_country("area_km2", value)
@@ -184,6 +198,7 @@ static func from_profile(profile: Dictionary) -> CountryState:
 		"id": str(profile.get("id", "")),
 		"name": str(profile.get("name", "")),
 		"population": roundi(_number_or(profile.get("population", null), 0.0)),
+		"income": 0.0,
 		"area_km2": _number_or(profile.get("area_km2", null), 0.0),
 		"gdp_usd": _number_or(economy.get("gdp_usd", null), -1.0),
 		"gdp_year": roundi(_number_or(economy.get("gdp_year", null), 0.0)),
@@ -224,6 +239,7 @@ func to_dictionary() -> Dictionary:
 		"id": country_id,
 		"name": country_name,
 		"population": population,
+		"income": income,
 		"area_km2": area_km2,
 		"gdp_usd": gdp_usd if gdp_usd >= 0.0 else null,
 		"gdp_year": gdp_year if gdp_year > 0 else null,
