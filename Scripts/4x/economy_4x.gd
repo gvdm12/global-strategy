@@ -31,6 +31,9 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 	var stability_factor := clampf(0.82 + float(state.get("stability", 0)) * 0.045, 0.55, 1.12)
 	var inflation := clampf(float(state.get("inflation", 0.0)), 0.0, 50.0)
 	var inflation_factor := clampf(1.0 - inflation * 0.004, 0.65, 1.0)
+	var war_exhaustion: Dictionary = state.get("war_exhaustion", {})
+	var player_exhaustion := float(war_exhaustion.get(player_id, 0.0))
+	var war_economy_factor := clampf(1.0 - player_exhaustion * 0.002, 0.75, 1.0)
 	var tax_rate := clampf(float(state.get("tax_rate", 15.0)), 5.0, 35.0)
 	var law_modifiers: Dictionary = state.get("law_modifiers", {})
 	var tax_efficiency := 1.0 + float(law_modifiers.get("tax_efficiency", 0.0))
@@ -57,7 +60,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		population += local_population
 		var modifier := float(province.get("modifier", 0.0))
 		var infrastructure := float(province.get("infrastructure", 40.0)) / 100.0
-		var output_factor := maxf(0.25, 1.0 + modifier) * stability_factor * inflation_factor * (0.85 + infrastructure * 0.3) * (1.0 + float(technology_modifiers.get("production", 0.0)) + float(law_modifiers.get("production", 0.0)))
+		var output_factor := maxf(0.25, 1.0 + modifier) * stability_factor * inflation_factor * war_economy_factor * (0.85 + infrastructure * 0.3) * (1.0 + float(technology_modifiers.get("production", 0.0)) + float(law_modifiers.get("production", 0.0)))
 		gross_output["gold"] += float(province.get("gold", 1.0)) * output_factor
 		gross_output["food"] += float(province.get("food", 1.0)) * output_factor
 		gross_output["materials"] += float(province.get("materials", 1.0)) * output_factor
@@ -146,7 +149,7 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		"infrastructure":infrastructure_cost,"defense":defense,"social":social,
 		"building_upkeep":building_upkeep,"trade_cost":trade_cost,
 		"debt_interest":debt_interest,"debt":float(state.get("debt", 0.0)),
-		"inflation":inflation,"army_budget":army_budget,
+		"inflation":inflation,"army_budget":army_budget,"war_exhaustion":player_exhaustion,
 		"population":population,"regions":region_count
 	}
 	var food_stock := float(resources.get("food", 0.0))
@@ -161,6 +164,9 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		state["bankruptcy_penalty"] = minf(100.0, float(state.get("bankruptcy_penalty", 0.0)) + 5.0)
 	else:
 		state["bankrupt"] = false
+	if player_exhaustion >= 70.0:
+		state["stability"] = maxi(-3, int(state.get("stability", 0)) - 1)
+		state["happiness"] = maxi(0, int(state.get("happiness", 50)) - 1)
 	if balance < -8.0:
 		state["stability"] = maxi(-3, int(state.get("stability", 0)) - 1)
 		state["government_trust"] = maxi(0, int(state.get("government_trust", 50)) - 2)
