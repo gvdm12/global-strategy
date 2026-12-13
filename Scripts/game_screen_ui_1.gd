@@ -131,7 +131,9 @@ func _build_historical_4x() -> void:
 			continue
 		var relation_name := str(relation.get("name", ""))
 		diplomacy.add_child(_label("%s  •  %s  •  доверие %d/100" % [relation_name, str(relation.get("status", "peace")), int(relation.get("trust", 50))], 10, "#c7d0c8"))
-		diplomacy.add_child(_label("Стратегия ИИ: %s • казна %.1f • промышленность %.0f • армий %d" % [str(relation.get("ai_strategy", "balanced")), float(relation.get("ai_treasury", 0.0)), float(relation.get("ai_industry", relation.get("power", 40.0))), int(relation.get("ai_armies", 0))], 9, "#aebfbd"))
+		diplomacy.add_child(_label("ИИ: %s • казна %.1f • долг %.1f • инфляция %.1f%% • промышленность %.0f • армий %d" % [str(relation.get("ai_strategy", "balanced")), float(relation.get("ai_treasury", 0.0)), float(relation.get("ai_debt", 0.0)), float(relation.get("ai_inflation", 0.0)), float(relation.get("ai_industry", relation.get("power", 40.0))), int(relation.get("ai_armies", 0))], 9, "#aebfbd"))
+		if bool(relation.get("ai_bankrupt", false)):
+			diplomacy.add_child(_label("Экономика ИИ: банкротство — ограничены возможности найма и строительства.", 9, "#e5a078"))
 		diplomacy.add_child(_label("Последнее решение ИИ: " + str(relation.get("ai_last_action", "нет данных")), 9, "#d9c58f"))
 		var ai_law_names: Array = []
 		for ai_law_id in relation.get("ai_active_laws", []):
@@ -361,7 +363,12 @@ func _build_historical_4x() -> void:
 	for unit in Historical4X.data.get("units", []):
 		if str(unit.get("era", "")) != str(campaign.get("era", "industrial")):
 			continue
-		var unit_button := _button("Нанять: %s  •  золото %d" % [str(unit.get("name", "")), int(unit.get("cost", 0))])
+		var unit_cost := float(unit.get("cost", 20.0))
+		var unit_materials := float(unit.get("materials", 5.0))
+		var unit_manpower := float(unit.get("manpower", unit.get("manpower_cost", 2.0)))
+		var unit_button := _button("Нанять: %s • %.0f золота • %.0f материалов • %.1f людей" % [str(unit.get("name", "")), unit_cost, unit_materials, unit_manpower])
+		unit_button.disabled = float(resources.get("gold", 0.0)) < unit_cost or float(resources.get("materials", 0.0)) < unit_materials or float(campaign.get("manpower", 0.0)) < unit_manpower
+		unit_button.tooltip_text = "Стоимость найма списывается сразу. Людские резервы восстанавливаются каждый месяц."
 		unit_button.pressed.connect(_recruit_4x_unit_at.bind(str(unit.get("id", "")), selected_historical_province_id))
 		army.add_child(unit_button)
 		unit_count += 1
@@ -502,8 +509,11 @@ func _build_historical_4x() -> void:
 				{"id":"barracks","name":"Казармы","cost":"24 золота / 16 материалов"},
 				{"id":"military_base","name":"Военная база","cost":"48 золота / 32 материала"}
 			]:
+				var building_id := str(building["id"])
+				var building_data: Dictionary = Economy4X.building_catalog().get(building_id, {})
 				var build_button := _button("ПОСТРОИТЬ • %s • %s" % [str(building["name"]), str(building["cost"])])
-				build_button.pressed.connect(_queue_4x_construction.bind(selected_historical_province_id, str(building["id"])))
+				build_button.disabled = float(resources.get("gold", 0.0)) < float(building_data.get("gold", 0.0)) or float(resources.get("materials", 0.0)) < float(building_data.get("materials", 0.0))
+				build_button.pressed.connect(_queue_4x_construction.bind(selected_historical_province_id, building_id))
 				construction_card.add_child(build_button)
 			var queue: Array = campaign.get("construction_queue", [])
 			for project_value in queue:
