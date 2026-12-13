@@ -120,7 +120,10 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 					relation["vassal_of"] = player_id
 					relation["monthly_tribute"] = maxf(1.0, power * 0.025)
 				var player_resources: Dictionary = state.get("resources", {})
-				player_resources["gold"] = float(player_resources.get("gold", 0.0)) + float(peace_offer.get("reparations", 0.0))
+				var requested_reparations := clampf(float(peace_offer.get("reparations", 0.0)), 0.0, 25.0)
+				var paid_reparations := minf(requested_reparations, float(relation.get("ai_treasury", 0.0)))
+				relation["ai_treasury"] = maxf(0.0, float(relation.get("ai_treasury", 0.0)) - paid_reparations)
+				player_resources["gold"] = float(player_resources.get("gold", 0.0)) + paid_reparations
 				state["resources"] = player_resources
 				if settlement != "vassal":
 					relation["status"] = "peace"
