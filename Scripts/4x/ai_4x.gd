@@ -861,6 +861,7 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 			continue
 		var relation: Dictionary = relations[relation_index]
 		var nation_id := str(relation.get("id", ""))
+		relation = relation_by_id.get(nation_id, relation)
 		for pair_value in ai_pairs:
 			if typeof(pair_value) != TYPE_DICTIONARY:
 				continue
