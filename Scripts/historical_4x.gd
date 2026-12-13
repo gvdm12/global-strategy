@@ -387,7 +387,7 @@ func _sync_player_provinces() -> void:
 			continue
 		var province: Dictionary = province_value
 		var owner_id := str(province.get("owner", ""))
-		if owner_id.is_empty() or bool(province.get("owner_unknown", false)):
+		if owner_id.is_empty():
 			continue
 		var population := maxf(0.0, float(province.get("population", 0.0)))
 		var income := maxf(0.0, float(province.get("income", province.get("gold", 0.0))))

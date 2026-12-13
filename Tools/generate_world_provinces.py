@@ -206,8 +206,8 @@ def main() -> None:
         scenario = json.loads(scenario_path.read_text(encoding="utf-8"))
         roster = {str(n.get("province_owner_id","")): str(n.get("id",""))
                   for n in scenario.get("nations", []) if n.get("province_owner_id")}
-        owners = {p["id"]: roster.get(str(p.get("owner","")), str(p.get("owner","")))
-                  for p in output if p.get("owner")}
+        owners = {p["id"]: str(p.get("owner",""))
+                  for p in output if p.get("owner") and str(p.get("owner","")) in roster}
         owner_path = ROOT / "Data" / "4x" / "province_owners_1936.json"
         owner_path.write_text(json.dumps({
             "scenario_id": "world_1936",
