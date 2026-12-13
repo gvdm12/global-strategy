@@ -26,7 +26,7 @@ func _run() -> void:
 		_fail("Province spatial grid did not resolve a known province center")
 		return
 	print("TEST: scenario catalog metadata")
-	for scenario_path in ["res://Data/4x/scenario_1914.json", "res://Data/4x/scenario_2025.json"]:
+	for scenario_path in ["res://Data/4x/scenario_1936.json", "res://Data/4x/scenario_1914.json", "res://Data/4x/scenario_2025.json"]:
 		if not FileAccess.file_exists(scenario_path):
 			_fail("Missing scenario catalog file: " + scenario_path)
 			return
@@ -127,6 +127,15 @@ func _run() -> void:
 	game_state.start_new_game(profile, [])
 	if not historical.initialized:
 		_fail("Scenario campaign did not initialize")
+		return
+	if str(game_state.president_name) != "Adolf Hitler":
+		_fail("1936 leader data was not used instead of the modern leader catalog")
+		return
+	if str(game_state.campaign_state.get("player_name", "")) != "Германия":
+		_fail("1936 country name did not come from scenario data")
+		return
+	if float(game_state.campaign_state.get("income", 0.0)) <= 0.0 or float(game_state.campaign_state.get("population", 0.0)) <= 0.0:
+		_fail("Player population/income were not aggregated from owned provinces")
 		return
 	if game_state.campaign_state.is_empty():
 		_fail("Canonical campaign state is empty")
@@ -387,8 +396,8 @@ func _run() -> void:
 		_fail("Save file was not created")
 		return
 	var saved_payload = JSON.parse_string(save_file.get_as_text())
-	if typeof(saved_payload) != TYPE_DICTIONARY or int(saved_payload.get("version", 0)) != 5:
-		_fail("Save payload is not version 5")
+	if typeof(saved_payload) != TYPE_DICTIONARY or int(saved_payload.get("version", 0)) != MIGRATOR.CURRENT_VERSION:
+		_fail("Save payload does not match the current migration version")
 		return
 	if saved_payload.has("country_state") or saved_payload.has("armies") or saved_payload.has("relations"):
 		_fail("Save payload still contains parallel top-level legacy state")

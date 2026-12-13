@@ -222,12 +222,14 @@ def main() -> None:
                   for n in scenario.get("nations", []) if n.get("province_owner_id")}
         owners = {p["id"]: str(p.get("owner",""))
                   for p in output if p.get("owner") and str(p.get("owner","")) in roster}
+        capital_province_ids = {str(p.get("owner","")): str(p.get("id",""))
+                                for p in output if p.get("capital") and str(p.get("owner","")) in roster}
         owner_path = ROOT / "Data" / "4x" / "province_owners_1936.json"
         owner_path.write_text(json.dumps({
             "scenario_id": "world_1936",
             "source": "scenario_1936.json roster joined to Natural Earth admin-1 owner codes",
             "source_status": "territory_proxy; historical claims not present are unknown",
-            "matched_provinces": len(owners), "owners": owners
+            "matched_provinces": len(owners), "capital_province_ids": capital_province_ids, "owners": owners
         }, ensure_ascii=False, separators=(",",":")), encoding="utf-8")
         print(f"Updated 1936 ownership overlay: {len(owners)} provinces")
 

@@ -244,7 +244,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 	var owner_lookup: Dictionary = data.get("province_ownership", {}).get("owners", {})
 	var apply_scenario_owners := scenario_id == "world_1914" or (scenario_id == "world_1936" and not owner_lookup.is_empty()) or (scenario_id == "world_2025" and not owner_lookup.is_empty())
 	if apply_scenario_owners:
-		var capital_lookup: Dictionary = data.get("province_ownership", {}).get("capital_province_ids", scenario.get("capital_province_ids", {})) if scenario_id == "world_1914" else {}
+		var capital_lookup: Dictionary = data.get("province_ownership", {}).get("capital_province_ids", scenario.get("capital_province_ids", {})) if scenario_id == "world_1914" or scenario_id == "world_1936" else {}
 		var owner_name_by_id: Dictionary = {}
 		var owner_capital_by_id: Dictionary = {}
 		for owner_nation_value in scenario.get("nations", []):
