@@ -47,6 +47,7 @@ static func _process_ai_peace_responses(state: Dictionary) -> void:
 	var provinces: Array = state.get("provinces", [])
 	var resources: Dictionary = state.get("resources", {})
 	var player_id := str(state.get("player_id", ""))
+	var current_turn := int(state.get("turn", 1))
 	var exhaustion: Dictionary = state.get("war_exhaustion", {})
 	for relation_index in range(relations.size()):
 		if typeof(relations[relation_index]) != TYPE_DICTIONARY:
@@ -96,6 +97,9 @@ static func _process_ai_peace_responses(state: Dictionary) -> void:
 			relation["tension"] = maxi(0, int(relation.get("tension", 0)) - 20)
 			_add_news(state, "Мирная конференция завершена", "Государство %s приняло условия: %s. Передано провинций: %d." % [str(relation.get("name", relation.get("id", ""))), settlement, transferred], "diplomacy")
 		else:
+			if current_turn - int(offer.get("offered_turn", current_turn)) < 3:
+				relations[relation_index] = relation
+				continue
 			relation["tension"] = mini(100, int(relation.get("tension", 0)) + 6)
 			_add_news(state, "Мирное предложение отклонено", "Государство %s отклонило условия конференции." % str(relation.get("name", relation.get("id", ""))), "diplomacy")
 		relation["peace_offer"] = {}
