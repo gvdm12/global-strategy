@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: write
+
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -26,6 +29,16 @@ jobs:
           python -c "import json; d=json.load(open('Data/world_provinces.json', encoding='utf-8')); n=len(d.get('provinces', [])); assert n >= 1500, f'Unexpected province count: {n}'; print(f'Validated {n} local provinces')"
           python Tools/generate_scenario_ownership.py --year 1914 --boundaries Data/4x/sources/world_1914.geojson --provinces Data/world_provinces.json --output Data/4x/province_owners_1914.json
           if grep -R -nE 'HTTPRequest|https?://' Scripts --include='*.gd'; then exit 1; fi
+      - name: Commit generated offline map data
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Data/world_provinces.json Data/4x/province_owners_1936.json Data/4x/province_owners_1914.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Regenerate offline Natural Earth map data"
+            git push origin HEAD:main
+          fi
       - name: Validate scenario data tooling and JSON
         run: |
           python -m py_compile Tools/generate_scenario_ownership.py Tools/prepare_2025_world_map.py Tools/generate_world_provinces.py Tests/test_world_provinces.py

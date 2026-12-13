@@ -47,6 +47,20 @@ def area(ring: list[list[float]]) -> float:
     planar = abs(sum(ring[i-1][0]*ring[i][1]-ring[i][0]*ring[i-1][1] for i in range(len(ring))) * .5)
     return planar * 111.32 * 111.32 * max(.08, math.cos(math.radians(lat)))
 
+def simplify_ring(ring: list[list[float]], tolerance: float = 0.025, max_points: int = 320) -> list[list[float]]:
+    if len(ring) <= 4: return ring
+    result = [ring[0]]
+    for point in ring[1:-1]:
+        if math.dist(point, result[-1]) >= tolerance:
+            result.append(point)
+    result.append(ring[-1])
+    if len(result) > max_points:
+        step = math.ceil((len(result)-1) / (max_points-1))
+        sampled = result[::step]
+        if sampled[-1] != result[-1]: sampled.append(result[-1])
+        result = sampled
+    return result
+
 def center(ring: list[list[float]]) -> list[float]:
     pts = ring[:-1] if ring and ring[0] == ring[-1] else ring
     if not pts: return [0.0, 0.0]
@@ -145,7 +159,7 @@ def main() -> None:
                          (gdp/1_000_000_000.0)*share*.08)
             records.append({
                 "id": f"{iso3}-ADM1-{i+1:03d}", "name": name,
-                "polygon": [[round(x,4),round(y,4)] for x,y in region["ring"]],
+                "polygon": [[round(x,4),round(y,4)] for x,y in simplify_ring(region["ring"])],
                 "neighbors": [], "country": iso3, "owner": iso2,
                 "country_name": country_name, "population": round(pop,2),
                 "population_millions": round(pop/1_000_000.0,6),
