@@ -10,6 +10,9 @@ const GOLD := Color("#b99a5c")
 const GOLD_LIGHT := Color("#dfc78f")
 const INK := Color("#202b2e")
 const TEXT := Color("#eee7d6")
+const FONT_SMALL := 10
+const FONT_BODY := 12
+const FONT_TITLE := 18
 const MUTED := Color("#b9c0b7")
 const GREEN := Color("#81977b")
 const RED := Color("#a9685c")
@@ -74,6 +77,12 @@ static func apply_button(button: Button, variant: String = "default", font_size:
 	button.add_theme_color_override("font_hover_color", Color("#fff9e9"))
 	button.add_theme_color_override("font_pressed_color", GOLD_LIGHT)
 	button.add_theme_color_override("font_disabled_color", Color("#78827d"))
+	button.add_theme_color_override("icon_disabled_color", Color("#78827d"))
+	button.tooltip_text = button.tooltip_text.strip_edges()
+
+static func apply_tooltip(control: Control, description: String) -> void:
+	if not description.strip_edges().is_empty():
+		control.tooltip_text = description
 
 static func label(text_value: String, font_size: int = 13, color: Color = TEXT, wrap: bool = true) -> Label:
 	var result := Label.new()
