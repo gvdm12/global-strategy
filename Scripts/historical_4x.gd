@@ -438,6 +438,12 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 			if typeof(goal_value) == TYPE_DICTIONARY and str(goal_value.get("country_id", "")) == player_id:
 				state["country_goal"] = goal_value.duplicate(true)
 				break
+	if state["country_goal"].is_empty():
+		state["country_goal"] = {
+			"country_id":player_id,
+			"survival_turns":120,
+			"description":"Сохранить независимость государства в течение 120 ходов."
+		}
 	campaign_changed.emit()
 
 func absorb_legacy_relations() -> void:
@@ -590,6 +596,14 @@ func _check_outcome() -> void:
 		state["outcome"] = "victory"
 		state["victory_reason"] = "Победа: под вашим контролем %d провинций из необходимых %d." % [owned, province_target]
 		return
+	var active_goal_value = state.get("country_goal", {})
+	if typeof(active_goal_value) == TYPE_DICTIONARY and not active_goal_value.is_empty():
+		var active_goal: Dictionary = active_goal_value
+		if _country_goal_met(active_goal):
+			state["outcome"] = "victory"
+			state["victory_reason"] = str(active_goal.get("description", "Выполнены национальные цели государства."))
+			state["completed_country_goal"] = active_goal.duplicate(true)
+			return
 	var country_goals_value = victory.get("country_goals", [])
 	if typeof(country_goals_value) == TYPE_ARRAY:
 		for goal_value in country_goals_value:
