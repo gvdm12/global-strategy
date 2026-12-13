@@ -57,6 +57,7 @@ static func act(state: Dictionary, target_id: String, action: String) -> bool:
 				if status == "war" or bool(relation.get("guaranteed", false)) or trust < 50:
 					return false
 				relation["guaranteed"] = true
+				relation["guarantee_from"] = str(state.get("player_id", ""))
 				relation["trust"] = mini(100, trust + 3)
 			"access":
 				if status == "war" or bool(relation.get("military_access", false)) or trust < 55:
