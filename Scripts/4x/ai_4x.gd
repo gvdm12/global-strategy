@@ -421,6 +421,8 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 			power += 1.5
 			action += " • завершено исследование"
 		relation["ai_treasury"] = treasury
+		relation["ai_monthly_income"] = income
+		relation["ai_monthly_upkeep"] = upkeep
 		relation["ai_debt"] = ai_debt
 		relation["ai_inflation"] = ai_inflation
 		relation["ai_manpower"] = ai_manpower

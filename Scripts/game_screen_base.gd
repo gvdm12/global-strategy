@@ -43,6 +43,7 @@ var navigation_buttons: Array[Button] = []
 var map_mode_buttons: Array[Button] = []
 var turn_timer: Timer
 var turn_speed := 1
+var _page_transition: Tween
 var auto_turn_button: Button
 var speed_button: Button
 var outcome_dialog_shown := false
@@ -58,6 +59,8 @@ func _number_or(value: Variant, fallback: float) -> float:
 	return fallback
 
 func _ready() -> void:
+	if has_node("/root/AudioManager"):
+		AudioManager.start_music()
 	if GameState.country_state == null:
 		get_tree().change_scene_to_file(MAIN_MENU_SCENE)
 		return
@@ -381,6 +384,8 @@ func _show_page(page: String) -> void:
 		"Руководство":
 			_build_guide()
 	_style_page_controls(page_body)
+	if page_panel.visible:
+		_animate_page_panel()
 	_refresh_header()
 
 func _style_page_controls(root: Node) -> void:
@@ -617,6 +622,8 @@ func _card(_title: String) -> VBoxContainer:
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_apply_panel_style(panel, "#2c3b3e", "#8c7953")
 	page_body.add_child(panel)
+	if _title.begins_with("СОБЫТИЕ") or _title.begins_with("УВЕДОМЛЕНИЕ"):
+		call_deferred("_animate_notice", panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 7)
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -637,6 +644,10 @@ func _button(text_value: String) -> Button:
 	button.text = text_value
 	button.custom_minimum_size.y = 31
 	button.focus_mode = Control.FOCUS_NONE
+	button.pressed.connect(func():
+		if has_node("/root/AudioManager"):
+			AudioManager.play_sfx("click")
+	)
 	button.add_theme_font_size_override("font_size", 11)
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = Color("#34464a")
@@ -766,3 +777,28 @@ func _country_flag(country_code: String) -> String:
 		return "⚑"
 	return String.chr(0x1F1E6 + first - 65) + String.chr(0x1F1E6 + second - 65)
 
+
+
+func _animate_page_panel() -> void:
+	if page_panel == null:
+		return
+	if _page_transition != null and _page_transition.is_running():
+		_page_transition.kill()
+	var target_position := page_panel.position
+	page_panel.modulate.a = 0.0
+	page_panel.position = target_position + Vector2(0.0, 9.0)
+	_page_transition = create_tween().set_parallel(true)
+	_page_transition.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_page_transition.tween_property(page_panel, "modulate:a", 1.0, 0.18)
+	_page_transition.tween_property(page_panel, "position", target_position, 0.22)
+
+func _animate_notice(notice: Control) -> void:
+	if notice == null:
+		return
+	notice.modulate.a = 0.0
+	notice.scale = Vector2(0.97, 0.97)
+	notice.pivot_offset = notice.size * 0.5
+	var notice_tween := create_tween().set_parallel(true)
+	notice_tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	notice_tween.tween_property(notice, "modulate:a", 1.0, 0.22)
+	notice_tween.tween_property(notice, "scale", Vector2.ONE, 0.26)

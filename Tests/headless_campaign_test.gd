@@ -502,7 +502,7 @@ func _run() -> void:
 		_fail("Legacy diplomacy UI is not using the canonical relation array")
 		return
 
-	print("TEST: deterministic 60-turn world AI simulation")
+	print("TEST: deterministic 100-turn world AI simulation")
 	var ai_state: Dictionary = game_state.campaign_state.duplicate(true)
 	ai_state["ai_seed"] = 73421
 	AI4X.initialize_world(ai_state)
@@ -530,7 +530,7 @@ func _run() -> void:
 		_fail("Identical AI seeds produced different military or territorial results")
 		return
 	var countries_after_20: Dictionary = {}
-	for ai_turn in range(60):
+	for ai_turn in range(100):
 		TurnManager4X.advance(ai_state, historical.data)
 		if ai_turn == 19:
 			for province_value in ai_state.get("provinces", []):
@@ -554,23 +554,34 @@ func _run() -> void:
 		final_province_count += 1
 	for owner_value in owner_totals.keys():
 		largest_country_provinces = maxi(largest_country_provinces, int(owner_totals[owner_value]))
-	if int(ai_state.get("turn", 0)) < int(game_state.campaign_state.get("turn", 0)) + 60:
-		_fail("AI simulation did not advance all 60 turns")
+	if int(ai_state.get("turn", 0)) < int(game_state.campaign_state.get("turn", 0)) + 100:
+		_fail("AI simulation did not advance all 100 turns")
 		return
 	if str(ai_state.get("scenario_id", "")) != "world_1936" and int(ai_metrics.get("wars_started", 0)) < 1:
-		_fail("World AI did not start any wars during the 60-turn simulation") 
+		_fail("World AI did not start any wars during the 100-turn simulation") 
 		return
 	if countries_after_20.size() < maxi(5, int(float(initial_country_count) * 0.6)):
 		_fail("The world collapsed too quickly: too few countries remained after 20 turns")
 		return
 	if final_province_count > 0 and float(largest_country_provinces) / float(final_province_count) > 0.55:
-		_fail("The world collapsed into a single dominant country during the 60-turn simulation")
+		_fail("The world collapsed into a single dominant country during the 100-turn simulation")
 		return
-	print("AI 60-TURN SUMMARY: wars=%d captures=%d alliances=%d countries=%d->%d" % [int(ai_metrics.get("wars_started", 0)), int(ai_metrics.get("provinces_captured", 0)), int(ai_metrics.get("alliances_formed", 0)), initial_country_count, final_owners.size()])
-	if int(ai_metrics.get("turns_simulated", 0)) < 60:
+	print("AI 100-TURN SUMMARY: wars=%d captures=%d alliances=%d countries=%d->%d" % [int(ai_metrics.get("wars_started", 0)), int(ai_metrics.get("provinces_captured", 0)), int(ai_metrics.get("alliances_formed", 0)), initial_country_count, final_owners.size()])
+	var ai_army_counts: Dictionary = {}
+	for army_value in ai_state.get("armies", []):
+		if typeof(army_value) == TYPE_DICTIONARY:
+			var army_owner := str(army_value.get("owner", ""))
+			ai_army_counts[army_owner] = int(ai_army_counts.get(army_owner, 0)) + 1
+	for relation_value in ai_state.get("relations", []):
+		if typeof(relation_value) != TYPE_DICTIONARY:
+			continue
+		var relation: Dictionary = relation_value
+		var report_id := str(relation.get("id", ""))
+		print("BALANCE 1936 %s provinces=%d armies=%d income=%.2f upkeep=%.2f treasury=%.2f" % [report_id, int(owner_totals.get(report_id, 0)), int(ai_army_counts.get(report_id, 0)), float(relation.get("ai_monthly_income", 0.0)), float(relation.get("ai_monthly_upkeep", 0.0)), float(relation.get("ai_treasury", 0.0))])
+	if int(ai_metrics.get("turns_simulated", 0)) < 100:
 		_fail("AI did not make a strategic decision every turn")
 		return
-	print("TEST: 60-turn simulations for 1914 and 2025 scenario rosters")
+	print("TEST: 100-turn simulations for 1914 and 2025 scenario rosters")
 	for scenario_case in [
 		{"id":"world_1914","profile":{"id":"DEU","iso3":"DEU","name":"German Empire","map_name":"Germany","capital":"Berlin","population":0,"area_km2":0}},
 		{"id":"world_2025","profile":{"id":"DE","iso3":"DEU","name":"Germany","map_name":"Germany","capital":"Berlin","population":83000000,"area_km2":357000}}
@@ -599,7 +610,7 @@ func _run() -> void:
 				if not owner.is_empty():
 					scenario_initial_owners[owner] = true
 		var scenario_countries_at_20: Dictionary = {}
-		for scenario_turn in range(60):
+		for scenario_turn in range(100):
 			TurnManager4X.advance(scenario_sim, historical.data)
 			if scenario_turn == 19:
 				for province_value in scenario_sim.get("provinces", []):
@@ -625,8 +636,8 @@ func _run() -> void:
 			scenario_total_provinces += 1
 		for owner_value in scenario_owner_counts.keys():
 			scenario_largest_country = maxi(scenario_largest_country, int(scenario_owner_counts[owner_value]))
-		if int(scenario_sim.get("turn", 0)) < 61 or int(scenario_sim.get("ai_metrics", {}).get("turns_simulated", 0)) < 60:
-			_fail("60 turns did not complete for " + str(scenario_case["id"]))
+		if int(scenario_sim.get("turn", 0)) < 101 or int(scenario_sim.get("ai_metrics", {}).get("turns_simulated", 0)) < 100:
+			_fail("100 turns did not complete for " + str(scenario_case["id"]))
 			return
 		if scenario_countries_at_20.size() < mini(5, scenario_initial_owners.size()):
 			_fail("The world collapsed before turn 20 in " + str(scenario_case["id"]))
@@ -634,7 +645,18 @@ func _run() -> void:
 		if scenario_total_provinces > 0 and float(scenario_largest_country) / float(scenario_total_provinces) > 0.70:
 			_fail("One country absorbed too much of the world in " + str(scenario_case["id"]))
 			return
-		print("SCENARIO 60-TURN SUMMARY: %s countries=%d->%d wars=%d" % [str(scenario_case["id"]), scenario_initial_owners.size(), scenario_final_owners.size(), int(scenario_sim.get("ai_metrics", {}).get("wars_started", 0))])
+		print("SCENARIO 100-TURN SUMMARY: %s countries=%d->%d wars=%d" % [str(scenario_case["id"]), scenario_initial_owners.size(), scenario_final_owners.size(), int(scenario_sim.get("ai_metrics", {}).get("wars_started", 0))])
+		var scenario_army_counts: Dictionary = {}
+		for army_value in scenario_sim.get("armies", []):
+			if typeof(army_value) == TYPE_DICTIONARY:
+				var army_owner := str(army_value.get("owner", ""))
+				scenario_army_counts[army_owner] = int(scenario_army_counts.get(army_owner, 0)) + 1
+		for relation_value in scenario_sim.get("relations", []):
+			if typeof(relation_value) != TYPE_DICTIONARY:
+				continue
+			var relation: Dictionary = relation_value
+			var report_id := str(relation.get("id", ""))
+			print("BALANCE %s %s provinces=%d armies=%d income=%.2f upkeep=%.2f treasury=%.2f" % [str(scenario_case["id"]), report_id, int(scenario_owner_counts.get(report_id, 0)), int(scenario_army_counts.get(report_id, 0)), float(relation.get("ai_monthly_income", 0.0)), float(relation.get("ai_monthly_upkeep", 0.0)), float(relation.get("ai_treasury", 0.0))])
 	GameState.pending_scenario_id = "world_1936"
 	historical._load_data()
 	print("HEADLESS CAMPAIGN TESTS: PASS")
