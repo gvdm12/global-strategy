@@ -155,6 +155,11 @@ static func diplomatic_action(state: Dictionary, target_id: String, action: Stri
 	if action == "improve_relations":
 		if not DIPLOMACY_SCRIPT.improve_relations(state, target_id):
 			return false
+		relations = state.get("relations", [])
+		relation_index = _relation_index(state, target_id)
+		if relation_index < 0:
+			return false
+		relation = relations[relation_index]
 	elif action == "gift":
 		var gift_cost := 8.0
 		if status == "war" or float(resources.get("gold", 0.0)) < gift_cost:
