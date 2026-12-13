@@ -438,6 +438,7 @@ func advance_month() -> void:
 	_sync_player_provinces()
 	STAGE3_SCRIPT.process_month(state)
 	_sync_player_provinces()
+	_record_campaign_statistics()
 	if float(state.get("resources", {}).get("gold", 0.0)) <= 0.0:
 		state["bankruptcy_months"] = int(state.get("bankruptcy_months", 0)) + 1
 	else:
@@ -448,14 +449,71 @@ func advance_month() -> void:
 		event_available.emit(pending)
 	campaign_changed.emit()
 
+func _record_campaign_statistics() -> void:
+	var stats_value = state.get("statistics", {})
+	var stats: Dictionary = stats_value if typeof(stats_value) == TYPE_DICTIONARY else {}
+	var player_id := str(state.get("player_id", ""))
+	var provinces: Array = state.get("provinces", [])
+	var owned := 0
+	var occupied := 0
+	var population := 0.0
+	for province_value in provinces:
+		if typeof(province_value) != TYPE_DICTIONARY:
+			continue
+		var province: Dictionary = province_value
+		if str(province.get("owner", "")) == player_id:
+			owned += 1
+			population += maxf(0.0, float(province.get("population", 0.0)))
+		if str(province.get("occupied_by", "")) == player_id:
+			occupied += 1
+	var wars := 0
+	for relation_value in state.get("relations", []):
+		if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("status", "peace")) == "war":
+			wars += 1
+	stats["turns_survived"] = int(stats.get("turns_survived", 0)) + 1
+	stats["owned_provinces"] = owned
+	stats["occupied_provinces"] = occupied
+	stats["population"] = population
+	stats["wars_at_end"] = wars
+	stats["prestige"] = int(state.get("prestige", 0))
+	stats["army_count"] = int(state.get("armies", []).size())
+	stats["treasury"] = float(state.get("resources", {}).get("gold", 0.0))
+	stats["year"] = int(state.get("year", 1936))
+	stats["month"] = int(state.get("month", 1))
+	state["statistics"] = stats
+
+func _country_goal_met(goal: Dictionary) -> bool:
+	if int(state.get("owned_provinces", 0)) < int(goal.get("min_provinces", 0)):
+		return false
+	if int(state.get("prestige", 0)) < int(goal.get("min_prestige", 0)):
+		return false
+	if float(state.get("population", 0.0)) < float(goal.get("min_population", 0.0)):
+		return false
+	if int(state.get("year", 1936)) < int(goal.get("year", 0)):
+		return false
+	return true
+
 func _check_outcome() -> void:
 	if not str(state.get("outcome", "")).is_empty():
 		return
 	var victory: Dictionary = data.get("scenario", {}).get("victory", {})
-	if int(state.get("owned_provinces", 0)) >= int(state.get("victory_province_control", victory.get("province_control", 24))):
+	var owned := int(state.get("owned_provinces", 0))
+	var province_target := int(state.get("victory_province_control", victory.get("province_control", 24)))
+	if province_target > 0 and owned >= province_target:
 		state["outcome"] = "victory"
-		state["victory_reason"] = "Победа: под вашим контролем %d провинций — выполнено условие территориального влияния." % int(state.get("owned_provinces", 0))
+		state["victory_reason"] = "Победа: под вашим контролем %d провинций из необходимых %d." % [owned, province_target]
 		return
+	var country_goals_value = victory.get("country_goals", [])
+	if typeof(country_goals_value) == TYPE_ARRAY:
+		for goal_value in country_goals_value:
+			if typeof(goal_value) != TYPE_DICTIONARY:
+				continue
+			var goal: Dictionary = goal_value
+			if _country_goal_met(goal):
+				state["outcome"] = "victory"
+				state["victory_reason"] = str(goal.get("description", "Выполнены национальные цели государства."))
+				state["completed_country_goal"] = goal.duplicate(true)
+				return
 	if int(state.get("prestige", 0)) >= int(victory.get("prestige", 180)):
 		state["outcome"] = "victory"
 		state["victory_reason"] = "Победа: достигнут престиж %d — государство признано ведущей мировой державой." % int(state.get("prestige", 0))
@@ -463,6 +521,11 @@ func _check_outcome() -> void:
 	if int(state.get("bankruptcy_months", 0)) >= int(victory.get("bankruptcy_months", 6)):
 		state["outcome"] = "defeat"
 		state["defeat_reason"] = "Поражение: казна оставалась пустой слишком долго, а государство не смогло обслуживать расходы и долг."
+		return
+	var survival_turns := int(victory.get("survival_turns", 0))
+	if survival_turns > 0 and int(state.get("statistics", {}).get("turns_survived", 0)) >= survival_turns:
+		state["outcome"] = "victory"
+		state["victory_reason"] = "Победа: государство пережило %d ходов и сохранило независимость." % survival_turns
 		return
 	var player_capital_id := str(state.get("player_capital_id", ""))
 	if not player_capital_id.is_empty():
