@@ -671,6 +671,13 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 		elif str(relation.get("status", "peace")) == "alliance" and str(pair.get("status", "peace")) == "peace":
 			pair["status"] = "alliance"
 			pair["alliance"] = true
+		elif str(relation.get("status", "peace")) == "vassal":
+			pair["status"] = "vassal"
+			pair["vassal_of"] = player_id
+			pair["war_score"] = 0
+		elif str(pair.get("status", "peace")) == "vassal" and str(relation.get("status", "peace")) == "peace":
+			pair["status"] = "peace"
+			pair.erase("vassal_of")
 		elif str(pair.get("status", "peace")) == "war" and str(relation.get("status", "peace")) == "peace":
 			pair["status"] = "peace"
 			pair["war_score"] = 0
