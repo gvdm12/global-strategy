@@ -224,8 +224,8 @@ func _build_historical_4x() -> void:
 		if cb_reason_select.item_count > 0:
 			cb_reason_select.select(0)
 		diplomacy.add_child(cb_reason_select)
-		var claim_button := _button("Заявить претензию • 2 очка: " + relation_name)
-		claim_button.disabled = claim_count == 0 or int(campaign.get("diplomacy_points", 0)) < 2 or str(relation.get("status", "peace")) == "war"
+		var claim_button := _button("Заявить претензию • 1 очко: " + relation_name)
+		claim_button.disabled = claim_count == 0 or int(campaign.get("diplomacy_points", 0)) < 1 or str(relation.get("status", "peace")) == "war"
 		claim_button.pressed.connect(func():
 			if claim_select.item_count > 0 and claim_select.selected >= 0:
 				_claim_4x_territory(target_id, str(claim_select.get_item_metadata(claim_select.selected)))
