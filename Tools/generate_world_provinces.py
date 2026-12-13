@@ -112,8 +112,12 @@ def main() -> None:
         country_name = clean_name(feature.get("n"))
         country_key = country_name.casefold()
         profile = next((p for p in profiles.values()
-                        if any(candidate and (candidate.casefold() in country_key or country_key in candidate.casefold())
-                               for candidate in [clean_name(p.get("name")), clean_name(p.get("map_name"))])), None)
+                        if country_key in {clean_name(p.get("name")).casefold(),
+                                            clean_name(p.get("map_name")).casefold()}), None)
+        if profile is None:
+            profile = next((p for p in profiles.values()
+                            if any(candidate and (candidate.casefold() in country_key or country_key in candidate.casefold())
+                                   for candidate in [clean_name(p.get("name")), clean_name(p.get("map_name"))])), None)
         if not profile: continue
         iso3 = str(profile.get("iso3",""))
         area_km2 = float(profile.get("area_km2") or 0.0)
