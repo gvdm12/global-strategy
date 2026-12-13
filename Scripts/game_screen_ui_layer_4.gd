@@ -1,5 +1,10 @@
 extends "res://Scripts/game_screen_ui_3.gd"
 
+var map_context_panel: PanelContainer
+var map_context_body: VBoxContainer
+var map_context_title: Label
+
+
 func _build_scenarios() -> void:
 	var editor := _card("РЕДАКТОР СЦЕНАРИЕВ")
 	editor.add_child(_label("Сохраняй текущую кампанию как отдельный сценарий: государство, провинции, экономика, дипломатия, армии и дата будут записаны в файл.", 11, "#aebfbd"))
@@ -89,10 +94,6 @@ func _build_research() -> void:
 				completed_text += ", "
 			completed_text += technology_name
 	completed.add_child(_label(completed_text, 13, "#b8c8c6"))
-
-var map_context_panel: PanelContainer
-var map_context_body: VBoxContainer
-var map_context_title: Label
 
 func _country_flag(country_code: String) -> String:
 	var code := country_code.to_upper()
