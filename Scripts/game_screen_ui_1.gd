@@ -10,7 +10,9 @@ func _build_historical_4x() -> void:
 	overview.add_child(_label("%s  •  ЭПОХА: %s" % [str(campaign.get("player_name", "")), era_name], 12, "#e8d5a5"))
 	overview.add_child(_label("Провинции: %d / %d   •   Стабильность: %+d   •   Престиж: %d" % [int(campaign.get("owned_provinces", 0)), campaign.get("provinces", []).size(), int(campaign.get("stability", 0)), int(campaign.get("prestige", 0))], 11, "#d5d9cd"))
 	overview.add_child(_label("Золото: %.1f   •   Продовольствие: %.1f   •   Материалы: %.1f   •   Наука: %.1f" % [float(resources.get("gold", 0.0)), float(resources.get("food", 0.0)), float(resources.get("materials", 0.0)), float(campaign.get("science", 0.0))], 10, "#c7d0c8"))
-	overview.add_child(_label("Долг: %.1f золота • Очки дипломатии: %d • Недовольство: %.0f/100" % [float(campaign.get("debt", 0.0)), int(campaign.get("diplomacy_points", 0)), float(campaign.get("national_unrest", 0.0))], 10, "#d9c58f"))
+	overview.add_child(_label("Долг: %.1f • Инфляция: %.1f%% • Очки дипломатии: %d • Недовольство: %.0f/100" % [float(campaign.get("debt", 0.0)), float(campaign.get("inflation", 0.0)), int(campaign.get("diplomacy_points", 0)), float(campaign.get("national_unrest", 0.0))], 10, "#d9c58f"))
+	var war_exhaustion: Dictionary = campaign.get("war_exhaustion", {})
+	overview.add_child(_label("Военная усталость: %.1f/100" % float(war_exhaustion.get(str(campaign.get("player_id", "")), 0.0)), 10, "#e5a078"))
 	var economy: Dictionary = campaign.get("last_economy", {})
 	overview.add_child(_label("Последний баланс: %+.1f  •  Доход: %.1f  •  Содержание: %.1f" % [float(economy.get("balance", 0.0)), float(economy.get("income", 0.0)), float(economy.get("upkeep", 0.0))], 10, "#c7d0c8"))
 	var military_report := str(campaign.get("last_military_report", ""))
@@ -43,7 +45,7 @@ func _build_historical_4x() -> void:
 	var last_economy: Dictionary = campaign.get("last_economy", {})
 	economy_controls.add_child(_label("Население: %.1f млн • регионов: %d" % [float(campaign.get("population", 0.0)), int(campaign.get("owned_provinces", 0))], 10, "#c7d0c8"))
 	economy_controls.add_child(_label("Доход: %.1f • расходы: %.1f • баланс: %+.1f" % [float(last_economy.get("income", 0.0)), float(last_economy.get("upkeep", 0.0)), float(last_economy.get("balance", 0.0))], 10, "#e4e9e1"))
-	economy_controls.add_child(_label("Налоги: %d%%" % roundi(float(campaign.get("tax_rate", 15.0))), 10, "#d9c58f"))
+	economy_controls.add_child(_label("Налоги: %d%% • инфляция: %.1f%%" % [roundi(float(campaign.get("tax_rate", 15.0))), float(campaign.get("inflation", 0.0))], 10, "#d9c58f"))
 	var tax_slider := HSlider.new()
 	tax_slider.min_value = 5
 	tax_slider.max_value = 35
@@ -59,6 +61,7 @@ func _build_historical_4x() -> void:
 		{"id":"healthcare","name":"Здравоохранение"},
 		{"id":"infrastructure","name":"Инфраструктура"},
 		{"id":"defense","name":"Оборона"},
+		{"id":"army","name":"Содержание армии"},
 		{"id":"social","name":"Социальная политика"}
 	]:
 		var budget_id := str(budget["id"])
@@ -78,6 +81,7 @@ func _build_historical_4x() -> void:
 	economy_controls.add_child(_label("Производство за месяц: продовольствие %.1f • материалы %.1f • нефть %.1f • уголь %.1f" % [float(last_economy.get("food_produced", 0.0)), float(last_economy.get("materials_produced", 0.0)), float(last_economy.get("oil_produced", 0.0)), float(last_economy.get("coal_produced", 0.0))], 10, "#aebfbd"))
 	economy_controls.add_child(_label("Потребление продовольствия: %.1f • содержание армии: %.1f" % [float(last_economy.get("food_consumed", 0.0)), float(last_economy.get("army_upkeep", 0.0))], 10, "#aebfbd"))
 	economy_controls.add_child(_label("Государственный долг: %.1f • ежемесячные проценты: %.2f" % [float(campaign.get("debt", 0.0)), float(last_economy.get("debt_interest", 0.0))], 10, "#e5a078"))
+	economy_controls.add_child(_label("Банкротство: %s • долг %.1f • проценты %.2f/мес." % ["риск" if bool(campaign.get("bankrupt", false)) else "нет", float(campaign.get("debt", 0.0)), float(last_economy.get("debt_interest", 0.0))], 10, "#e5a078"))
 	var loan_row := HBoxContainer.new()
 	var loan_button := _button("ВЗЯТЬ ЗАЁМ +50")
 	loan_button.pressed.connect(func(): Historical4X.take_loan(50.0))
@@ -162,9 +166,9 @@ func _build_historical_4x() -> void:
 		var target_id := str(relation.get("id", ""))
 		diplomacy.add_child(_label("Напряжённость: %d/100  •  Давление у границ: %d  •  Риск войны: %s" % [int(relation.get("tension", 0)), int(relation.get("border_pressure", 0)), "ВЫСОКИЙ" if bool(relation.get("war_risk", false)) else "низкий"], 9, "#e4c98c"))
 		diplomacy.add_child(_label("Соперничество: %s  •  Территориальные претензии: %d" % ["да" if bool(relation.get("rivalry", false)) else "нет", relation.get("claims", []).size()], 9, "#aebfbd"))
-		var improve_button := _button("Улучшить отношения (5 золота): " + relation_name)
-		improve_button.disabled = str(relation.get("status", "peace")) == "war" or float(resources.get("gold", 0.0)) < 5.0
-		improve_button.pressed.connect(_improve_4x_relations.bind(target_id))
+		var improve_button := _button("Улучшить отношения • 2 очка + 5 золота: " + relation_name)
+		improve_button.disabled = int(campaign.get("diplomacy_points", 0)) < 2 or str(relation.get("status", "peace")) == "war" or float(resources.get("gold", 0.0)) < 5.0
+		improve_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "improve_relations"))
 		diplomacy.add_child(improve_button)
 		var insult_button := _button("Оскорбить государство: " + relation_name)
 		insult_button.disabled = str(relation.get("status", "peace")) == "war"
@@ -217,8 +221,8 @@ func _build_historical_4x() -> void:
 		guarantee_button.disabled = int(campaign.get("diplomacy_points", 0)) < 3 or bool(relation.get("guaranteed", false)) or int(relation.get("trust", 50)) < 50 or str(relation.get("status", "peace")) == "war"
 		guarantee_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "guarantee"))
 		diplomacy.add_child(guarantee_button)
-		var access_button := _button("Договор о военном доступе: " + relation_name)
-		access_button.disabled = bool(relation.get("military_access", false)) or int(relation.get("trust", 50)) < 55 or str(relation.get("status", "peace")) == "war"
+		var access_button := _button("Свободный проход • 2 очка: " + relation_name)
+		access_button.disabled = int(campaign.get("diplomacy_points", 0)) < 2 or bool(relation.get("military_access", false)) or int(relation.get("trust", 50)) < 55 or str(relation.get("status", "peace")) == "war"
 		access_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "access"))
 		diplomacy.add_child(access_button)
 		var tribute_button := _button("ПОТРЕБОВАТЬ ДАНЬ • 4 ОЧКА: " + relation_name)
@@ -229,10 +233,15 @@ func _build_historical_4x() -> void:
 		vassal_button.disabled = int(campaign.get("diplomacy_points", 0)) < 10 or int(relation.get("trust", 50)) < 78 or str(relation.get("status", "peace")) in ["war", "alliance", "vassal"]
 		vassal_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "vassal"))
 		diplomacy.add_child(vassal_button)
-		var aid_button := _button("Отправить помощь (8 золота): " + relation_name)
-		aid_button.disabled = float(resources.get("gold", 0.0)) < 8.0 or str(relation.get("status", "peace")) == "war"
-		aid_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "aid"))
+		var aid_button := _button("Подарок • 2 очка + 8 золота: " + relation_name)
+		aid_button.disabled = int(campaign.get("diplomacy_points", 0)) < 2 or float(resources.get("gold", 0.0)) < 8.0 or str(relation.get("status", "peace")) == "war"
+		aid_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "gift"))
 		diplomacy.add_child(aid_button)
+		if str(relation.get("status", "peace")) == "vassal" and str(relation.get("vassal_of", "")) == str(campaign.get("player_id", "")):
+			var release_button := _button("Освободить вассала • 2 очка: " + relation_name)
+			release_button.disabled = int(campaign.get("diplomacy_points", 0)) < 2
+			release_button.pressed.connect(_diplomacy_4x_action.bind(target_id, "release_vassal"))
+			diplomacy.add_child(release_button)
 		var casus_belli: Dictionary = relation.get("casus_belli", {})
 		var war_button := _button("ОБЪЯВИТЬ ВОЙНУ • 3 ОЧКА: " + relation_name)
 		war_button.disabled = int(campaign.get("diplomacy_points", 0)) < 3 or casus_belli.is_empty() or str(relation.get("status", "peace")) in ["war", "alliance", "vassal"]
@@ -254,14 +263,28 @@ func _build_historical_4x() -> void:
 					peace_select.add_item(str(occupied.get("name", occupied.get("id", "Провинция"))))
 					occupied_ids.append(str(occupied.get("id", "")))
 			diplomacy.add_child(peace_select)
-			var peace_button := _button("ПРЕДЛОЖИТЬ МИР • ВЫБРАННЫЕ ПРОВИНЦИИ: " + relation_name)
+			var settlement_select := OptionButton.new()
+			settlement_select.add_item("Аннексия выбранных провинций")
+			settlement_select.set_item_metadata(0, "annexation")
+			settlement_select.add_item("Сделать вассалом")
+			settlement_select.set_item_metadata(1, "vassal")
+			settlement_select.add_item("Контрибуция без территорий")
+			settlement_select.set_item_metadata(2, "contribution")
+			diplomacy.add_child(settlement_select)
+			var peace_button := _button("НАПРАВИТЬ УСЛОВИЯ МИРА: " + relation_name)
 			peace_button.disabled = occupied_ids.is_empty()
+			settlement_select.item_selected.connect(func(index: int):
+				peace_button.disabled = str(settlement_select.get_item_metadata(index)) == "annexation" and occupied_ids.is_empty()
+			)
 			peace_button.pressed.connect(func():
 				var selected_indices := peace_select.get_selected_items()
 				var selected_ids: Array = []
 				for selected_index in selected_indices:
-					selected_ids.append(occupied_ids[selected_index])
-				if not selected_ids.is_empty() and Historical4X.offer_peace(target_id, selected_ids, 0.0):
+					if selected_index >= 0 and selected_index < occupied_ids.size():
+						selected_ids.append(occupied_ids[selected_index])
+				var settlement := str(settlement_select.get_item_metadata(settlement_select.selected))
+				if settlement != "annexation" or not selected_ids.is_empty():
+					Historical4X.offer_peace(target_id, selected_ids, 0.0, settlement)
 					_refresh_4x_page()
 			)
 			diplomacy.add_child(peace_button)
@@ -308,7 +331,8 @@ func _build_historical_4x() -> void:
 			news_card.add_child(_label("%02d.%02d.%d  •  %s" % [int(news_value.get("turn", 1)), int(news_value.get("month", 1)), int(news_value.get("year", 1936)), str(news_value.get("headline", "Новость"))], 10, "#e8d5a5"))
 			news_card.add_child(_label(str(news_value.get("body", "")), 9, "#c7d0c8"))
 	var army := _card("ВОЕННЫЕ СИЛЫ")
-	army.add_child(_label("Найм выполняется в выбранной вашей провинции на карте; если она не выбрана, используется столица.", 9, "#aebfbd"))
+	army.add_child(_label("Людские резервы: %.1f / %.1f • восстановление каждый месяц" % [float(campaign.get("manpower", 0.0)), float(campaign.get("manpower_capacity", 0.0))], 10, "#d9c58f"))
+	army.add_child(_label("Найм требует золото, материалы и людские резервы. Выбери свою провинцию на карте; если она не выбрана, используется столица.", 9, "#aebfbd"))
 	var unit_count := 0
 	for unit in Historical4X.data.get("units", []):
 		if str(unit.get("era", "")) != str(campaign.get("era", "industrial")):
@@ -448,6 +472,7 @@ func _build_historical_4x() -> void:
 				{"id":"road","name":"Дорожная сеть","cost":"18 золота / 10 материалов"},
 				{"id":"railway","name":"Железнодорожный узел","cost":"32 золота / 20 материалов"},
 				{"id":"port","name":"Морской порт","cost":"38 золота / 24 материала"},
+				{"id":"market","name":"Рынок","cost":"28 золота / 12 материалов"},
 				{"id":"university","name":"Университет","cost":"30 золота / 15 материалов"},
 				{"id":"fortification","name":"Укрепления","cost":"26 золота / 18 материалов"},
 				{"id":"barracks","name":"Казармы","cost":"24 золота / 16 материалов"},
