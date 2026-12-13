@@ -111,7 +111,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 		else:
 			var is_1914 := str(scenario.get("id", "")) == "world_1914"
 			var is_1936 := str(scenario.get("id", "")) == "world_1936"
-			var relation_id := nation_iso3 if is_1914 or is_1936 else str(nation.get("province_owner_id", nation_profile.get("id", nation_iso3)))
+			var relation_id := nation_iso3 if is_1914 else str(nation.get("province_owner_id", nation_profile.get("id", nation_iso3)))
 			var historical_leader_value = scenario_leaders.get(nation_iso3, {})
 			var historical_leader: Dictionary = historical_leader_value if typeof(historical_leader_value) == TYPE_DICTIONARY else {}
 			relations.append({

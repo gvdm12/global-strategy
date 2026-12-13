@@ -21,7 +21,8 @@ jobs:
           include-templates: false
       - name: Generate and validate offline world provinces
         run: |
-          python Tools/generate_world_provinces.py --target 2000
+          python Tools/generate_world_provinces.py
+          python Tests/test_world_provinces.py
           python -c "import json; d=json.load(open('Data/world_provinces.json', encoding='utf-8')); n=len(d.get('provinces', [])); assert 1500 <= n <= 3000, f'Unexpected province count: {n}'; print(f'Validated {n} local provinces')"
           python Tools/generate_scenario_ownership.py --year 1914 --boundaries Data/4x/sources/world_1914.geojson --provinces Data/world_provinces.json --output Data/4x/province_owners_1914.json
           if grep -R -nE 'HTTPRequest|https?://' Scripts --include='*.gd'; then exit 1; fi

@@ -31,7 +31,8 @@
       "capital": "Berlin",
       "personality": "aggressor",
       "power": 78,
-      "prestige": 60
+      "prestige": 60,
+      "province_owner_id": "DE"
     },
     {
       "id": "FRA",
@@ -39,7 +40,8 @@
       "capital": "Paris",
       "personality": "cautious",
       "power": 65,
-      "prestige": 62
+      "prestige": 62,
+      "province_owner_id": "FR"
     },
     {
       "id": "GBR",
@@ -47,7 +49,8 @@
       "capital": "London",
       "personality": "trader",
       "power": 76,
-      "prestige": 75
+      "prestige": 75,
+      "province_owner_id": "GB"
     },
     {
       "id": "ITA",
@@ -55,7 +58,8 @@
       "capital": "Rome",
       "personality": "aggressor",
       "power": 52,
-      "prestige": 48
+      "prestige": 48,
+      "province_owner_id": "IT"
     },
     {
       "id": "POL",
@@ -63,7 +67,8 @@
       "capital": "Warsaw",
       "personality": "cautious",
       "power": 38,
-      "prestige": 40
+      "prestige": 40,
+      "province_owner_id": "PL"
     },
     {
       "id": "SOV",
@@ -71,7 +76,8 @@
       "capital": "Moscow",
       "personality": "aggressor",
       "power": 82,
-      "prestige": 65
+      "prestige": 65,
+      "province_owner_id": "RU"
     },
     {
       "id": "USA",
@@ -79,7 +85,8 @@
       "capital": "Washington",
       "personality": "trader",
       "power": 90,
-      "prestige": 80
+      "prestige": 80,
+      "province_owner_id": "US"
     },
     {
       "id": "JPN",
@@ -87,7 +94,8 @@
       "capital": "Tokyo",
       "personality": "aggressor",
       "power": 68,
-      "prestige": 58
+      "prestige": 58,
+      "province_owner_id": "JP"
     }
   ],
   "provinces": [
