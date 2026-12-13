@@ -433,7 +433,7 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	current_day = 1
 	days_elapsed = 0
 	auto_turn_enabled = false
-	auto_turn_speed = 1
+	auto_turn_speed = int(user_settings.get("auto_turn_speed", 1))
 	_add_log("Начало нового государства: %s." % country_state.country_name)
 	state_changed.emit()
 
