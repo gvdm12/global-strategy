@@ -759,6 +759,30 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 				_add_ai_news(state, "Гарантия независимости", "%s и %s договорились о взаимных гарантиях независимости." % [_country_name(a_relation, a), _country_name(b_relation, b)])
 			if trust >= 80 and not bool(pair.get("military_access", false)) and _seeded_roll(a, turn, "passage:" + b, seed) < 4:
 				pair["military_access"] = true
+			if a != player_id and b != player_id and str(pair.get("status", "peace")) == "peace" and trust >= 82 and not bool(pair.get("alliance", false)):
+				var stronger_id := a if a_power >= b_power else b
+				var weaker_id := b if stronger_id == a else a
+				var stronger_power := maxf(a_power, b_power)
+				var weaker_power := minf(a_power, b_power)
+				if stronger_power >= weaker_power * 1.8 and _seeded_roll(stronger_id, turn, "vassal:" + weaker_id, seed) < 3:
+					pair["status"] = "vassal"
+					pair["vassal_of"] = stronger_id
+					pair["vassal_tribute"] = maxf(0.5, weaker_power * 0.02)
+					trust = maxi(0, trust - 5)
+					pair["trust"] = trust
+					_add_ai_news(state, "Система вассалитета", "%s установило протекторат над государством %s." % [_country_name(relation_by_id.get(stronger_id, {}), stronger_id), _country_name(relation_by_id.get(weaker_id, {}), weaker_id)])
+			# AI vassals pay a modest monthly tribute to their overlord.
+			if str(pair.get("status", "peace")) == "vassal":
+				var overlord_id := str(pair.get("vassal_of", ""))
+				var vassal_id := b if overlord_id == a else a
+				var overlord_relation: Dictionary = relation_by_id.get(overlord_id, {})
+				var vassal_relation: Dictionary = relation_by_id.get(vassal_id, {})
+				if not overlord_relation.is_empty() and not vassal_relation.is_empty():
+					var tribute := minf(float(pair.get("vassal_tribute", 0.5)), float(vassal_relation.get("ai_treasury", 0.0)))
+					vassal_relation["ai_treasury"] = maxf(0.0, float(vassal_relation.get("ai_treasury", 0.0)) - tribute)
+					overlord_relation["ai_treasury"] = minf(500.0, float(overlord_relation.get("ai_treasury", 0.0)) + tribute)
+					relation_by_id[vassal_id] = vassal_relation
+					relation_by_id[overlord_id] = overlord_relation
 			# Aggressive states seek limited wars only when they have a local advantage.
 			var attacker := ""
 			var defender := ""
@@ -775,7 +799,7 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 				attacker = a if a_power > b_power else b
 				defender = b if attacker == a else a
 				attacker_personality = "cautious"
-			if not attacker.is_empty() and not truce_active and not bool(pair.get("alliance", false)) and not bool(pair.get("non_aggression", false)):
+			if not attacker.is_empty() and not truce_active and str(pair.get("status", "peace")) != "vassal" and not bool(pair.get("alliance", false)) and not bool(pair.get("non_aggression", false)):
 				var attacker_relation: Dictionary = relation_by_id.get(attacker, {})
 				var defender_relation: Dictionary = relation_by_id.get(defender, {})
 				var attacker_power := a_power if attacker == a else b_power
@@ -1022,7 +1046,8 @@ static func _allied_power(pairs: Array, owner: String, relations: Dictionary, ar
 		if typeof(pair_value) != TYPE_DICTIONARY:
 			continue
 		var pair: Dictionary = pair_value
-		if str(pair.get("status", "peace")) != "alliance":
+		var pair_status := str(pair.get("status", "peace"))
+		if pair_status != "alliance" and not (pair_status == "vassal" and str(pair.get("vassal_of", "")) == owner):
 			continue
 		var ally := str(pair.get("b", "")) if str(pair.get("a", "")) == owner else (str(pair.get("a", "")) if str(pair.get("b", "")) == owner else "")
 		if ally.is_empty():
