@@ -1093,7 +1093,7 @@ static func _join_allied_wars(pairs: Array, attacker: String, defender: String, 
 			if overlord == attacker:
 				attacker_allies.append(subordinate)
 			elif overlord == defender:
-				defender_allies.append(subordinate))
+				defender_allies.append(subordinate)
 	for index in range(pairs.size()):
 		if typeof(pairs[index]) != TYPE_DICTIONARY:
 			continue
