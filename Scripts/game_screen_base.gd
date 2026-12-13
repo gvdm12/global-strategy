@@ -741,3 +741,14 @@ func _button_action(text_value: String, target_page: String) -> Button:
 func _format_number(value: int) -> String:
 	return str(value)
 
+
+func _country_flag(country_code: String) -> String:
+	var code := country_code.to_upper()
+	if code.length() != 2:
+		return "⚑"
+	var first := code.unicode_at(0)
+	var second := code.unicode_at(1)
+	if first < 65 or first > 90 or second < 65 or second > 90:
+		return "⚑"
+	return String.chr(0x1F1E6 + first - 65) + String.chr(0x1F1E6 + second - 65)
+
