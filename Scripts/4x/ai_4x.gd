@@ -1159,16 +1159,18 @@ static func _join_allied_wars(pairs: Array, attacker: String, defender: String, 
 			continue
 		var a := str(pair.get("a", ""))
 		var b := str(pair.get("b", ""))
-		if turn < 18 and (a == player_id or b == player_id):
-			continue
 		var joins_attacker := (attacker_allies.has(a) and b == defender) or (attacker_allies.has(b) and a == defender)
 		var joins_defender := (defender_allies.has(a) and b == attacker) or (defender_allies.has(b) and a == attacker)
+		if turn < 18 and (a == player_id or b == player_id) and not joins_defender:
+			continue
 		if joins_attacker or joins_defender:
 			pair["status"] = "war"
 			pair["war_started_turn"] = turn
 			pair["war_score"] = 0
-			pair["war_alliance"] = true
+			pair["war_alliance"] = str(pair.get("status", "peace")) == "alliance"
 			pair["war_side"] = "attacker" if joins_attacker else "defender"
+			if joins_defender and not bool(pair.get("war_alliance", false)):
+				pair["war_guarantee"] = true
 			pairs[index] = pair
 
 static func _war_opponents(pairs: Array, owner: String) -> Array[String]:
