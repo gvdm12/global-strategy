@@ -270,6 +270,13 @@ static func _process_war_exhaustion(state: Dictionary) -> void:
 		if str(relation.get("status", "peace")) == "war":
 			at_war[player_id] = true
 			at_war[str(relation.get("id", ""))] = true
+	for pair_value in state.get("ai_diplomacy", []):
+		if typeof(pair_value) != TYPE_DICTIONARY:
+			continue
+		var pair: Dictionary = pair_value
+		if str(pair.get("status", "peace")) == "war":
+			at_war[str(pair.get("a", ""))] = true
+			at_war[str(pair.get("b", ""))] = true
 	for owner_value in exhaustion.keys():
 		var owner := str(owner_value)
 		exhaustion[owner] = clampf(float(exhaustion[owner]) + (0.65 if at_war.has(owner) else -0.35), 0.0, 100.0)
