@@ -373,8 +373,9 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 	var font: Font = ThemeDB.fallback_font
 	var occupied_labels: Dictionary = {}
 	var capital_screen_points: Array[Vector2] = []
+	var historical_1936 := Historical4X.initialized and str(Historical4X.state.get("scenario_id", "")) == "world_1936"
 
-	if zoom_level >= 1.8:
+	if zoom_level >= 1.8 and not historical_1936:
 		for capital in capital_points:
 			var point := _geographic_to_screen(
 				_number_or(capital.get("longitude", null), 0.0),
@@ -394,6 +395,9 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 				if _label_is_free(label_rect, occupied_labels):
 					draw_string(font, point + Vector2(6, -3), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fff4d8"))
 
+	if zoom_level >= 1.8 and historical_1936:
+		_draw_historical_capital_labels(map_size, transform_origin, font, occupied_labels, capital_screen_points)
+
 	_draw_cached_country_names(map_size, transform_origin, font, occupied_labels)
 	_draw_province_names(map_size, transform_origin, font, occupied_labels)
 
@@ -405,7 +409,7 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 	if zoom_level >= 4.8:
 		minimum_city_population = 1500000
 
-	if zoom_level >= 2.8:
+	if zoom_level >= 2.8 and not historical_1936:
 		for city in city_points:
 			if roundi(_number_or(city.get("population", null), 0.0)) < minimum_city_population:
 				continue
@@ -430,6 +434,32 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 			var label_rect := Rect2(point + Vector2(5, -12), Vector2(label_size.x + 8, 15))
 			if _label_is_free(label_rect, occupied_labels):
 				draw_string(font, point + Vector2(5, -2), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#e7eadf"))
+
+func _draw_historical_capital_labels(map_size: Vector2, transform_origin: Vector2, font: Font, occupied_labels: Dictionary, capital_screen_points: Array[Vector2]) -> void:
+	for province_value in Historical4X.state.get("provinces", []):
+		if typeof(province_value) != TYPE_DICTIONARY:
+			continue
+		var campaign_province: Dictionary = province_value
+		if not bool(campaign_province.get("capital", false)):
+			continue
+		var province_id := str(campaign_province.get("id", ""))
+		var map_province := WorldMapData.get_province_by_id(province_id)
+		if map_province.is_empty():
+			continue
+		var center: Vector2 = map_province.get("center_point", Vector2.ZERO)
+		var point := _geographic_to_screen(center.x, center.y, map_size, transform_origin)
+		if not _point_is_visible(point):
+			continue
+		capital_screen_points.append(point)
+		draw_circle(point, 2.7, Color("#fff0bd"))
+		draw_circle(point, 4.2, Color("#514b3c", 0.8), false, 1.0)
+		var label := str(campaign_province.get("capital_city", "unknown"))
+		if label.is_empty():
+			label = "unknown"
+		var label_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
+		var label_rect := Rect2(point + Vector2(6, -12), Vector2(label_size.x + 8, 14))
+		if _label_is_free(label_rect, occupied_labels):
+			draw_string(font, point + Vector2(6, -3), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fff4d8"))
 
 func _draw_cached_country_names(map_size: Vector2, transform_origin: Vector2, font: Font, occupied_labels: Dictionary) -> void:
 	if zoom_level < 1.05:
