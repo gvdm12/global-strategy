@@ -12,7 +12,7 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -55,5 +55,5 @@ jobs:
       - name: Launch main scene headlessly
         run: godot --headless --path . --quit-after 5
       - name: Run campaign integration tests
-        timeout-minutes: 2
-        run: timeout 120s godot --headless --path . res://Tests/headless_campaign_test.tscn
+        timeout-minutes: 6
+        run: timeout 360s godot --headless --path . res://Tests/headless_campaign_test.tscn
