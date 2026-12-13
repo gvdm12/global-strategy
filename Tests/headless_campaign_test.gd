@@ -555,7 +555,7 @@ func _run() -> void:
 	for owner_value in owner_totals.keys():
 		largest_country_provinces = maxi(largest_country_provinces, int(owner_totals[owner_value]))
 	if int(ai_state.get("turn", 0)) < int(game_state.campaign_state.get("turn", 0)) + 100:
-		_fail("AI simulation did not advance all 60 turns")
+		_fail("AI simulation did not advance all 100 turns")
 		return
 	if str(ai_state.get("scenario_id", "")) != "world_1936" and int(ai_metrics.get("wars_started", 0)) < 1:
 		_fail("World AI did not start any wars during the 100-turn simulation") 
@@ -564,7 +564,7 @@ func _run() -> void:
 		_fail("The world collapsed too quickly: too few countries remained after 20 turns")
 		return
 	if final_province_count > 0 and float(largest_country_provinces) / float(final_province_count) > 0.55:
-		_fail("The world collapsed into a single dominant country during the 60-turn simulation")
+		_fail("The world collapsed into a single dominant country during the 100-turn simulation")
 		return
 	print("AI 100-TURN SUMMARY: wars=%d captures=%d alliances=%d countries=%d->%d" % [int(ai_metrics.get("wars_started", 0)), int(ai_metrics.get("provinces_captured", 0)), int(ai_metrics.get("alliances_formed", 0)), initial_country_count, final_owners.size()])
 	var ai_army_counts: Dictionary = {}
