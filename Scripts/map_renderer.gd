@@ -56,21 +56,12 @@ func _province_color(shape: Dictionary, state: Dictionary, max_population_log: f
 	return base_color
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, map_size), Color("#263f55"))
-	for latitude_band in range(0, 6):
-		var band_y := float(latitude_band) * map_size.y / 6.0
-		draw_line(Vector2(0, band_y), Vector2(map_size.x, band_y), Color("#d4d0b9", 0.045), 1.0)
-	var grid_color := Color("#c6d0c8", 0.075)
-	for longitude in range(-150, 181, 30):
-		var x: float = (longitude + 180.0) / 360.0 * map_size.x
-		draw_line(Vector2(x, 0), Vector2(x, map_size.y), grid_color, 1.0)
-	for latitude in range(-60, 91, 30):
-		var y: float = (90.0 - latitude) / 180.0 * map_size.y
-		draw_line(Vector2(0, y), Vector2(map_size.x, y), grid_color, 1.0)
-
+	# Flat, readable atlas: no paper texture or decorative graticule.
+	draw_rect(Rect2(Vector2.ZERO, map_size), Color("#527f9a"))
 	for shape in render_shapes:
+		var country_color: Color = shape.get("color", Color("#aeb9c4"))
 		for triangle in shape.get("triangles", []):
-			draw_primitive(triangle, PackedColorArray([shape.get("color", Color("#aeb9c4")), shape.get("color", Color("#aeb9c4")), shape.get("color", Color("#aeb9c4"))]), PackedVector2Array(), null)
+			draw_primitive(triangle, PackedColorArray([country_color, country_color, country_color]), PackedVector2Array(), null)
 
 	var max_population_log := 1.0
 	var max_income := 1.0
@@ -81,16 +72,19 @@ func _draw() -> void:
 		var province_id := str(shape.get("id", ""))
 		var state: Dictionary = province_states.get(province_id, {})
 		var fill_color := _province_color(shape, state, max_population_log, max_income)
+		if map_mode == "political" or map_mode == "ownership":
+			# Tiny deterministic variation keeps provinces legible without breaking national colour identity.
+			var variation := float(posmod(province_id.hash(), 9) - 4) / 100.0
+			fill_color = fill_color.lightened(variation) if variation >= 0.0 else fill_color.darkened(absf(variation))
 		for triangle in shape.get("triangles", []):
 			draw_primitive(triangle, PackedColorArray([fill_color, fill_color, fill_color]), PackedVector2Array(), null)
 
-	# Province borders stay subtle; country outlines are redrawn above them.
+	# Thin light internal borders, then strong dark national borders on top.
 	for shape in province_shapes:
 		var border: PackedVector2Array = shape.get("border", PackedVector2Array())
 		if border.size() >= 4:
-			draw_polyline(border, Color("#1c2a32", 0.58), 0.72, true)
+			draw_polyline(border, Color("#f4f1df", 0.72), 0.62, true)
 	for shape in render_shapes:
 		var border: PackedVector2Array = shape.get("border", PackedVector2Array())
 		if border.size() >= 4:
-			draw_polyline(border, Color("#17232e", 1.0), 3.0, true)
-			draw_polyline(border, Color("#f4ead2", 0.96), 1.0, true)
+			draw_polyline(border, Color("#26333a", 0.96), 2.25, true)
