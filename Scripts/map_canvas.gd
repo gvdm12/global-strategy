@@ -435,6 +435,24 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 			if _label_is_free(label_rect, occupied_labels):
 				draw_string(font, point + Vector2(5, -2), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#e7eadf"))
 
+func _historical_1936_country_name(map_name: String) -> String:
+	for profile_value in WorldMapData.country_profiles:
+		if typeof(profile_value) != TYPE_DICTIONARY:
+			continue
+		var profile: Dictionary = profile_value
+		if str(profile.get("map_name", profile.get("name", ""))) != map_name and str(profile.get("name", "")) != map_name:
+			continue
+		var iso3 := str(profile.get("iso3", ""))
+		var iso2 := str(profile.get("id", ""))
+		for nation_value in Historical4X.data.get("scenario", {}).get("nations", []):
+			if typeof(nation_value) != TYPE_DICTIONARY:
+				continue
+			var nation: Dictionary = nation_value
+			if str(nation.get("id", "")) == iso3 or str(nation.get("province_owner_id", "")) == iso2:
+				return str(nation.get("name", "unknown"))
+		return "unknown"
+	return "unknown"
+
 func _draw_historical_capital_labels(map_size: Vector2, transform_origin: Vector2, font: Font, occupied_labels: Dictionary, capital_screen_points: Array[Vector2]) -> void:
 	for province_value in Historical4X.state.get("provinces", []):
 		if typeof(province_value) != TYPE_DICTIONARY:
@@ -474,7 +492,10 @@ func _draw_cached_country_names(map_size: Vector2, transform_origin: Vector2, fo
 		if not _point_is_visible(position):
 			continue
 		var base_size := 9 if zoom_level < 1.8 else (11 if zoom_level < 2.8 else (13 if zoom_level < 4.0 else 15))
-		var label := str(country["name"]).to_upper()
+		var country_name := str(country["name"])
+		if Historical4X.initialized and str(Historical4X.state.get("scenario_id", "")) == "world_1936":
+			country_name = _historical_1936_country_name(country_name)
+		var label := country_name.to_upper()
 		var max_text_width := maxf(8.0, polygon_width * 0.82)
 		var estimated_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_CENTER, -1, base_size)
 		var font_size := base_size
