@@ -63,6 +63,8 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		var upkeep := float(nation_armies) * 0.9 + float(owned_count) * 0.18
 		var ai_debt := maxf(0.0, float(relation.get("ai_debt", 0.0)))
 		var ai_inflation := clampf(float(relation.get("ai_inflation", 0.0)), 0.0, 50.0)
+		income *= clampf(1.0 - ai_inflation * 0.004, 0.65, 1.0)
+		upkeep += ai_debt * (0.01 + ai_inflation * 0.0004)
 		if ai_laws.has("public_education") or ai_laws.has("research_grants"):
 			upkeep += 0.6
 		if ai_laws.has("welfare") or ai_laws.has("public_health"):
