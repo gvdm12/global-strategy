@@ -276,7 +276,7 @@ static func file_territorial_claim(state: Dictionary, target_id: String, provinc
 		return true
 	return false
 
-static func offer_peace(state: Dictionary, target_id: String, province_ids: Array = [], reparations: float = 0.0) -> bool:
+static func offer_peace(state: Dictionary, target_id: String, province_ids: Array = [], reparations: float = 0.0, settlement: String = "annexation") -> bool:
 	var relations: Array = state.get("relations", [])
 	for index in range(relations.size()):
 		if typeof(relations[index]) != TYPE_DICTIONARY or str(relations[index].get("id", "")) != target_id:
@@ -284,6 +284,8 @@ static func offer_peace(state: Dictionary, target_id: String, province_ids: Arra
 		var relation: Dictionary = relations[index]
 		var existing_offer: Variant = relation.get("peace_offer", {})
 		if str(relation.get("status", "peace")) != "war" or (typeof(existing_offer) == TYPE_DICTIONARY and not existing_offer.is_empty()):
+			return false
+		if not ["annexation", "vassal", "contribution"].has(settlement):
 			return false
 		var validated_ids: Array[String] = []
 		for province_id_value in province_ids:
@@ -297,6 +299,7 @@ static func offer_peace(state: Dictionary, target_id: String, province_ids: Arra
 			"from": str(state.get("player_id", "")),
 			"province_ids": validated_ids,
 			"reparations": requested_reparations,
+			"settlement": settlement,
 			"offered_turn": int(state.get("turn", 1))
 		}
 		relations[index] = relation
