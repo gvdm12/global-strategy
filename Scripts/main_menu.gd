@@ -70,6 +70,12 @@ func _build_menu() -> void:
 	UI.apply_button(guide, "quiet", 11)
 	guide.pressed.connect(_show_guide)
 	column.add_child(guide)
+	var settings_button := Button.new()
+	settings_button.text = "НАСТРОЙКИ"
+	settings_button.custom_minimum_size.y = 36
+	UI.apply_button(settings_button, "quiet", 11)
+	settings_button.pressed.connect(_open_settings)
+	column.add_child(settings_button)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(spacer)
@@ -91,19 +97,86 @@ func _add_feature(parent: VBoxContainer, heading: String, description: String) -
 func _open_world_map() -> void:
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "ВЫБОР СЦЕНАРИЯ"
-	dialog.dialog_text = "Выбери историческую точку старта. Для сценариев с неполной базой неизвестные сведения будут явно отмечены."
+	dialog.dialog_text = "Выбери эпоху. Карта показывает стартовое распределение территорий; серым отмечены территории без подтверждённых данных."
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 8)
+	dialog.add_child(content)
+	var preview := Control.new()
+	preview.set_script(load("res://Scripts/scenario_preview.gd"))
+	preview.custom_minimum_size = Vector2(500, 190)
+	preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_child(preview)
 	var options := OptionButton.new()
 	options.add_item("1936 — Мир на пороге перемен", 0)
 	options.add_item("1914 — Мир перед Первой мировой войной", 1)
 	options.add_item("2025 — Современный мир", 2)
 	options.select(0)
-	dialog.add_child(options)
+	options.item_selected.connect(func(index: int):
+		preview.call("set_scenario", ["world_1936", "world_1914", "world_2025"][index])
+	)
+	content.add_child(options)
+	var difficulty := OptionButton.new()
+	difficulty.add_item("Лёгкая сложность", 0)
+	difficulty.add_item("Нормальная сложность", 1)
+	difficulty.add_item("Сложная сложность", 2)
+	difficulty.select(1 if GameState.pending_difficulty == "normal" else (2 if GameState.pending_difficulty == "hard" else 0))
+	content.add_child(difficulty)
+	var historicity := OptionButton.new()
+	historicity.add_item("Исторический режим", 0)
+	historicity.add_item("Свободное развитие", 1)
+	historicity.select(1 if GameState.pending_historicity == "sandbox" else 0)
+	content.add_child(historicity)
 	dialog.confirmed.connect(func():
 		GameState.pending_scenario_id = ["world_1936", "world_1914", "world_2025"][options.selected]
+		GameState.pending_difficulty = ["easy", "normal", "hard"][difficulty.selected]
+		GameState.pending_historicity = "sandbox" if historicity.selected == 1 else "historical"
 		get_tree().change_scene_to_file(WORLD_MAP_SCENE)
 	)
 	add_child(dialog)
-	dialog.popup_centered(Vector2i(560, 190))
+	dialog.popup_centered(Vector2i(640, 500))
+
+func _open_settings() -> void:
+	var dialog := AcceptDialog.new()
+	dialog.title = "НАСТРОЙКИ ИГРЫ"
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 12)
+	dialog.add_child(content)
+	var volume_label := UI.label("Громкость: %d%%" % roundi(float(GameState.user_settings.get("master_volume", 0.8)) * 100.0), 11, UI.TEXT, false)
+	content.add_child(volume_label)
+	var volume := HSlider.new()
+	volume.min_value = 0.0
+	volume.max_value = 1.0
+	volume.step = 0.05
+	volume.value = float(GameState.user_settings.get("master_volume", 0.8))
+	volume.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	volume.value_changed.connect(func(value: float):
+		GameState.set_user_setting("master_volume", value)
+		volume_label.text = "Громкость: %d%%" % roundi(value * 100.0)
+	)
+	content.add_child(volume)
+	content.add_child(UI.label("Скорость автоматического хода", 11, UI.TEXT, false))
+	var speed := OptionButton.new()
+	var speeds := [1, 2, 3, 5]
+	for value in speeds:
+		speed.add_item("x%d" % value, value)
+	var current_speed := int(GameState.user_settings.get("auto_turn_speed", 1))
+	speed.select(speeds.find(current_speed) if speeds.has(current_speed) else 0)
+	speed.item_selected.connect(func(index: int):
+		GameState.set_user_setting("auto_turn_speed", speeds[index])
+	)
+	content.add_child(speed)
+	content.add_child(UI.label("Язык интерфейса", 11, UI.TEXT, false))
+	var language := OptionButton.new()
+	language.add_item("Русский", 0)
+	language.add_item("English", 1)
+	language.select(1 if str(GameState.user_settings.get("language", "ru")) == "en" else 0)
+	language.item_selected.connect(func(index: int):
+		GameState.set_user_setting("language", "en" if index == 1 else "ru")
+	)
+	content.add_child(language)
+	content.add_child(UI.label("Выбор языка сохраняется. Полный перевод всех игровых экранов будет добавлен отдельно.", 9, UI.MUTED))
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(420, 340))
 
 func _resume_game() -> void:
 	if GameState.load_game():
