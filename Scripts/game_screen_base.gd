@@ -101,8 +101,7 @@ func _load_cities() -> void:
 	selected_city = capital
 
 func _build_interface() -> void:
-	# The map is the permanent game board. All management pages sit in a readable
-	# parchment-and-brass inspector beside the navigation rail.
+	# Full-screen atlas; management UI is deliberately hidden until requested.
 	map_view = Control.new()
 	map_view.set_script(MAP_CANVAS_SCRIPT)
 	map_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -117,47 +116,49 @@ func _build_interface() -> void:
 
 	var header := PanelContainer.new()
 	header.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	header.offset_left = 14
-	header.offset_top = 12
-	header.offset_right = -14
-	header.offset_bottom = 76
+	header.offset_left = 10
+	header.offset_top = 8
+	header.offset_right = -10
+	header.offset_bottom = 58
 	header.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(header, "#17252b", "#9b8455")
 	add_child(header)
 	var header_row := HBoxContainer.new()
-	header_row.add_theme_constant_override("separation", 14)
+	header_row.add_theme_constant_override("separation", 9)
 	header.add_child(header_row)
+
+	var menu_button := _button("☰")
+	menu_button.custom_minimum_size = Vector2(38, 34)
+	menu_button.tooltip_text = "Открыть разделы управления государством"
+	header_row.add_child(menu_button)
+
 	var identity := VBoxContainer.new()
-	identity.custom_minimum_size.x = 190
-	identity.add_child(_label(GameState.country_state.country_name.to_upper(), 17, "#f2ead8"))
+	identity.custom_minimum_size.x = 150
+	identity.add_child(_label("⚑ " + GameState.country_state.country_name.to_upper(), 12, "#f2ead8"))
 	date_label = _label("", 10, "#d0bd8e")
 	identity.add_child(date_label)
 	header_row.add_child(identity)
+
 	var stats_panel := PanelContainer.new()
 	stats_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_apply_panel_style(stats_panel, "#202f34", "#4d6060")
 	header_row.add_child(stats_panel)
-	top_stats = _label("", 11, "#e9e1cf")
+	top_stats = _label("", 10, "#e9e1cf")
 	top_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top_stats.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	top_stats.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	stats_panel.add_child(top_stats)
 
-	var advance_button := _button("СЛЕДУЮЩИЙ ХОД  ▶")
-	advance_button.custom_minimum_size = Vector2(150, 40)
-	advance_button.tooltip_text = "Продвинуть кампанию на один месяц"
-	advance_button.pressed.connect(func(): GameState.advance_turn())
-	header_row.add_child(advance_button)
-	auto_turn_button = _button("▶ АВТО")
-	auto_turn_button.custom_minimum_size = Vector2(94, 40)
-	auto_turn_button.tooltip_text = "Запустить автоход или поставить игру на паузу"
-	auto_turn_button.pressed.connect(_toggle_auto_turns)
-	header_row.add_child(auto_turn_button)
 	speed_button = _button("x1")
-	speed_button.custom_minimum_size = Vector2(48, 40)
-	speed_button.tooltip_text = "Изменить скорость автоматического хода"
+	speed_button.custom_minimum_size = Vector2(42, 34)
+	speed_button.tooltip_text = "Скорость автоматического хода"
 	speed_button.pressed.connect(_cycle_turn_speed)
 	header_row.add_child(speed_button)
+	auto_turn_button = _button("Ⅱ")
+	auto_turn_button.custom_minimum_size = Vector2(38, 34)
+	auto_turn_button.tooltip_text = "Пауза / автоматический ход"
+	auto_turn_button.pressed.connect(_toggle_auto_turns)
+	header_row.add_child(auto_turn_button)
 
 	turn_timer = Timer.new()
 	turn_timer.wait_time = 3.0
@@ -166,96 +167,93 @@ func _build_interface() -> void:
 
 	var navigation_panel := PanelContainer.new()
 	navigation_panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	navigation_panel.offset_left = 14
-	navigation_panel.offset_top = 92
-	navigation_panel.offset_right = 158
-	navigation_panel.offset_bottom = -76
-	navigation_panel.custom_minimum_size.x = 144
+	navigation_panel.offset_left = 10
+	navigation_panel.offset_top = 68
+	navigation_panel.offset_right = 164
+	navigation_panel.offset_bottom = -66
+	navigation_panel.custom_minimum_size.x = 154
 	navigation_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(navigation_panel, "#17252b", "#9b8455")
 	add_child(navigation_panel)
 	var navigation_column := VBoxContainer.new()
-	navigation_column.add_theme_constant_override("separation", 6)
+	navigation_column.add_theme_constant_override("separation", 5)
 	navigation_panel.add_child(navigation_column)
-	navigation_column.add_child(_label("УПРАВЛЕНИЕ ДЕРЖАВОЙ", 10, "#d4bd86"))
-	navigation_column.add_child(HSeparator.new())
+	var navigation_heading := HBoxContainer.new()
+	navigation_heading.add_child(_label("УПРАВЛЕНИЕ", 10, "#d4bd86"))
+	var nav_close := _button("✕")
+	nav_close.custom_minimum_size = Vector2(26, 25)
+	nav_close.pressed.connect(func(): navigation_panel.hide())
+	navigation_heading.add_child(nav_close)
+	navigation_column.add_child(navigation_heading)
 	var navigation_scroll := ScrollContainer.new()
 	navigation_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	navigation_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	navigation_column.add_child(navigation_scroll)
 	var navigation := VBoxContainer.new()
 	navigation.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	navigation.add_theme_constant_override("separation", 5)
+	navigation.add_theme_constant_override("separation", 4)
 	navigation_scroll.add_child(navigation)
 	for page in ["Обзор", "Рейтинг", "Политика", "Экономика", "Города", "Регионы", "Строительство", "Армия", "Дипломатия", "Исследования", "Историческая 4X", "Сценарии", "Журнал событий", "Руководство"]:
 		var nav_button := _button(page)
 		nav_button.toggle_mode = true
 		nav_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		nav_button.custom_minimum_size.y = 36
-		nav_button.add_theme_font_size_override("font_size", 11)
+		nav_button.custom_minimum_size.y = 30
+		nav_button.add_theme_font_size_override("font_size", 10)
 		nav_button.pressed.connect(_show_page.bind(page))
 		navigation.add_child(nav_button)
 		navigation_buttons.append(nav_button)
-	var nav_spacer := Control.new()
-	nav_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	navigation_column.add_child(nav_spacer)
 	var back_button := _button("←  ВЫБОР СТРАНЫ")
-	back_button.custom_minimum_size.y = 38
+	back_button.custom_minimum_size.y = 32
 	back_button.pressed.connect(func(): get_tree().change_scene_to_file("res://WorldMap.tscn"))
 	navigation_column.add_child(back_button)
+	navigation_panel.hide()
+	menu_button.pressed.connect(func(): navigation_panel.visible = not navigation_panel.visible)
 
-	# IMPORTANT: LEFT_WIDE anchors are required here. TOP_LEFT made the bottom
-	# offset negative and collapsed the inspector, leaving only its heading visible.
 	page_panel = PanelContainer.new()
-	page_panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	var panel_width := clampf(get_viewport_rect().size.x * 0.205, 285.0, 325.0)
-	page_panel.offset_left = 168
-	page_panel.offset_top = 92
-	page_panel.offset_right = 168.0 + panel_width
-	page_panel.offset_bottom = -76
+	page_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	var panel_width := clampf(get_viewport_rect().size.x * 0.25, 300.0, 360.0)
+	page_panel.offset_left = -panel_width - 10.0
+	page_panel.offset_top = 68
+	page_panel.offset_right = -10
+	page_panel.offset_bottom = -66
 	page_panel.custom_minimum_size = Vector2(panel_width, 0)
-	page_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(page_panel, "#202f34", "#a58b59")
 	add_child(page_panel)
 	var panel_column := VBoxContainer.new()
 	panel_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel_column.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	panel_column.add_theme_constant_override("separation", 8)
+	panel_column.add_theme_constant_override("separation", 6)
 	page_panel.add_child(panel_column)
 	var panel_header := HBoxContainer.new()
 	panel_column.add_child(panel_header)
-	page_title = _label("ОБЗОР", 16, "#e8d5a5")
+	page_title = _label("ОБЗОР", 14, "#e8d5a5")
 	page_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel_header.add_child(page_title)
 	var close_button := _button("✕")
-	close_button.custom_minimum_size = Vector2(32, 30)
-	close_button.tooltip_text = "Скрыть панель и показать карту"
-	close_button.pressed.connect(func():
-		page_panel.visible = false
-		current_page = "Карта"
-	)
+	close_button.custom_minimum_size = Vector2(28, 27)
+	close_button.tooltip_text = "Закрыть окно и вернуться к карте"
+	close_button.pressed.connect(func(): page_panel.hide())
 	panel_header.add_child(close_button)
 	panel_column.add_child(HSeparator.new())
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	panel_column.add_child(scroll)
 	page_body = VBoxContainer.new()
 	page_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	page_body.add_theme_constant_override("separation", 9)
-	page_body.custom_minimum_size.x = panel_width - 30.0
+	page_body.add_theme_constant_override("separation", 7)
+	page_body.custom_minimum_size.x = panel_width - 28.0
 	scroll.add_child(page_body)
-	page_panel.visible = true
+	page_panel.hide()
 
 	var event_bar := PanelContainer.new()
-	event_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	event_bar.offset_left = 168
-	event_bar.offset_top = -72
-	event_bar.offset_right = -14
-	event_bar.offset_bottom = -44
+	event_bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	event_bar.offset_left = 10
+	event_bar.offset_top = -54
+	event_bar.offset_right = 360
+	event_bar.offset_bottom = -10
 	event_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_apply_panel_style(event_bar, "#17252b", "#746343")
 	add_child(event_bar)
@@ -265,16 +263,16 @@ func _build_interface() -> void:
 	_refresh_log()
 
 	var modes_panel := PanelContainer.new()
-	modes_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	modes_panel.offset_left = 168
-	modes_panel.offset_top = -40
-	modes_panel.offset_right = -14
-	modes_panel.offset_bottom = -8
+	modes_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	modes_panel.offset_left = 380
+	modes_panel.offset_top = -48
+	modes_panel.offset_right = 760
+	modes_panel.offset_bottom = -10
 	modes_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(modes_panel, "#17252b", "#9b8455")
 	add_child(modes_panel)
 	var modes_row := HBoxContainer.new()
-	modes_row.add_theme_constant_override("separation", 5)
+	modes_row.add_theme_constant_override("separation", 3)
 	modes_panel.add_child(modes_row)
 	for mode_data in [
 		{"label":"ПОЛИТИКА", "mode":"political"},
@@ -287,7 +285,7 @@ func _build_interface() -> void:
 		mode_button.toggle_mode = true
 		mode_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		mode_button.custom_minimum_size.y = 27
-		mode_button.add_theme_font_size_override("font_size", 9)
+		mode_button.add_theme_font_size_override("font_size", 8)
 		mode_button.set_meta("map_mode", str(mode_data["mode"]))
 		mode_button.pressed.connect(_select_map_mode.bind(str(mode_data["mode"])))
 		modes_row.add_child(mode_button)
@@ -296,19 +294,19 @@ func _build_interface() -> void:
 
 	var zoom_panel := PanelContainer.new()
 	zoom_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	zoom_panel.offset_left = -60
-	zoom_panel.offset_top = -150
-	zoom_panel.offset_right = -12
-	zoom_panel.offset_bottom = -48
+	zoom_panel.offset_left = -52
+	zoom_panel.offset_top = -154
+	zoom_panel.offset_right = -10
+	zoom_panel.offset_bottom = -66
 	zoom_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(zoom_panel, "#17252b", "#9b8455")
 	add_child(zoom_panel)
 	var zoom_column := VBoxContainer.new()
-	zoom_column.add_theme_constant_override("separation", 3)
+	zoom_column.add_theme_constant_override("separation", 2)
 	zoom_panel.add_child(zoom_column)
 	for zoom_entry in [{"text":"+","tip":"Приблизить"},{"text":"−","tip":"Отдалить"},{"text":"◎","tip":"Показать весь мир"}]:
 		var zoom_button := _button(str(zoom_entry["text"]))
-		zoom_button.custom_minimum_size = Vector2(34, 29)
+		zoom_button.custom_minimum_size = Vector2(30, 26)
 		zoom_button.tooltip_text = str(zoom_entry["tip"])
 		if zoom_entry["text"] == "+":
 			zoom_button.pressed.connect(func(): map_view.call("zoom_in"))
@@ -318,7 +316,20 @@ func _build_interface() -> void:
 			zoom_button.pressed.connect(func(): map_view.call("reset_view"))
 		zoom_column.add_child(zoom_button)
 
+	var advance_button := _button("СЛЕДУЮЩИЙ ХОД  ▶")
+	advance_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	advance_button.offset_left = -205
+	advance_button.offset_top = -60
+	advance_button.offset_right = -62
+	advance_button.offset_bottom = -10
+	advance_button.custom_minimum_size = Vector2(143, 48)
+	advance_button.tooltip_text = "Продвинуть кампанию на один месяц"
+	advance_button.add_theme_font_size_override("font_size", 12)
+	advance_button.pressed.connect(func(): GameState.advance_turn())
+	add_child(advance_button)
+
 	_show_page("Обзор")
+	page_panel.hide()
 
 func _show_page(page: String) -> void:
 	if page_body == null:
