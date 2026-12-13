@@ -617,7 +617,8 @@ func _card(_title: String) -> VBoxContainer:
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_apply_panel_style(panel, "#2c3b3e", "#8c7953")
 	page_body.add_child(panel)
-	call_deferred("_animate_notice", panel)
+	if _title.begins_with("СОБЫТИЕ") or _title.begins_with("УВЕДОМЛЕНИЕ"):
+		call_deferred("_animate_notice", panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 7)
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
