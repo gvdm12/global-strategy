@@ -238,7 +238,16 @@ static func justify_war(state: Dictionary, target_id: String, reason: String, pr
 		var claims: Array = relation.get("claims", [])
 		if province_id.is_empty() or not claims.has(province_id):
 			return false
-	elif not ["border_incident", "protect_ally", "humiliation"].has(reason):
+	elif reason == "border_incident":
+		if int(relation.get("tension", 0)) < 45 and int(relation.get("border_pressure", 0)) < 25:
+			return false
+	elif reason == "protect_ally":
+		if not bool(relation.get("alliance", false)) and status != "alliance":
+			return false
+	elif reason == "humiliation":
+		if trust > 35:
+			return false
+	else:
 		return false
 	relation["casus_belli"] = {"reason":reason,"province_id":province_id,"expires_turn":int(state.get("turn", 1)) + 6}
 	relations[relation_index] = relation
