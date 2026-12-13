@@ -649,6 +649,9 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 		if not relation_by_id.has(other):
 			continue
 		var relation: Dictionary = relation_by_id[other]
+		if bool(relation.get("guaranteed", false)):
+			pair["guaranteed"] = true
+			pair["guarantee_from"] = player_id
 		var player_grace_active := turn < int(state.get("ai_player_grace_until", 18))
 		if player_grace_active and str(relation.get("war_initiated_by", "ai")) != "player":
 			pair["status"] = "peace"
@@ -761,7 +764,10 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 				_add_ai_news(state, "Военный союз", "%s и %s заключили оборонительный союз." % [_country_name(a_relation, a), _country_name(b_relation, b)])
 			if trust >= 70 and not bool(pair.get("guaranteed", false)) and (a_threat > 1.15 or b_threat > 1.15) and _seeded_roll(a, turn, "guarantee:" + b, seed) < 5:
 				pair["guaranteed"] = true
-				_add_ai_news(state, "Гарантия независимости", "%s и %s договорились о взаимных гарантиях независимости." % [_country_name(a_relation, a), _country_name(b_relation, b)])
+				pair["guarantee_from"] = b if a_threat > b_threat else a
+				var guarantor_id := str(pair.get("guarantee_from", ""))
+				var protected_id := a if guarantor_id == b else b
+				_add_ai_news(state, "Гарантия независимости", "%s гарантирует независимость государства %s." % [_country_name(relation_by_id.get(guarantor_id, {}), guarantor_id), _country_name(relation_by_id.get(protected_id, {}), protected_id)])
 			if trust >= 80 and not bool(pair.get("military_access", false)) and _seeded_roll(a, turn, "passage:" + b, seed) < 4:
 				pair["military_access"] = true
 			if a != player_id and b != player_id and str(pair.get("status", "peace")) == "peace" and trust >= 82 and not bool(pair.get("alliance", false)):
@@ -854,6 +860,35 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 							player_relation["war_goal"] = pair.get("war_goal", {"type":"limited_conquest","province_id":""})
 							player_relation["trust"] = maxi(0, int(player_relation.get("trust", 50)) - 25)
 							relation_by_id[attacker] = player_relation
+						elif defender != player_id:
+							var protected_relation: Dictionary = relation_by_id.get(defender, {})
+							if bool(protected_relation.get("guaranteed", false)) and str(protected_relation.get("guarantee_from", player_id)) == player_id:
+								var guarantor_relation: Dictionary = relation_by_id.get(attacker, {})
+								if not guarantor_relation.is_empty():
+									guarantor_relation["status"] = "war"
+									guarantor_relation["war_initiated_by"] = "guarantee"
+									guarantor_relation["war_started_turn"] = turn
+									guarantor_relation["war_goal"] = {"type":"guarantee_independence","province_id":""}
+									relation_by_id[attacker] = guarantor_relation
+								var guarantee_pair_found := false
+								for guarantee_pair_index in range(ai_pairs.size()):
+									if typeof(ai_pairs[guarantee_pair_index]) != TYPE_DICTIONARY:
+										continue
+									var guarantee_pair: Dictionary = ai_pairs[guarantee_pair_index]
+									if _pair_key(str(guarantee_pair.get("a", "")), str(guarantee_pair.get("b", ""))) == _pair_key(player_id, attacker):
+										guarantee_pair["status"] = "war"
+										guarantee_pair["war_started_turn"] = turn
+										guarantee_pair["war_initiated_by"] = "guarantee"
+										ai_pairs[guarantee_pair_index] = guarantee_pair
+										guarantee_pair_found = true
+										break
+								if not guarantee_pair_found:
+									var guarantee_a := player_id if player_id < attacker else attacker
+									var guarantee_b := attacker if player_id < attacker else player_id
+									ai_pairs.append({"a":guarantee_a,"b":guarantee_b,"status":"war","trust":35,"tension":65,"trade":false,"non_aggression":false,"alliance":false,"war_started_turn":turn,"war_score":0,"war_initiated_by":"guarantee"})
+								active_wars[player_id] = int(active_wars.get(player_id, 0)) + 1
+								active_wars[attacker] = int(active_wars.get(attacker, 0)) + 1
+								_add_ai_news(state, "Гарантия независимости активирована", "Государство %s вступило в войну, защищая независимость %s." % [str(state.get("player_name", player_id)), str(protected_relation.get("name", defender))])
 			pair["trust"] = trust
 			pair["tension"] = tension
 		ai_pairs[pair_index] = pair
