@@ -51,12 +51,38 @@ func _scenario_path() -> String:
 		_:
 			return SCENARIO_PATH
 
+func _normalize_scenario(source: Dictionary) -> Dictionary:
+	var scenario := source.duplicate(true)
+	var start_date := str(scenario.get("start_date", ""))
+	var date_parts := start_date.split("-")
+	if not scenario.has("start_year"):
+		scenario["start_year"] = int(date_parts[0]) if not date_parts.is_empty() and date_parts[0].is_valid_int() else 1936
+	if not scenario.has("starting_month"):
+		scenario["starting_month"] = int(date_parts[1]) if date_parts.size() > 1 and date_parts[1].is_valid_int() else 1
+	if not scenario.has("starting_day"):
+		scenario["starting_day"] = int(date_parts[2]) if date_parts.size() > 2 and date_parts[2].is_valid_int() else 1
+	scenario["schema_version"] = maxi(1, int(scenario.get("schema_version", 1)))
+	for field in ["nations", "relations", "armies", "goals", "start_events"]:
+		if typeof(scenario.get(field, [])) != TYPE_ARRAY:
+			scenario[field] = []
+	if typeof(scenario.get("leaders", {})) != TYPE_DICTIONARY:
+		scenario["leaders"] = {}
+	if typeof(scenario.get("victory", {})) != TYPE_DICTIONARY:
+		scenario["victory"] = {}
+	if typeof(scenario.get("province_owners", "")) != TYPE_STRING:
+		scenario["province_owners"] = ""
+	var victory: Dictionary = scenario["victory"]
+	if not scenario["goals"].is_empty() and not victory.has("country_goals"):
+		victory["country_goals"] = scenario["goals"].duplicate(true)
+	scenario["victory"] = victory
+	return scenario
+
 func _load_data() -> void:
 	var events: Array = _load_json(EVENT_PATH).get("events", [])
 	var conditional_events: Array = _load_json(CONDITIONAL_EVENT_PATH).get("events", [])
 	events.append_array(conditional_events)
 	data = {
-		"scenario": _load_json(_scenario_path()),
+		"scenario": _normalize_scenario(_load_json(_scenario_path())),
 		"province_ownership": _load_scenario_ownership(),
 		"technologies": _load_json(TECH_PATH).get("technologies", []),
 		"laws": _load_json(LAW_PATH).get("laws", []),
@@ -71,6 +97,19 @@ func _load_scenario_ownership() -> Dictionary:
 		return {}
 	var path := relative_path if relative_path.begins_with("res://") else "res://" + relative_path
 	if not FileAccess.file_exists(path):
+		var scenario_id := str(scenario.get("id", ""))
+		if scenario_id == "world_2025":
+			WorldMapData.ensure_loaded()
+			var fallback_owners: Dictionary = {}
+			for province_value in WorldMapData.provinces:
+				if typeof(province_value) != TYPE_DICTIONARY:
+					continue
+				var province: Dictionary = province_value
+				var owner_id := str(province.get("owner", province.get("country", "")))
+				if not owner_id.is_empty():
+					fallback_owners[str(province.get("id", ""))] = owner_id
+			return {"scenario_id":scenario_id,"source_status":"current_map_fallback","owners":fallback_owners}
+		push_warning("Historical4X: scenario ownership overlay is missing: " + path)
 		return {}
 	return _load_json(path)
 
@@ -81,7 +120,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 	if data.is_empty():
 		_load_data()
 	else:
-		data["scenario"] = _load_json(_scenario_path())
+		data["scenario"] = _normalize_scenario(_load_json(_scenario_path()))
 		data["province_ownership"] = _load_scenario_ownership()
 	WorldMapData.ensure_loaded()
 	var player_iso3 := str(selected_profile.get("iso3", ""))
@@ -476,7 +515,8 @@ func _record_campaign_statistics() -> void:
 	stats["population"] = population
 	stats["wars_at_end"] = wars
 	stats["prestige"] = int(state.get("prestige", 0))
-	stats["army_count"] = int(state.get("armies", []).size())
+	var armies_value = state.get("armies", [])
+	stats["army_count"] = armies_value.size() if typeof(armies_value) == TYPE_ARRAY else 0
 	stats["treasury"] = float(state.get("resources", {}).get("gold", 0.0))
 	stats["year"] = int(state.get("year", 1936))
 	stats["month"] = int(state.get("month", 1))
