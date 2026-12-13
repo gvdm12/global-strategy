@@ -1074,16 +1074,25 @@ static func _join_allied_wars(pairs: Array, attacker: String, defender: String, 
 		if typeof(pair_value) != TYPE_DICTIONARY:
 			continue
 		var pair: Dictionary = pair_value
-		if str(pair.get("status", "peace")) != "alliance":
-			continue
-		if str(pair.get("a", "")) == attacker:
-			attacker_allies.append(str(pair.get("b", "")))
-		elif str(pair.get("b", "")) == attacker:
-			attacker_allies.append(str(pair.get("a", "")))
-		if str(pair.get("a", "")) == defender:
-			defender_allies.append(str(pair.get("b", "")))
-		elif str(pair.get("b", "")) == defender:
-			defender_allies.append(str(pair.get("a", "")))
+		var pair_status := str(pair.get("status", "peace"))
+		var pair_a := str(pair.get("a", ""))
+		var pair_b := str(pair.get("b", ""))
+		if pair_status == "alliance":
+			if pair_a == attacker:
+				attacker_allies.append(pair_b)
+			elif pair_b == attacker:
+				attacker_allies.append(pair_a)
+			if pair_a == defender:
+				defender_allies.append(pair_b)
+			elif pair_b == defender:
+				defender_allies.append(pair_a)
+		elif pair_status == "vassal":
+			var overlord := str(pair.get("vassal_of", ""))
+			var subordinate := pair_b if overlord == pair_a else pair_a
+			if overlord == attacker:
+				attacker_allies.append(subordinate)
+			elif overlord == defender:
+				defender_allies.append(subordinate))
 	for index in range(pairs.size()):
 		if typeof(pairs[index]) != TYPE_DICTIONARY:
 			continue
