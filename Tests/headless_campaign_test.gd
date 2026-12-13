@@ -198,6 +198,36 @@ func _run() -> void:
 		_fail("Auto-turn settings are not stored in canonical campaign")
 		return
 	game_state.auto_turn_enabled = false
+	print("TEST: persistent user settings")
+	GameState.set_user_setting("master_volume", 0.65)
+	GameState.set_user_setting("auto_turn_speed", 3)
+	GameState.set_user_setting("language", "en")
+	var settings_config := ConfigFile.new()
+	if settings_config.load("user://world_dominion_settings.cfg") != OK:
+		_fail("Global user settings were not persisted")
+		return
+	if not is_equal_approx(float(settings_config.get_value("audio", "master_volume", 0.0)), 0.65) or int(settings_config.get_value("gameplay", "auto_turn_speed", 0)) != 3 or str(settings_config.get_value("interface", "language", "")) != "en":
+		_fail("Saved audio, speed or language settings do not match the selected values")
+		return
+	GameState.set_user_setting("master_volume", 0.8)
+	GameState.set_user_setting("auto_turn_speed", 5)
+	GameState.set_user_setting("language", "ru")
+	print("TEST: scenario map preview")
+	var preview := Control.new()
+	preview.set_script(load("res://Scripts/scenario_preview.gd"))
+	preview.size = Vector2(640.0, 320.0)
+	add_child(preview)
+	await get_tree().process_frame
+	if preview.get("shapes").size() < 1000:
+		_fail("Scenario preview did not load the local province boundaries")
+		return
+	preview.call("set_scenario", "world_1914")
+	await get_tree().process_frame
+	if preview.get("shapes").size() < 1000:
+		_fail("1914 scenario preview did not retain the start-border geometry")
+		return
+	preview.queue_free()
+	await get_tree().process_frame
 
 	print("TEST: stage three economy, diplomacy and armies")
 	var campaign: Dictionary = game_state.campaign_state
@@ -556,6 +586,10 @@ func _run() -> void:
 			_fail("Scenario JSON normalization failed for leaders/victory in " + str(scenario_case["id"]))
 			return
 		game_state.start_new_game(scenario_case["profile"], WorldMapData.country_profiles)
+		var active_goal: Dictionary = game_state.campaign_state.get("country_goal", {})
+		if active_goal.is_empty() or str(active_goal.get("country_id", "")) != str(game_state.campaign_state.get("player_id", "")):
+			_fail("Country-specific objective was not selected for " + str(scenario_case["id"]))
+			return
 		var scenario_sim: Dictionary = game_state.campaign_state.duplicate(true)
 		AI4X.initialize_world(scenario_sim)
 		var scenario_initial_owners: Dictionary = {}
