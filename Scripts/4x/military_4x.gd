@@ -218,17 +218,21 @@ static func _process_sieges(state: Dictionary, data: Dictionary) -> void:
 		if float(siege["garrison"]) <= 0.0 or int(siege["months"]) >= int(siege.get("duration", 4)):
 			var attacker_unit := _find_unit(data, str(army.get("unit_id", "infantry")))
 			var attack := {"attack":float(attacker_unit.get("attack", 12.0)) + 4.0,"strength":float(army.get("strength", 100.0)),"morale":float(army.get("morale", 60))}
-			var defense := {"defense":10.0,"strength":maxf(15.0, float(siege["garrison"])),"morale":55}
+			var defense := {"defense":10.0,"strength":maxf(0.0, float(siege["garrison"])),"morale":55}
 			var battle := resolve_battle(attack, defense)
 			if str(battle.get("winner", "defender")) == "attacker":
 				target["occupied_by"] = attacker_owner
-				target["garrison"] = 25.0
+				target["garrison"] = 0.0
 				army["location"] = province_id
 				army["destination"] = ""
 				army["strength"] = maxf(1.0, float(army.get("strength", 100.0)) * (1.0 - float(battle.get("attacker_losses", 0.12))))
+				army["morale"] = maxi(0, int(army.get("morale", 60)) - 4)
+				_record_war_result(state, attacker_owner, str(target.get("owner", "")), 12.0, 4.0)
 				state["last_military_report"] = "Осада завершена: провинция %s занята." % str(target.get("name", province_id))
 			else:
-				army["strength"] = maxf(0.0, float(army.get("strength", 100.0)) * 0.72)
+				army["strength"] = maxf(0.0, float(army.get("strength", 100.0)) * (1.0 - float(battle.get("attacker_losses", 0.25))))
+				army["morale"] = maxi(0, int(army.get("morale", 60)) - 10)
+				_record_war_result(state, str(target.get("owner", "")), attacker_owner, 5.0, 3.0)
 				state["last_military_report"] = "Осада провинции %s сорвана." % str(target.get("name", province_id))
 			army["morale"] = maxi(0, int(army.get("morale", 60)) - 8)
 			armies[attacker_index] = army
