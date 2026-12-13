@@ -73,8 +73,35 @@ func _normalize_scenario(source: Dictionary) -> Dictionary:
 		scenario["province_owners"] = ""
 	var victory: Dictionary = scenario["victory"]
 	var goals: Array = scenario["goals"]
-	if not goals.is_empty() and not victory.has("country_goals"):
-		victory["country_goals"] = goals.duplicate(true)
+	var country_goals_value = victory.get("country_goals", [])
+	var country_goals: Array = country_goals_value if typeof(country_goals_value) == TYPE_ARRAY else []
+	if country_goals.is_empty() and not goals.is_empty():
+		country_goals = goals.duplicate(true)
+	if country_goals.is_empty():
+		for nation_value in scenario["nations"]:
+			if typeof(nation_value) != TYPE_DICTIONARY:
+				continue
+			var nation: Dictionary = nation_value
+			var nation_id := str(nation.get("province_owner_id", nation.get("id", "")))
+			if nation_id.is_empty():
+				continue
+			var personality := str(nation.get("personality", "cautious"))
+			var province_count := maxi(1, int(nation.get("province_count", 15)))
+			var goal := {"country_id":nation_id,"description":"","min_prestige":80}
+			match personality:
+				"aggressor":
+					goal["min_additional_provinces"] = maxi(3, roundi(float(province_count) * 0.1))
+					goal["min_prestige"] = 100
+					goal["description"] = "Укрепить державу: расширить территорию и достичь престижа 100."
+				"trader":
+					goal["min_treasury"] = 150.0
+					goal["min_prestige"] = 120
+					goal["description"] = "Торговое лидерство: накопить 150 золота и достичь престижа 120."
+				_:
+					goal["survival_turns"] = 120
+					goal["description"] = "Сохранить независимость государства в течение 120 ходов."
+			country_goals.append(goal)
+	victory["country_goals"] = country_goals
 	scenario["victory"] = victory
 	return scenario
 
@@ -402,7 +429,15 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 	MILITARY_SCRIPT.initialize_armies(state)
 	_sync_player_provinces()
 	var victory_rules: Dictionary = scenario.get("victory", {})
+	state["victory_initial_owned_provinces"] = int(state.get("owned_provinces", 0))
 	state["victory_province_control"] = maxi(int(victory_rules.get("province_control", 15)), int(state.get("owned_provinces", 0)) * 2)
+	state["country_goal"] = {}
+	var country_goals_value = victory_rules.get("country_goals", [])
+	if typeof(country_goals_value) == TYPE_ARRAY:
+		for goal_value in country_goals_value:
+			if typeof(goal_value) == TYPE_DICTIONARY and str(goal_value.get("country_id", "")) == player_id:
+				state["country_goal"] = goal_value.duplicate(true)
+				break
 	campaign_changed.emit()
 
 func absorb_legacy_relations() -> void:
@@ -524,11 +559,22 @@ func _record_campaign_statistics() -> void:
 	state["statistics"] = stats
 
 func _country_goal_met(goal: Dictionary) -> bool:
-	if int(state.get("owned_provinces", 0)) < int(goal.get("min_provinces", 0)):
+	var goal_country_id := str(goal.get("country_id", ""))
+	if not goal_country_id.is_empty() and goal_country_id != str(state.get("player_id", "")):
+		return false
+	var owned := int(state.get("owned_provinces", 0))
+	var initial_owned := int(state.get("victory_initial_owned_provinces", owned))
+	if owned < int(goal.get("min_provinces", 0)):
+		return false
+	if owned < initial_owned + int(goal.get("min_additional_provinces", 0)):
 		return false
 	if int(state.get("prestige", 0)) < int(goal.get("min_prestige", 0)):
 		return false
 	if float(state.get("population", 0.0)) < float(goal.get("min_population", 0.0)):
+		return false
+	if float(state.get("resources", {}).get("gold", 0.0)) < float(goal.get("min_treasury", 0.0)):
+		return false
+	if int(state.get("statistics", {}).get("turns_survived", 0)) < int(goal.get("survival_turns", 0)):
 		return false
 	if int(state.get("year", 1936)) < int(goal.get("year", 0)):
 		return false
