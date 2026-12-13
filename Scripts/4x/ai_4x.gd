@@ -838,6 +838,7 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 						pair["alliance"] = false
 						pair["war_started_turn"] = turn
 						pair["war_score"] = 0
+						pair["war_goal"] = {"type":"limited_conquest","province_id":""}
 						pair["trust"] = maxi(0, trust - 28)
 						active_wars[attacker] = attacker_wars + 1
 						active_wars[defender] = defender_wars + 1
@@ -850,6 +851,7 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 							player_relation["status"] = "war"
 							player_relation["war_initiated_by"] = "ai"
 							player_relation["war_started_turn"] = turn
+							player_relation["war_goal"] = pair.get("war_goal", {"type":"limited_conquest","province_id":""})
 							player_relation["trust"] = maxi(0, int(player_relation.get("trust", 50)) - 25)
 							relation_by_id[attacker] = player_relation
 			pair["trust"] = trust
