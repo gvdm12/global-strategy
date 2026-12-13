@@ -294,6 +294,11 @@ func _refresh_historical_province_shapes() -> void:
 		for province_value in Historical4X.state.get("provinces", []):
 			if typeof(province_value) == TYPE_DICTIONARY:
 				var province: Dictionary = province_value
+				var province_id := str(province.get("id", ""))
+				var owner_id := str(province.get("owner", ""))
+				if _last_province_owners.has(province_id) and str(_last_province_owners[province_id]) != owner_id:
+					_owner_change_flash[province_id] = 0.75
+				_last_province_owners[province_id] = owner_id
 				var province_state: Dictionary = province.duplicate(false)
 				province_state["at_war"] = countries_at_war.has(str(province.get("owner", "")))
 				states[str(province.get("id", ""))] = province_state
