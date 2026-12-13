@@ -198,7 +198,7 @@ func _build_interface() -> void:
 	navigation.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	navigation.add_theme_constant_override("separation", 4)
 	navigation_scroll.add_child(navigation)
-	for page in ["Обзор", "Рейтинг", "Политика", "Экономика", "Города", "Регионы", "Строительство", "Армия", "Дипломатия", "Исследования", "Историческая 4X", "Сценарии", "Журнал событий", "Руководство"]:
+	for page in ["Обзор", "Рейтинг", "Политика", "Экономика", "Города", "Регионы", "Строительство", "Армия", "Дипломатия", "Исследования", "Историческая 4X", "Сценарии", "Настройки", "Журнал событий", "Руководство"]:
 		var nav_button := _button(page)
 		nav_button.toggle_mode = true
 		nav_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -374,6 +374,8 @@ func _show_page(page: String) -> void:
 			_build_historical_4x()
 		"Сценарии":
 			_build_scenarios()
+		"Настройки":
+			_build_settings()
 		"Журнал событий":
 			_build_event_journal()
 		"Руководство":
@@ -602,6 +604,9 @@ func _build_historical_4x() -> void:
 	pass
 
 func _build_scenarios() -> void:
+	pass
+
+func _build_settings() -> void:
 	pass
 
 func _build_guide() -> void:
