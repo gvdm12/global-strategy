@@ -9,100 +9,77 @@ func _ready() -> void:
 	_build_menu()
 
 func _build_menu() -> void:
-	var top := HBoxContainer.new()
+	# Keep the world atlas visible; the menu is a compact overlay rather than a blocking screen.
+	var top := PanelContainer.new()
 	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top.offset_left = 42
-	top.offset_top = 28
-	top.offset_right = -42
-	top.offset_bottom = 78
-	top.add_theme_constant_override("separation", 14)
+	top.offset_left = 18
+	top.offset_top = 14
+	top.offset_right = -18
+	top.offset_bottom = 72
+	UI.apply_panel(top, "dark")
 	add_child(top)
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 12)
+	top.add_child(top_row)
 	var crest := PanelContainer.new()
-	crest.custom_minimum_size = Vector2(42, 42)
+	crest.custom_minimum_size = Vector2(40, 40)
 	UI.apply_panel(crest, "raised")
-	top.add_child(crest)
-	var crest_label := UI.label("✦", 25, UI.GOLD_LIGHT, false)
+	top_row.add_child(crest)
+	var crest_label := UI.label("✦", 24, UI.GOLD_LIGHT, false)
 	crest_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	crest_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	crest.add_child(crest_label)
 	var brand := VBoxContainer.new()
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	brand.add_child(UI.label("WORLD DOMINION", 18, UI.TEXT, false))
-	brand.add_child(UI.label("ГЛОБАЛЬНАЯ СТРАТЕГИЯ • WORLD ATLAS", 10, UI.GOLD_LIGHT, false))
-	top.add_child(brand)
-	var build := UI.label("EARLY ACCESS  •  BUILD 0.2", 10, UI.MUTED, false)
-	build.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	top.add_child(build)
+	brand.add_child(UI.label("WORLD DOMINION", 17, UI.TEXT, false))
+	brand.add_child(UI.label("ГЛОБАЛЬНАЯ ИСТОРИЧЕСКАЯ СТРАТЕГИЯ", 9, UI.GOLD_LIGHT, false))
+	top_row.add_child(brand)
+	top_row.add_child(UI.label("EARLY ACCESS • 0.2", 9, UI.MUTED, false))
 
 	var left := PanelContainer.new()
-	left.position = Vector2(54, 118)
-	left.size = Vector2(500, 650)
+	left.position = Vector2(22, 92)
+	left.custom_minimum_size = Vector2(310, 0)
+	left.size = Vector2(310, 420)
 	UI.apply_panel(left, "dark")
 	add_child(left)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 13)
+	column.add_theme_constant_override("separation", 10)
 	left.add_child(column)
-	column.add_child(UI.label("СТРАТЕГИЧЕСКАЯ КАМПАНИЯ", 11, UI.GOLD_LIGHT, false))
-	var title := UI.label("ТВОЯ ИСТОРИЯ.\nТВОЯ ДЕРЖАВА.", 37, UI.TEXT)
+	column.add_child(UI.label("СТРАТЕГИЧЕСКАЯ КАМПАНИЯ", 10, UI.GOLD_LIGHT, false))
+	var title := UI.label("ТВОЯ ИСТОРИЯ.\nТВОЯ ДЕРЖАВА.", 27, UI.TEXT)
 	title.add_theme_constant_override("line_spacing", -2)
 	column.add_child(title)
-	column.add_child(UI.label("Выбери страну, управляй её развитием и влияй на ход мировой истории.", 14, UI.MUTED))
+	column.add_child(UI.label("Выбери историческую эпоху, затем государство прямо на карте мира.", 12, UI.MUTED))
 	column.add_child(UI.divider())
 	var new_game := Button.new()
-	new_game.text = "НОВАЯ КАМПАНИЯ     →"
-	new_game.custom_minimum_size.y = 54
-	UI.apply_button(new_game, "gold", 15)
+	new_game.text = "НОВАЯ КАМПАНИЯ  →"
+	new_game.custom_minimum_size.y = 48
+	UI.apply_button(new_game, "gold", 14)
 	new_game.pressed.connect(_open_world_map)
 	column.add_child(new_game)
 	if GameState.has_save():
 		var resume := Button.new()
 		resume.text = "ПРОДОЛЖИТЬ КАМПАНИЮ"
-		resume.custom_minimum_size.y = 48
-		UI.apply_button(resume, "default", 13)
+		resume.custom_minimum_size.y = 42
+		UI.apply_button(resume, "default", 12)
 		resume.pressed.connect(_resume_game)
 		column.add_child(resume)
 	var guide := Button.new()
-	guide.text = "КАК ИГРАТЬ  •  ОСНОВНЫЕ СИСТЕМЫ"
-	guide.custom_minimum_size.y = 44
-	UI.apply_button(guide, "quiet", 12)
+	guide.text = "КАК ИГРАТЬ"
+	guide.custom_minimum_size.y = 38
+	UI.apply_button(guide, "quiet", 11)
 	guide.pressed.connect(_show_guide)
 	column.add_child(guide)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(spacer)
-	column.add_child(UI.divider())
-	column.add_child(UI.label("Карта мира • дипломатия • экономика • политика\nПровинции • города • армия • исследования", 11, UI.MUTED))
+	column.add_child(UI.label("ЛКМ — выбор • Зажать ЛКМ — перемещение\nКолесо мыши — масштаб карты", 9, UI.MUTED))
 	var quit := Button.new()
-	quit.text = "ВЫХОД ИЗ ИГРЫ"
-	quit.custom_minimum_size.y = 36
-	UI.apply_button(quit, "quiet", 11)
+	quit.text = "ВЫХОД"
+	quit.custom_minimum_size.y = 32
+	UI.apply_button(quit, "quiet", 10)
 	quit.pressed.connect(func(): get_tree().quit())
 	column.add_child(quit)
-
-	var right := PanelContainer.new()
-	right.position = Vector2(610, 190)
-	right.size = Vector2(520, 440)
-	UI.apply_panel(right, "default")
-	add_child(right)
-	var info := VBoxContainer.new()
-	info.add_theme_constant_override("separation", 15)
-	right.add_child(info)
-	info.add_child(UI.label("МИР — ТВОЯ ШАХМАТНАЯ ДОСКА", 12, UI.GOLD_LIGHT, false))
-	info.add_child(UI.label("Построй государство,\nкоторое останется в истории.", 27, UI.TEXT))
-	info.add_child(UI.label("Каждый ход меняет положение страны. Решения в политике влияют на стабильность, бюджет и доверие. Экономика определяет возможности строительства и развития.", 13, UI.MUTED))
-	info.add_child(UI.divider())
-	_add_feature(info, "01  ГОСУДАРСТВО", "Управляй политикой, налогами, населением и внутренней стабильностью.")
-	_add_feature(info, "02  МИРОВАЯ АРЕНА", "Заключай торговые соглашения, союзы и пакты, выстраивай отношения.")
-	_add_feature(info, "03  РАЗВИТИЕ", "Строй объекты, развивай города и регионы, открывай технологии.")
-	_add_feature(info, "04  КАРТА И ТЕРРИТОРИИ", "Изучай границы стран, провинции, владения и стратегические регионы.")
-
-	var footer := UI.label("УПРАВЛЕНИЕ: ЛКМ — выбор • Зажать ЛКМ — перемещение карты • Колесо — масштаб", 10, UI.MUTED, false)
-	footer.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	footer.offset_left = 58
-	footer.offset_top = -40
-	footer.offset_right = -58
-	footer.offset_bottom = -16
-	add_child(footer)
 
 func _add_feature(parent: VBoxContainer, heading: String, description: String) -> void:
 	var row := VBoxContainer.new()
