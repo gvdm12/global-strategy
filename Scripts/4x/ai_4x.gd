@@ -900,10 +900,14 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 				building_id = "farm"
 			elif str(relation.get("status", "peace")) == "war":
 				building_id = "fortification"
-			elif str(relation.get("personality", "cautious")) == "trader":
+			elif str(relation.get("personality", "cautious")) == "trader" and _best_build_province(provinces, nation_id, "port").is_empty():
 				building_id = "market"
+			elif str(relation.get("personality", "cautious")) == "trader":
+				building_id = "port"
+			elif nation_armies >= 2 and treasury >= 85.0:
+				building_id = "barracks"
 			var build_province := _best_build_province(provinces, nation_id, building_id)
-			var gold_cost := 24.0 if building_id == "farm" else (34.0 if building_id == "factory" else 28.0)
+			var gold_cost := 24.0 if building_id == "farm" or building_id == "barracks" else (38.0 if building_id == "port" else (34.0 if building_id == "factory" else 28.0))
 			var build_reserve := 42.0 if difficulty == "hard" else (65.0 if difficulty == "easy" else 20.0)
 			if not build_province.is_empty() and treasury >= gold_cost + build_reserve:
 				treasury -= gold_cost
@@ -1150,8 +1154,12 @@ static func _best_build_province(provinces: Array, owner: String, building_id: S
 		if str(province.get("owner", "")) != owner or str(province.get("occupied_by", "")) != "":
 			continue
 		var score := float(province.get("population", 1.0)) + float(province.get("gold", 1.0))
+		if building_id == "port" and not bool(province.get("coastal", province.get("has_port_access", false))):
+			continue
 		if building_id == "fortification" and bool(province.get("capital", false)):
 			score += 100.0
+		elif building_id == "barracks" and bool(province.get("capital", false)):
+			score += 60.0
 		elif building_id == "factory":
 			score += float(province.get("materials", 1.0)) * 2.0
 		elif building_id == "farm":
@@ -1179,6 +1187,11 @@ static func _apply_ai_building(provinces: Array, province_id: String, building_i
 				province["materials"] = float(province.get("materials", 1.0)) + 0.6
 			"fortification":
 				province["fort_level"] = mini(5, int(province.get("fort_level", 0)) + 1)
+			"port":
+				province["gold"] = float(province.get("gold", 1.0)) + 1.0
+				province["infrastructure"] = mini(100, int(province.get("infrastructure", 40)) + 8)
+			"barracks":
+				province["garrison"] = minf(150.0, float(province.get("garrison", 70.0)) + 15.0)
 			"market":
 				province["gold"] = float(province.get("gold", 1.0)) + 1.6
 				province["trade_value"] = float(province.get("trade_value", 0.0)) + 0.8
