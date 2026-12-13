@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dneblejjaaxyv"]
 
-[ext_resource type="Script" path="res://Scripts/main_menu.gd" id="1"]
-[ext_resource type="Script" path="res://Scripts/map_canvas.gd" id="2"]
+[ext_resource type="Script" uid="uid://dp647ny70cgy3" path="res://Scripts/main_menu.gd" id="1"]
+[ext_resource type="Script" uid="uid://c626m85yjarvb" path="res://Scripts/map_canvas.gd" id="2"]
 
-[node name="MainMenu" type="Control"]
+[node name="MainMenu" type="Control" unique_id=487454531]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -12,7 +12,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1")
 
-[node name="MenuMap" type="Control" parent="."]
+[node name="MenuMap" type="Control" parent="." unique_id=154788454]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -22,7 +22,7 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("2")
 
-[node name="Shade" type="ColorRect" parent="."]
+[node name="Shade" type="ColorRect" parent="." unique_id=916724630]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
