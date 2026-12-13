@@ -67,6 +67,11 @@ func _ready() -> void:
 		Historical4X.campaign_changed.connect(_refresh_current_page)
 	_load_cities()
 	_build_interface()
+	turn_speed = clampi(int(GameState.auto_turn_speed), 1, 5)
+	if speed_button != null:
+		speed_button.text = "x%d" % turn_speed
+	if turn_timer != null:
+		turn_timer.wait_time = 3.0 / float(turn_speed)
 	_refresh_header()
 	if not GameState.state_changed.is_connected(_show_campaign_outcome):
 		GameState.state_changed.connect(_show_campaign_outcome)
@@ -511,7 +516,11 @@ func _show_campaign_outcome() -> void:
 	var details := Historical4X.outcome_description()
 	details += "\n\nСТАТИСТИКА КАМПАНИИ"
 	details += "\nДата: %02d.%04d" % [int(GameState.campaign_state.get("month", 1)), int(GameState.campaign_state.get("year", 1936))]
-	details += "\nХодов: %d\nПровинций под контролем: %d\nАрмий: %d\nАктивных войн: %d" % [int(GameState.campaign_state.get("turn", 1)), owned, armies, wars]
+	var occupied := int(GameState.campaign_state.get("statistics", {}).get("occupied_provinces", 0))
+	var population := float(GameState.campaign_state.get("statistics", {}).get("population", GameState.campaign_state.get("population", 0.0)))
+	var prestige := int(GameState.campaign_state.get("prestige", 0))
+	var treasury := float(GameState.campaign_state.get("resources", {}).get("gold", 0.0))
+	details += "\nХодов: %d\nПровинций под контролем: %d\nОккупировано: %d\nНаселение: %.1f млн\nАрмий: %d\nАктивных войн: %d\nПрестиж: %d\nКазна: %.1f" % [int(GameState.campaign_state.get("turn", 1)), owned, occupied, population, armies, wars, prestige, treasury]
 	var dialog := AcceptDialog.new()
 	dialog.title = title_text
 	dialog.dialog_text = details
