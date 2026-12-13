@@ -216,7 +216,7 @@ func _build_historical_4x() -> void:
 		var casus_belli: Dictionary = relation.get("casus_belli", {})
 		var has_allied_partner := false
 		for ally_value in campaign.get("relations", []):
-			if typeof(ally_value) == TYPE_DICTIONARY and str(ally_value.get("id", "")) != target_id and (str(ally_value.get("status", "peace")) == "alliance" or bool(ally_value.get("alliance", false)):
+			if typeof(ally_value) == TYPE_DICTIONARY and str(ally_value.get("id", "")) != target_id and (str(ally_value.get("status", "peace")) == "alliance" or bool(ally_value.get("alliance", false))):
 				has_allied_partner = true
 				break
 		var justify_button := _button("ОБОСНОВАТЬ ВОЙНУ • 8 ОЧКОВ: " + relation_name)
