@@ -484,12 +484,12 @@ func _sync_player_world_state() -> void:
 		if country_id.is_empty():
 			continue
 		var foreign: Dictionary = world_states.get(country_id, {})
+		if foreign.is_empty():
+			foreign = {"id":country_id,"name":str(relation.get("name", country_id)),"map_name":str(relation.get("map_name", ""))}
 		var province_totals: Dictionary = campaign_state.get("country_totals", {}).get(country_id, {})
 		if not province_totals.is_empty():
 			foreign["population"] = roundi(float(province_totals.get("population", 0.0)) * 1000000.0)
 			foreign["income"] = float(province_totals.get("income", 0.0))
-		if foreign.is_empty():
-			foreign = {"id":country_id,"name":str(relation.get("name", country_id)),"map_name":str(relation.get("map_name", ""))}
 		var industry := float(relation.get("ai_industry", foreign.get("industry", 40.0)))
 		var treasury := float(relation.get("ai_treasury", foreign.get("treasury", 20.0)))
 		var unrest := float(relation.get("ai_unrest", 35.0))
