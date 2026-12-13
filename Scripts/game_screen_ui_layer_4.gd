@@ -95,16 +95,6 @@ func _build_research() -> void:
 			completed_text += technology_name
 	completed.add_child(_label(completed_text, 13, "#b8c8c6"))
 
-func _country_flag(country_code: String) -> String:
-	var code := country_code.to_upper()
-	if code.length() != 2:
-		return "⚑"
-	var first := code.unicode_at(0)
-	var second := code.unicode_at(1)
-	if first < 65 or first > 90 or second < 65 or second > 90:
-		return "⚑"
-	return String.chr(0x1F1E6 + first - 65) + String.chr(0x1F1E6 + second - 65)
-
 func _ensure_map_context_panel() -> void:
 	if map_context_panel != null and is_instance_valid(map_context_panel):
 		return
