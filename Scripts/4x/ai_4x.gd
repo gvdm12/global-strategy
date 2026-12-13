@@ -61,13 +61,23 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		if bool(relation.get("trade", false)):
 			income += float(relation.get("trade_income", 1.0))
 		var upkeep := float(nation_armies) * 0.9 + float(owned_count) * 0.18
+		var ai_debt := maxf(0.0, float(relation.get("ai_debt", 0.0)))
+		var ai_inflation := clampf(float(relation.get("ai_inflation", 0.0)), 0.0, 50.0)
 		if ai_laws.has("public_education") or ai_laws.has("research_grants"):
 			upkeep += 0.6
 		if ai_laws.has("welfare") or ai_laws.has("public_health"):
 			upkeep += 0.5
 		if ai_laws.has("industrial_subsidies"):
 			upkeep += 0.4
-		treasury = clampf(treasury + income - upkeep, 0.0, 500.0)
+		var ai_balance := income - upkeep
+		if ai_balance < 0.0:
+			ai_debt += absf(ai_balance)
+		else:
+			var debt_payment := minf(ai_debt, ai_balance * 0.5)
+			ai_debt -= debt_payment
+			ai_balance -= debt_payment
+		ai_inflation = clampf(ai_inflation + maxf(0.0, -ai_balance) * 0.012 - (0.04 if ai_balance > 0.0 else 0.0), 0.0, 50.0)
+		treasury = clampf(treasury + ai_balance, 0.0, 500.0)
 		var ai_food_consumption := 0.28 - (0.04 if ai_laws.has("food_rationing") else 0.0)
 		var food_stock := float(relation.get("ai_food", 35.0)) + food_output - population * ai_food_consumption
 		food_stock = clampf(food_stock, 0.0, 300.0)
@@ -395,6 +405,9 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 			power += 1.5
 			action += " • завершено исследование"
 		relation["ai_treasury"] = treasury
+		relation["ai_debt"] = ai_debt
+		relation["ai_inflation"] = ai_inflation
+		relation["ai_bankrupt"] = ai_debt > maxf(50.0, income * 12.0) and treasury <= 0.0
 		relation["ai_tax_rate"] = ai_tax_rate
 		relation["ai_active_laws"] = ai_laws
 		relation["ai_unrest"] = ai_unrest
@@ -853,7 +866,7 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 			elif str(relation.get("status", "peace")) == "war":
 				building_id = "fortification"
 			elif str(relation.get("personality", "cautious")) == "trader":
-				building_id = "factory"
+				building_id = "market"
 			var build_province := _best_build_province(provinces, nation_id, building_id)
 			var gold_cost := 24.0 if building_id == "farm" else (34.0 if building_id == "factory" else 28.0)
 			var build_reserve := 42.0 if difficulty == "hard" else (65.0 if difficulty == "easy" else 20.0)
@@ -1105,6 +1118,8 @@ static func _best_build_province(provinces: Array, owner: String, building_id: S
 			score += float(province.get("materials", 1.0)) * 2.0
 		elif building_id == "farm":
 			score += float(province.get("food", 1.0)) * 2.0
+		elif building_id == "market":
+			score += float(province.get("gold", 1.0)) * 1.5
 		if score > best_score:
 			best_score = score
 			best = province
@@ -1126,6 +1141,9 @@ static func _apply_ai_building(provinces: Array, province_id: String, building_i
 				province["materials"] = float(province.get("materials", 1.0)) + 0.6
 			"fortification":
 				province["fort_level"] = mini(5, int(province.get("fort_level", 0)) + 1)
+			"market":
+				province["gold"] = float(province.get("gold", 1.0)) + 1.6
+				province["trade_value"] = float(province.get("trade_value", 0.0)) + 0.8
 		provinces[index] = province
 		return
 
