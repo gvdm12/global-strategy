@@ -166,6 +166,24 @@ func _build_historical_4x() -> void:
 		elif str(relation.get("ai_government_form", "parliamentary")) == "authoritarian" and float(relation.get("ai_military_influence", 28.0)) >= 70.0:
 			diplomacy.add_child(_label("В стране усилилась роль военного руководства после политического кризиса.", 9, "#e5a078"))
 		var target_id := str(relation.get("id", ""))
+		var treaty_summary := ""
+		if bool(relation.get("trade", false)):
+			treaty_summary += "торговля"
+		if bool(relation.get("non_aggression", false)):
+			treaty_summary += (" • " if not treaty_summary.is_empty() else "") + "пакт о ненападении"
+		if bool(relation.get("alliance", false)) or str(relation.get("status", "peace")) == "alliance":
+			treaty_summary += (" • " if not treaty_summary.is_empty() else "") + "альянс"
+		if bool(relation.get("guaranteed", false)):
+			treaty_summary += (" • " if not treaty_summary.is_empty() else "") + "вы гарантируете независимость"
+		elif not str(relation.get("guaranteed_by", "")).is_empty():
+			treaty_summary += (" • " if not treaty_summary.is_empty() else "") + "ИИ гарантирует вашу независимость"
+		if bool(relation.get("military_access", false)):
+			treaty_summary += (" • " if not treaty_summary.is_empty() else "") + "свободный проход"
+		if str(relation.get("status", "peace")) == "vassal":
+			treaty_summary += (" • " if not treaty_summary.is_empty() else "") + "вассалитет"
+		if treaty_summary.is_empty():
+			treaty_summary = "нет активных соглашений"
+		diplomacy.add_child(_label("Соглашения: " + treaty_summary, 9, "#d9c58f"))
 		diplomacy.add_child(_label("Напряжённость: %d/100  •  Давление у границ: %d  •  Риск войны: %s" % [int(relation.get("tension", 0)), int(relation.get("border_pressure", 0)), "ВЫСОКИЙ" if bool(relation.get("war_risk", false)) else "низкий"], 9, "#e4c98c"))
 		if str(relation.get("status", "peace")) == "war":
 			var exhaustion: Dictionary = campaign.get("war_exhaustion", {})
