@@ -346,6 +346,36 @@ func _run() -> void:
 		_fail("Duplicate legacy construction state remains after migration")
 		return
 
+	var old_world_v1_save := {
+		"version": 6,
+		"campaign_state": {
+			"world_map_version": 1,
+			"player_id": "DE",
+			"player_name": "Germany",
+			"provinces": [
+				{"id":"DEU-01-001","name":"Old Berlin cell","owner":"DE","province_of":"DE","original_owner":"DE","center":[13.4,52.5],"population":12.0,"income":4.0,"gold":4.0,"buildings":[{"id":"factory"}]},
+				{"id":"DEU-01-002","name":"Old Munich cell","owner":"DE","province_of":"DE","original_owner":"DE","center":[11.5,48.8],"population":8.0,"income":2.0,"gold":2.0,"buildings":[]}
+			],
+			"armies": [{"id": 3, "owner": "DE", "location": "DEU-01-001", "destination": "DEU-01-002"}],
+			"construction_queue": [{"province_id":"DEU-01-002","building_id":"factory"}]
+		}
+	}
+	var migrated_world_v1: Dictionary = MIGRATOR.migrate(old_world_v1_save)
+	var migrated_world_state: Dictionary = migrated_world_v1.get("campaign_state", {})
+	if int(migrated_world_state.get("world_map_version", 0)) != 2:
+		_fail("Existing version-1 province saves were not migrated to admin-1 map version 2")
+		return
+	var migrated_world_armies: Array = migrated_world_state.get("armies", [])
+	if migrated_world_armies.is_empty() or not str(migrated_world_armies[0].get("location", "")).begins_with("DEU-ADM1-"):
+		_fail("Existing army locations were not remapped to Natural Earth admin-1 province IDs")
+		return
+	if str(migrated_world_armies[0].get("destination", "")) == "DEU-01-002":
+		_fail("Existing army destination retained an obsolete province ID")
+		return
+	if migrated_world_state.get("construction_queue", []).is_empty() or str(migrated_world_state["construction_queue"][0].get("province_id", "")) == "DEU-01-002":
+		_fail("Existing construction projects retained obsolete province IDs")
+		return
+
 	var legacy_only_save := {
 		"version": 2,
 		"current_turn": 7,
