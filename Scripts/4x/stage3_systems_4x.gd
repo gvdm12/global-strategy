@@ -231,8 +231,10 @@ static func justify_war(state: Dictionary, target_id: String, reason: String, pr
 		return false
 	var relations: Array = state.get("relations", [])
 	var relation: Dictionary = relations[relation_index]
+	var status := str(relation.get("status", "peace"))
+	var trust := int(relation.get("trust", relation.get("relation", 50)))
 	var existing_cb: Dictionary = relation.get("casus_belli", {})
-	if str(relation.get("status", "peace")) in ["war", "alliance", "vassal"] or not existing_cb.is_empty():
+	if status in ["war", "alliance", "vassal"] or not existing_cb.is_empty():
 		return false
 	if reason == "territorial_claim":
 		var claims: Array = relation.get("claims", [])
