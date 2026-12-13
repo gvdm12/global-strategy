@@ -131,7 +131,7 @@ func _build_historical_4x() -> void:
 			continue
 		var relation_name := str(relation.get("name", ""))
 		diplomacy.add_child(_label("%s  •  %s  •  доверие %d/100" % [relation_name, str(relation.get("status", "peace")), int(relation.get("trust", 50))], 10, "#c7d0c8"))
-		diplomacy.add_child(_label("ИИ: %s • казна %.1f • долг %.1f • инфляция %.1f%% • промышленность %.0f • армий %d" % [str(relation.get("ai_strategy", "balanced")), float(relation.get("ai_treasury", 0.0)), float(relation.get("ai_debt", 0.0)), float(relation.get("ai_inflation", 0.0)), float(relation.get("ai_industry", relation.get("power", 40.0))), int(relation.get("ai_armies", 0))], 9, "#aebfbd"))
+		diplomacy.add_child(_label("ИИ: %s • казна %.1f • долг %.1f • инфляция %.1f%% • людские резервы %.1f • промышленность %.0f • армий %d" % [str(relation.get("ai_strategy", "balanced")), float(relation.get("ai_treasury", 0.0)), float(relation.get("ai_debt", 0.0)), float(relation.get("ai_inflation", 0.0)), float(relation.get("ai_manpower", 0.0)), float(relation.get("ai_industry", relation.get("power", 40.0))), int(relation.get("ai_armies", 0))], 9, "#aebfbd"))
 		if bool(relation.get("ai_bankrupt", false)):
 			diplomacy.add_child(_label("Экономика ИИ: банкротство — ограничены возможности найма и строительства.", 9, "#e5a078"))
 		diplomacy.add_child(_label("Последнее решение ИИ: " + str(relation.get("ai_last_action", "нет данных")), 9, "#d9c58f"))
