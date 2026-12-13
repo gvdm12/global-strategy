@@ -540,5 +540,68 @@ func _run() -> void:
 	if int(ai_metrics.get("turns_simulated", 0)) < 60:
 		_fail("AI did not make a strategic decision every turn")
 		return
+	print("TEST: 60-turn simulations for 1914 and 2025 scenario rosters")
+	for scenario_case in [
+		{"id":"world_1914","profile":{"id":"DEU","iso3":"DEU","name":"German Empire","map_name":"Germany","capital":"Berlin","population":0,"area_km2":0}},
+		{"id":"world_2025","profile":{"id":"DE","iso3":"DEU","name":"Germany","map_name":"Germany","capital":"Berlin","population":83000000,"area_km2":357000}}
+	]:
+		GameState.pending_scenario_id = str(scenario_case["id"])
+		historical._load_data()
+		var scenario_data: Dictionary = historical.data.get("scenario", {})
+		for required_array in ["nations", "relations", "armies", "goals", "start_events"]:
+			if typeof(scenario_data.get(required_array, null)) != TYPE_ARRAY:
+				_fail("Scenario JSON normalization failed for %s: %s is not an array" % [str(scenario_case["id"]), required_array])
+				return
+		if typeof(scenario_data.get("leaders", null)) != TYPE_DICTIONARY or typeof(scenario_data.get("victory", null)) != TYPE_DICTIONARY:
+			_fail("Scenario JSON normalization failed for leaders/victory in " + str(scenario_case["id"]))
+			return
+		game_state.start_new_game(scenario_case["profile"], WorldMapData.country_profiles)
+		var scenario_sim: Dictionary = game_state.campaign_state.duplicate(true)
+		AI4X.initialize_world(scenario_sim)
+		var scenario_initial_owners: Dictionary = {}
+		for province_value in scenario_sim.get("provinces", []):
+			if typeof(province_value) == TYPE_DICTIONARY:
+				var owner := str(province_value.get("owner", ""))
+				if not owner.is_empty():
+					scenario_initial_owners[owner] = true
+		var scenario_countries_at_20: Dictionary = {}
+		for scenario_turn in range(60):
+			TurnManager4X.advance(scenario_sim, historical.data)
+			if scenario_turn == 19:
+				for province_value in scenario_sim.get("provinces", []):
+					if typeof(province_value) == TYPE_DICTIONARY:
+						var owner := str(province_value.get("owner", ""))
+						if not owner.is_empty():
+							scenario_countries_at_20[owner] = true
+			if typeof(scenario_sim.get("provinces", null)) != TYPE_ARRAY or typeof(scenario_sim.get("relations", null)) != TYPE_ARRAY or typeof(scenario_sim.get("armies", null)) != TYPE_ARRAY:
+				_fail("World simulation corrupted campaign collections in " + str(scenario_case["id"]))
+				return
+		var scenario_final_owners: Dictionary = {}
+		var scenario_owner_counts: Dictionary = {}
+		var scenario_total_provinces := 0
+		var scenario_largest_country := 0
+		for province_value in scenario_sim.get("provinces", []):
+			if typeof(province_value) != TYPE_DICTIONARY:
+				continue
+			var owner := str(province_value.get("owner", ""))
+			if owner.is_empty():
+				continue
+			scenario_final_owners[owner] = true
+			scenario_owner_counts[owner] = int(scenario_owner_counts.get(owner, 0)) + 1
+			scenario_total_provinces += 1
+		for owner_value in scenario_owner_counts.keys():
+			scenario_largest_country = maxi(scenario_largest_country, int(scenario_owner_counts[owner_value]))
+		if int(scenario_sim.get("turn", 0)) < 61 or int(scenario_sim.get("ai_metrics", {}).get("turns_simulated", 0)) < 60:
+			_fail("60 turns did not complete for " + str(scenario_case["id"]))
+			return
+		if scenario_countries_at_20.size() < mini(5, scenario_initial_owners.size()):
+			_fail("The world collapsed before turn 20 in " + str(scenario_case["id"]))
+			return
+		if scenario_total_provinces > 0 and float(scenario_largest_country) / float(scenario_total_provinces) > 0.70:
+			_fail("One country absorbed too much of the world in " + str(scenario_case["id"]))
+			return
+		print("SCENARIO 60-TURN SUMMARY: %s countries=%d->%d wars=%d" % [str(scenario_case["id"]), scenario_initial_owners.size(), scenario_final_owners.size(), int(scenario_sim.get("ai_metrics", {}).get("wars_started", 0))])
+	GameState.pending_scenario_id = "world_1936"
+	historical._load_data()
 	print("HEADLESS CAMPAIGN TESTS: PASS")
 	get_tree().quit(0)
