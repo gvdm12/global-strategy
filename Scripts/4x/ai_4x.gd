@@ -80,32 +80,53 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 		if not peace_offer.is_empty() and str(peace_offer.get("from", "")) == player_id and status == "war":
 			var occupied_count_for_peace := player_occupied_count
 			var war_age := turn - int(relation.get("war_started_turn", turn))
-			if occupied_count_for_peace > 0 or war_age >= 4:
-				var requested_provinces: Array = peace_offer.get("province_ids", [])
-				for province_index in range(provinces.size()):
-					if typeof(provinces[province_index]) != TYPE_DICTIONARY:
-						continue
-					var peace_province: Dictionary = provinces[province_index]
-					if str(peace_province.get("id", "")) in requested_provinces and str(peace_province.get("owner", "")) == nation_id and str(peace_province.get("occupied_by", "")) == player_id:
-						peace_province["owner"] = player_id
-						peace_province["occupied_by"] = ""
-						provinces[province_index] = peace_province
+			var requested_provinces: Array = peace_offer.get("province_ids", [])
+			var settlement := str(peace_offer.get("settlement", "annexation"))
+			var war_score := float(relation.get("war_score", 0.0))
+			var exhaustion: Dictionary = state.get("war_exhaustion", {})
+			var ai_exhaustion := float(exhaustion.get(nation_id, 0.0))
+			var annex_cost := 12.0 + float(requested_provinces.size()) * 8.0
+			var accepts_offer := false
+			if settlement == "vassal":
+				accepts_offer = (player_power >= power * 1.35 and war_score >= 25.0) or (war_score >= 55.0 and ai_exhaustion >= 45.0)
+			elif settlement == "contribution":
+				accepts_offer = war_score >= 12.0 or (war_age >= 5 and ai_exhaustion >= 35.0)
+			else:
+				accepts_offer = requested_provinces.size() <= 3 and (war_score >= annex_cost or (war_age >= 4 + requested_provinces.size() and ai_exhaustion >= 35.0))
+			if accepts_offer:
+				var transferred := 0
+				if settlement == "annexation":
+					for province_index in range(provinces.size()):
+						if typeof(provinces[province_index]) != TYPE_DICTIONARY:
+							continue
+						var peace_province: Dictionary = provinces[province_index]
+						if str(peace_province.get("id", "")) in requested_provinces and str(peace_province.get("owner", "")) == nation_id and str(peace_province.get("occupied_by", "")) == player_id:
+							peace_province["owner"] = player_id
+							peace_province["occupied_by"] = ""
+							provinces[province_index] = peace_province
+							transferred += 1
+				elif settlement == "vassal":
+					relation["status"] = "vassal"
+					relation["vassal_of"] = player_id
+					relation["monthly_tribute"] = maxf(1.0, power * 0.025)
 				var player_resources: Dictionary = state.get("resources", {})
 				player_resources["gold"] = float(player_resources.get("gold", 0.0)) + float(peace_offer.get("reparations", 0.0))
 				state["resources"] = player_resources
-				relation["status"] = "peace"
+				if settlement != "vassal":
+					relation["status"] = "peace"
 				relation["peace_offer"] = {}
+				relation["war_score"] = 0.0
 				relation["trust"] = maxi(0, trust - 3)
-				status = "peace"
-				action = "Приняты условия мирного договора"
+				status = str(relation.get("status", "peace"))
+				action = "Приняты условия мирной конференции: %s" % settlement
 				var news: Array = state.get("world_news", [])
-				news.push_front({"turn":turn,"year":year,"month":int(state.get("month", 1)),"category":"diplomacy","headline":"Мирный договор подписан","body":"Государство %s приняло предложенные условия мира." % str(relation.get("name", nation_id))})
+				news.push_front({"turn":turn,"year":year,"month":int(state.get("month", 1)),"category":"diplomacy","headline":"Мирная конференция завершена","body":"Государство %s приняло условия: %s. Передано провинций: %d." % [str(relation.get("name", nation_id)), settlement, transferred]})
 				state["world_news"] = news
 			elif turn - int(peace_offer.get("offered_turn", turn)) >= 3:
 				relation["peace_offer"] = {}
-				action = "Отклонено предложение о мире"
+				action = "Отклонено предложение мирной конференции"
 				var news: Array = state.get("world_news", [])
-				news.push_front({"turn":turn,"year":year,"month":int(state.get("month", 1)),"category":"diplomacy","headline":"Мирные переговоры сорваны","body":"Государство %s отклонило предложение о мире." % str(relation.get("name", nation_id))})
+				news.push_front({"turn":turn,"year":year,"month":int(state.get("month", 1)),"category":"diplomacy","headline":"Мирные переговоры сорваны","body":"Государство %s отклонило предложенные условия." % str(relation.get("name", nation_id))})
 				state["world_news"] = news
 		if personality == "aggressor" and status == "peace":
 			# War declarations are handled by the bilateral planner after evaluating borders and coalitions.
