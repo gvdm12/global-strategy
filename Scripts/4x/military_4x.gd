@@ -34,6 +34,8 @@ static func initialize_armies(state: Dictionary) -> void:
 	state["army_count"] = armies.size()
 
 static func process_month(state: Dictionary, data: Dictionary) -> void:
+	_process_manpower_recovery(state)
+	_process_war_exhaustion(state)
 	var armies: Array = state.get("armies", [])
 	var province_index: Dictionary = {}
 	for province_value in state.get("provinces", []):
@@ -115,12 +117,24 @@ static func _resolve_province_battle(state: Dictionary, army: Dictionary, target
 	var attacker := {
 		"attack":float(unit.get("attack", 12.0)) * (1.0 + float(technology_modifiers.get("military_attack", 0.0)) + attacker_quality),
 		"strength":float(army.get("strength", 100.0)),
-		"morale":float(army.get("morale", 60))
+		"morale":float(army.get("morale", 60)),
+		"terrain":str(target.get("terrain", "plains"))
 	}
+	var terrain := str(target.get("terrain", target.get("terrain_type", "plains"))).to_lower()
+	var terrain_defense := 1.0
+	match terrain:
+		"mountain", "mountains": terrain_defense = 1.55
+		"hills": terrain_defense = 1.22
+		"forest", "woods": terrain_defense = 1.18
+		"urban", "city": terrain_defense = 1.28
+		"marsh", "swamp": terrain_defense = 1.15
+		"river": terrain_defense = 1.2
 	var defender := {
-		"defense":(10.0 + float(target.get("fort_level", 0)) * 4.0) * (1.0 + float(technology_modifiers.get("military_defense", 0.0)) + defender_quality),
+		"defense":(10.0 + float(target.get("fort_level", 0)) * 4.0) * terrain_defense * (1.0 + float(technology_modifiers.get("military_defense", 0.0)) + defender_quality),
 		"strength":float(target.get("garrison", 70.0)),
-		"morale":65
+		"morale":float(target.get("garrison_morale", 65.0)),
+		"terrain":terrain,
+		"fort_level":int(target.get("fort_level", 0))
 	}
 	var battle := resolve_battle(attacker, defender)
 	army["strength"] = maxf(0.0, float(army.get("strength", 100.0)) * (1.0 - float(battle.get("attacker_losses", 0.1))))
@@ -192,6 +206,41 @@ static func _process_sieges(state: Dictionary, data: Dictionary) -> void:
 			remaining.append(siege)
 	state["armies"] = armies
 	state["sieges"] = remaining
+
+
+static func _process_manpower_recovery(state: Dictionary) -> void:
+	var player_id := str(state.get("player_id", ""))
+	var owned := 0
+	var population := 0.0
+	for province_value in state.get("provinces", []):
+		if typeof(province_value) != TYPE_DICTIONARY:
+			continue
+		var province: Dictionary = province_value
+		if str(province.get("owner", "")) == player_id and str(province.get("occupied_by", "")) in ["", player_id]:
+			owned += 1
+			population += maxf(0.0, float(province.get("population", 0.0)))
+	var capacity := maxf(10.0, population * 8.0 + float(owned) * 2.0)
+	var recovery := 0.5 + float(owned) * 0.12
+	state["manpower_capacity"] = capacity
+	state["manpower"] = minf(capacity, float(state.get("manpower", capacity * 0.45)) + recovery)
+
+static func _process_war_exhaustion(state: Dictionary) -> void:
+	var exhaustion: Dictionary = state.get("war_exhaustion", {})
+	var player_id := str(state.get("player_id", ""))
+	var at_war: Dictionary = {}
+	for relation_value in state.get("relations", []):
+		if typeof(relation_value) != TYPE_DICTIONARY:
+			continue
+		var relation: Dictionary = relation_value
+		if str(relation.get("status", "peace")) == "war":
+			at_war[player_id] = true
+			at_war[str(relation.get("id", ""))] = true
+	for owner_value in exhaustion.keys():
+		var owner := str(owner_value)
+		exhaustion[owner] = clampf(float(exhaustion[owner]) + (0.65 if at_war.has(owner) else -0.35), 0.0, 100.0)
+	for owner in at_war.keys():
+		exhaustion[owner] = clampf(float(exhaustion.get(owner, 0.0)) + 0.65, 0.0, 100.0)
+	state["war_exhaustion"] = exhaustion
 
 static func _has_active_siege(state: Dictionary, province_id: String) -> bool:
 	for siege_value in state.get("sieges", []):
@@ -372,12 +421,15 @@ static func recruit(state: Dictionary, unit: Dictionary, province_id: String = "
 		return false
 	var cost := float(unit.get("cost", 20.0))
 	var materials := float(unit.get("materials", 5.0))
+	var manpower_cost := float(unit.get("manpower", unit.get("manpower_cost", 2.0)))
 	var resources: Dictionary = state.get("resources", {})
-	if float(resources.get("gold", 0.0)) < cost or float(resources.get("materials", 0.0)) < materials:
+	var manpower := float(state.get("manpower", 100.0))
+	if float(resources.get("gold", 0.0)) < cost or float(resources.get("materials", 0.0)) < materials or manpower < manpower_cost:
 		return false
 	resources["gold"] = float(resources.get("gold", 0.0)) - cost
 	resources["materials"] = float(resources.get("materials", 0.0)) - materials
 	state["resources"] = resources
+	state["manpower"] = manpower - manpower_cost
 	var armies: Array = state.get("armies", [])
 	armies.append({"id":int(state.get("next_army_id", 1)),"unit_id":str(unit.get("id", "")),"name":str(unit.get("name", "Отряд")),"owner":player_id,"strength":100.0,"morale":70,"supplied":true,"location":chosen_id,"destination":"","movement_progress":0})
 	state["next_army_id"] = int(state.get("next_army_id", 1)) + 1
@@ -438,8 +490,11 @@ static func disband(state: Dictionary, army_id: int) -> bool:
 	return false
 
 static func resolve_battle(attacker: Dictionary, defender: Dictionary) -> Dictionary:
-	var attack_power := float(attacker.get("attack", 10.0)) * float(attacker.get("strength", 100.0)) * (1.0 + float(attacker.get("morale", 50)) / 100.0)
-	var defense_power := float(defender.get("defense", 10.0)) * float(defender.get("strength", 100.0)) * (1.0 + float(defender.get("morale", 50)) / 100.0)
+	var attack_morale := clampf(float(attacker.get("morale", 50)), 0.0, 100.0)
+	var defense_morale := clampf(float(defender.get("morale", 50)), 0.0, 100.0)
+	var attack_power := float(attacker.get("attack", 10.0)) * float(attacker.get("strength", 100.0)) * (0.5 + attack_morale / 100.0)
+	var defense_power := float(defender.get("defense", 10.0)) * float(defender.get("strength", 100.0)) * (0.5 + defense_morale / 100.0)
+	defense_power *= 1.0 + float(defender.get("fort_level", 0)) * 0.08
 	var winner := "attacker" if attack_power >= defense_power else "defender"
 	var ratio := minf(1.0, minf(attack_power, defense_power) / maxf(1.0, maxf(attack_power, defense_power)))
 	var minor_losses := 0.05 + ratio * 0.12
