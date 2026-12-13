@@ -124,6 +124,13 @@ static func process_month(state: Dictionary, _data: Dictionary) -> void:
 					relation["status"] = "vassal"
 					relation["vassal_of"] = player_id
 					relation["monthly_tribute"] = maxf(1.0, power * 0.025)
+				for province_index in range(provinces.size()):
+					if typeof(provinces[province_index]) != TYPE_DICTIONARY:
+						continue
+					var occupied_province: Dictionary = provinces[province_index]
+					if str(occupied_province.get("owner", "")) == nation_id and str(occupied_province.get("occupied_by", "")) == player_id:
+						occupied_province["occupied_by"] = ""
+						provinces[province_index] = occupied_province
 				var player_resources: Dictionary = state.get("resources", {})
 				var requested_reparations := clampf(float(peace_offer.get("reparations", 0.0)), 0.0, 25.0)
 				var paid_reparations := minf(requested_reparations, float(relation.get("ai_treasury", 0.0)))
