@@ -90,6 +90,98 @@ func _build_research() -> void:
 			completed_text += technology_name
 	completed.add_child(_label(completed_text, 13, "#b8c8c6"))
 
+var map_context_panel: PanelContainer
+var map_context_body: VBoxContainer
+var map_context_title: Label
+
+func _ensure_map_context_panel() -> void:
+	if map_context_panel != null and is_instance_valid(map_context_panel):
+		return
+	map_context_panel = PanelContainer.new()
+	map_context_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	map_context_panel.offset_left = -300
+	map_context_panel.offset_top = -230
+	map_context_panel.offset_right = -12
+	map_context_panel.offset_bottom = -68
+	map_context_panel.custom_minimum_size = Vector2(288, 0)
+	map_context_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_apply_panel_style(map_context_panel, "#202f34", "#c1a36b")
+	add_child(map_context_panel)
+	map_context_body = VBoxContainer.new()
+	map_context_body.add_theme_constant_override("separation", 5)
+	map_context_panel.add_child(map_context_body)
+	map_context_title = _label("ВЫБРАНО", 12, "#e8d5a5")
+	map_context_body.add_child(map_context_title)
+	var close := _button("✕")
+	close.custom_minimum_size = Vector2(26, 24)
+	close.pressed.connect(func(): map_context_panel.hide())
+	var close_row := HBoxContainer.new()
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	close_row.add_child(spacer)
+	close_row.add_child(close)
+	map_context_body.add_child(close_row)
+
+func _clear_map_context_actions() -> void:
+	_ensure_map_context_panel()
+	for child in map_context_body.get_children():
+		if child != map_context_title and child.get_parent() == map_context_body:
+			map_context_body.remove_child(child)
+			child.queue_free()
+
+func _add_map_context_action(caption: String, page: String, tip: String) -> void:
+	var action := _button(caption)
+	action.custom_minimum_size.y = 32
+	action.tooltip_text = tip
+	action.pressed.connect(func():
+		map_context_panel.hide()
+		_show_page(page)
+	)
+	map_context_body.add_child(action)
+
+func _on_campaign_country_selected(country_name: String) -> void:
+	var own_country := str(GameState.country_profile.get("map_name", GameState.country_state.country_name))
+	_ensure_map_context_panel()
+	_clear_map_context_actions()
+	map_context_title.text = country_name.to_upper()
+	if country_name == own_country:
+		map_context_title.text = "ВАШЕ ГОСУДАРСТВО"
+		_add_map_context_action("Обзор страны", "Обзор", "Показатели и состояние вашего государства")
+		_add_map_context_action("Экономика и торговля", "Экономика", "Бюджет, торговля и хозяйственные решения")
+		_add_map_context_action("Армия и укрепления", "Армия", "Военные соединения и управление армией")
+	else:
+		selected_diplomacy_id = ""
+		for relation in GameState.relations:
+			if str(relation.get("map_name", "")) == country_name:
+				selected_diplomacy_id = str(relation.get("id", ""))
+				break
+		_add_map_context_action("Дипломатия", "Дипломатия", "Отношения, соглашения и дипломатические действия")
+		_add_map_context_action("Торговля", "Дипломатия", "Открыть торговые соглашения и пошлины")
+		_add_map_context_action("Война и мир", "Дипломатия", "Военные отношения, конфликты и мирные предложения")
+	map_context_panel.show()
+
+func _on_region_selected(region_id: String, region_name: String) -> void:
+	if not GameState.region_states.has(region_id):
+		return
+	selected_region_id = region_id
+	_ensure_map_context_panel()
+	_clear_map_context_actions()
+	map_context_title.text = region_name.to_upper()
+	_add_map_context_action("Построить", "Регионы", "Открыть строительство в выбранной провинции")
+	_add_map_context_action("Нанять", "Армия", "Открыть формирование военных соединений")
+	_add_map_context_action("Улучшить форт", "Регионы", "Открыть региональные улучшения и оборонительные сооружения")
+	map_context_panel.show()
+
+func _on_historical_province_selected(province_id: String, province_name: String) -> void:
+	selected_historical_province_id = province_id
+	_ensure_map_context_panel()
+	_clear_map_context_actions()
+	map_context_title.text = province_name.to_upper()
+	_add_map_context_action("Построить", "Историческая 4X", "Строительство в выбранной провинции")
+	_add_map_context_action("Нанять", "Армия", "Формирование армии")
+	_add_map_context_action("Улучшить форт", "Историческая 4X", "Оборонительные улучшения провинции")
+	map_context_panel.show()
+
 func _refresh_current_page() -> void:
 	_refresh_header()
 	_refresh_log()
@@ -109,8 +201,21 @@ func _refresh_header() -> void:
 	var campaign: Dictionary = GameState.campaign_state
 	var resources: Dictionary = campaign.get("resources", {})
 	var economy: Dictionary = campaign.get("last_economy", {})
-	var population := float(campaign.get("population", 0.0))
-	top_stats.text = "КАЗНА %.1f   •   БАЛАНС %+.1f   •   НАСЕЛЕНИЕ %.1f млн" % [float(resources.get("gold", 0.0)), float(economy.get("balance", 0.0)), population]
+	var gold := float(resources.get("gold", GameState.country_state.treasury if GameState.country_state != null else 0.0))
+	var income := float(economy.get("income", economy.get("monthly_income", economy.get("balance", 0.0))))
+	var diplomacy := int(campaign.get("diplomacy_points", GameState.country_profile.get("diplomacy_points", 0)))
+	var stability := int(campaign.get("stability", GameState.country_profile.get("gameplay", {}).get("stability", 50)))
+	var prestige := int(campaign.get("prestige", 0))
+	if Historical4X.initialized:
+		var historic: Dictionary = Historical4X.state
+		var historic_resources: Dictionary = historic.get("resources", {})
+		gold = float(historic_resources.get("gold", gold))
+		income = float(historic.get("last_economy", {}).get("income", income))
+		diplomacy = int(historic.get("diplomacy_points", diplomacy))
+		stability = int(historic.get("stability", stability))
+		prestige = int(historic.get("prestige", prestige))
+	top_stats.text = "¤ %.1f  •  +%.1f/мес.  •  ✧ %d  •  ◆ %d  •  ★ %d" % [gold, income, diplomacy, stability, prestige]
+	top_stats.tooltip_text = "Казна: %.1f млн игровых единиц\nДоход за месяц: %.1f\nОчки дипломатии: %d\nСтабильность: %d/100\nОчки престижа: %d" % [gold, income, diplomacy, stability, prestige]
 
 func _refresh_log() -> void:
 	if log_body == null:
@@ -159,6 +264,8 @@ func _label(text_value: String, font_size: int, color_value: String) -> Label:
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", Color(color_value))
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if text_value.find("0") >= 0 or text_value.find("1") >= 0 or text_value.find("2") >= 0 or text_value.find("3") >= 0 or text_value.find("4") >= 0 or text_value.find("5") >= 0 or text_value.find("6") >= 0 or text_value.find("7") >= 0 or text_value.find("8") >= 0 or text_value.find("9") >= 0:
+		label.tooltip_text = text_value
 	return label
 
 func _button(text_value: String) -> Button:
