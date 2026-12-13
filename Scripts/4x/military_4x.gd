@@ -147,6 +147,7 @@ static func _resolve_province_battle(state: Dictionary, army: Dictionary, target
 		target["garrison"] = 0.0)
 		army["location"] = destination
 		army["destination"] = ""
+		_record_war_result(state, army_owner, str(target.get("owner", "")), 10.0, 3.0)
 		if army_owner == str(state.get("player_id", "")):
 			state["prestige"] = int(state.get("prestige", 0)) + 3
 			state["last_military_report"] = "Захвачена провинция: %s." % str(target.get("name", destination))
@@ -157,6 +158,24 @@ static func _resolve_province_battle(state: Dictionary, army: Dictionary, target
 		state["last_military_report"] = "Атака на провинцию %s отбита." % str(target.get("name", destination))
 	army["movement_progress"] = 0
 	_write_province(state, target)
+
+static func _record_war_result(state: Dictionary, attacker_owner: String, defender_owner: String, score_gain: float, exhaustion_gain: float) -> void:
+	var relations: Array = state.get("relations", [])
+	for index in range(relations.size()):
+		if typeof(relations[index]) != TYPE_DICTIONARY:
+			continue
+		var relation: Dictionary = relations[index]
+		if str(relation.get("id", "")) == defender_owner and attacker_owner == str(state.get("player_id", "")):
+			relation["war_score"] = float(relation.get("war_score", 0.0)) + score_gain
+			relations[index] = relation
+		elif str(relation.get("id", "")) == attacker_owner and defender_owner == str(state.get("player_id", "")):
+			relation["war_score"] = float(relation.get("war_score", 0.0)) - score_gain
+			relations[index] = relation
+	state["relations"] = relations
+	var exhaustion: Dictionary = state.get("war_exhaustion", {})
+	exhaustion[attacker_owner] = clampf(float(exhaustion.get(attacker_owner, 0.0)) + exhaustion_gain, 0.0, 100.0)
+	exhaustion[defender_owner] = clampf(float(exhaustion.get(defender_owner, 0.0)) + exhaustion_gain * 1.15, 0.0, 100.0)
+	state["war_exhaustion"] = exhaustion
 
 static func _process_sieges(state: Dictionary, data: Dictionary) -> void:
 	var sieges: Array = state.get("sieges", [])
