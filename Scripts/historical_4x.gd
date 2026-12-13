@@ -683,7 +683,7 @@ func movement_targets(army_id: int) -> Array:
 			var owner := str(province_value.get("owner", ""))
 			var allowed := owner == str(state.get("player_id", ""))
 			for relation in state.get("relations", []):
-				if str(relation.get("id", "")) == owner and str(relation.get("status", "peace")) == "war":
+				if str(relation.get("id", "")) == owner and (str(relation.get("status", "peace")) == "war" or bool(relation.get("military_access", false))):
 					allowed = true
 			if allowed:
 				result.append(province_value)
