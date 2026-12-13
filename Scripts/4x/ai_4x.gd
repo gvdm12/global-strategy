@@ -919,7 +919,13 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 			relation["trade"] = bool(pair.get("trade", relation.get("trade", false)))
 			relation["non_aggression"] = bool(pair.get("non_aggression", relation.get("non_aggression", false)))
 			relation["alliance"] = bool(pair.get("alliance", relation.get("alliance", false)))
-			relation["guaranteed"] = bool(pair.get("guaranteed", relation.get("guaranteed", false)))
+			var pair_guarantor := str(pair.get("guarantee_from", ""))
+			if bool(pair.get("guaranteed", false)) and pair_guarantor == player_id:
+				relation["guaranteed"] = true
+				relation["guarantee_from"] = player_id
+				relation.erase("guaranteed_by")
+			elif bool(pair.get("guaranteed", false)) and pair_guarantor == other:
+				relation["guaranteed_by"] = other
 			relation["military_access"] = bool(pair.get("military_access", relation.get("military_access", false)))
 			break
 		# AI construction queue: economy chooses food, industry or border defense according to conditions.
@@ -1131,6 +1137,20 @@ static func _join_allied_wars(pairs: Array, attacker: String, defender: String, 
 				attacker_allies.append(subordinate)
 			elif overlord == defender:
 				defender_allies.append(subordinate)
+		elif bool(pair.get("guaranteed", false)):
+			var guarantor := str(pair.get("guarantee_from", ""))
+			var protected := pair_a if guarantor == pair_b else pair_b
+			if protected == defender and not guarantor.is_empty() and guarantor != attacker:
+				defender_allies.append(guarantor)
+				var guarantee_pair_exists := false
+				for candidate_value in pairs:
+					if typeof(candidate_value) == TYPE_DICTIONARY and _pair_key(str(candidate_value.get("a", "")), str(candidate_value.get("b", ""))) == _pair_key(guarantor, attacker):
+						guarantee_pair_exists = true
+						break
+				if not guarantee_pair_exists:
+					var guarantee_a := guarantor if guarantor < attacker else attacker
+					var guarantee_b := attacker if guarantor < attacker else guarantor
+					pairs.append({"a":guarantee_a,"b":guarantee_b,"status":"peace","trust":35,"tension":65,"trade":false,"non_aggression":false,"alliance":false})
 	for index in range(pairs.size()):
 		if typeof(pairs[index]) != TYPE_DICTIONARY:
 			continue
