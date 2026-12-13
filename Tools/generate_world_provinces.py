@@ -114,6 +114,7 @@ def main() -> None:
         } for i, ring in enumerate(rings)]
 
     output: list[dict[str, Any]] = []
+    records_by_iso2: dict[str, list[dict[str, Any]]] = {}
     for iso3 in sorted(by_country):
         profile = profiles[iso3]
         regions = by_country[iso3]
@@ -166,7 +167,25 @@ def main() -> None:
                 key=lambda j: (records[i]["center"][0]-records[j]["center"][0])**2 +
                               (records[i]["center"][1]-records[j]["center"][1])**2)[:2]
             record["neighbors"] = [records[j]["id"] for j in nearest]
+        records_by_iso2[iso2] = records
         output.extend(records)
+
+    # Preserve playable cross-border movement using the profile neighbor catalog.
+    profiles_by_iso2 = {str(p.get("id","")): p for p in profiles.values()}
+    for iso2, left in records_by_iso2.items():
+        profile = profiles_by_iso2.get(iso2, {})
+        for neighbor_iso2 in profile.get("neighbors", []):
+            neighbor_iso2 = str(neighbor_iso2)
+            right = records_by_iso2.get(neighbor_iso2, [])
+            if not right or iso2 >= neighbor_iso2:
+                continue
+            pairs = sorted(
+                ((math.dist(a["center"], b["center"]), a, b) for a in left for b in right),
+                key=lambda item: item[0]
+            )
+            for _, a, b in pairs[:2]:
+                if b["id"] not in a["neighbors"]: a["neighbors"].append(b["id"])
+                if a["id"] not in b["neighbors"]: b["neighbors"].append(a["id"])
 
     if not output:
         raise SystemExit("No province data generated; check Natural Earth source and country catalog.")
@@ -178,6 +197,25 @@ def main() -> None:
         "provinces": output
     }, ensure_ascii=False, separators=(",",":")), encoding="utf-8")
     print(f"Generated {len(output)} named administrative provinces -> {args.output}")
+
+    # Keep the 1936 ownership overlay in sync with generated province IDs.
+    # Scenario countries receive their scenario IDs; all other territories
+    # retain their ISO-2 owner and are displayed as unknown unless scenario data exists.
+    scenario_path = ROOT / "Data" / "4x" / "scenario_1936.json"
+    if scenario_path.exists():
+        scenario = json.loads(scenario_path.read_text(encoding="utf-8"))
+        roster = {str(n.get("province_owner_id","")): str(n.get("id",""))
+                  for n in scenario.get("nations", []) if n.get("province_owner_id")}
+        owners = {p["id"]: roster.get(str(p.get("owner","")), str(p.get("owner","")))
+                  for p in output if p.get("owner")}
+        owner_path = ROOT / "Data" / "4x" / "province_owners_1936.json"
+        owner_path.write_text(json.dumps({
+            "scenario_id": "world_1936",
+            "source": "scenario_1936.json roster joined to Natural Earth admin-1 owner codes",
+            "source_status": "territory_proxy; historical claims not present are unknown",
+            "matched_provinces": len(owners), "owners": owners
+        }, ensure_ascii=False, separators=(",",":")), encoding="utf-8")
+        print(f"Updated 1936 ownership overlay: {len(owners)} provinces")
 
 if __name__ == "__main__":
     main()

@@ -7,3 +7,8 @@ World-GeoJSON documents coverage, source and per-country licensing in its index 
 ## Current leaders
 
 `current_leaders.json` is a dated snapshot (2026-12-08) for 28 tracked countries from https://github.com/open-data-archive/world-leaders-current . It is not a complete world register. Countries not in the file are shown as “нет данных” rather than receiving invented leaders. The source project is CC BY-SA 4.0. Review and refresh this snapshot when updating the game.
+
+
+## Natural Earth administrative provinces
+
+The offline province generator downloads the Natural Earth 1:10m Admin-1 states/provinces GeoJSON from the Natural Earth Vector project into `Tools/ne_10m_admin_1_states_provinces.geojson`. Natural Earth vector data is public domain (see the Natural Earth Terms of Use). The downloaded source is used only by the developer-side generator; the game reads the generated `Data/world_provinces.json` and makes no network requests.
