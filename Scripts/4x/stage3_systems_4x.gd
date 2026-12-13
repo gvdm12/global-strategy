@@ -250,6 +250,7 @@ static func declare_war(state: Dictionary, target_id: String) -> bool:
 	if relation_index >= 0:
 		relation = relations[relation_index]
 		relation["war_reason"] = str(cb.get("reason", "diplomatic dispute"))
+		relation["war_goal"] = {"type":str(cb.get("reason", "territorial_claim")), "province_id":str(cb.get("province_id", ""))}
 		relation["casus_belli"] = {}
 		relations[relation_index] = relation
 		state["relations"] = relations
