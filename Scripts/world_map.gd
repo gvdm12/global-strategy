@@ -200,10 +200,10 @@ func _build_interface() -> void:
 
 func _create_country_info_panel() -> void:
 	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	panel.offset_left = 16
-	panel.offset_top = 92
-	panel.offset_right = 370
+	panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	panel.offset_left = -370
+	panel.offset_top = 84
+	panel.offset_right = -16
 	panel.offset_bottom = -58
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	UI.apply_panel(panel, "dark")
@@ -274,7 +274,7 @@ func _create_map_controls() -> void:
 
 func _on_country_selected(country_name: String) -> void:
 	var profile: Dictionary = profile_by_map_name.get(country_name, {})
-	selected_country_label.text = country_name.to_upper()
+	selected_country_label.text = _country_flag(str(profile.get("id", ""))) + "  " + country_name.to_upper()
 	if profile.is_empty():
 		selected_country_profile = {}
 		start_game_button.disabled = true
@@ -354,7 +354,11 @@ func _on_country_selected(country_name: String) -> void:
 	result += "\n\nСТАРТОВЫЕ ИГРОВЫЕ ПОКАЗАТЕЛИ"
 	result += "\nСтабильность: %d/100\nРазвитие: %d/100\nПромышленность: %d/100\nСельское хозяйство: %d/100\nИнфраструктура: %d/100" % [state.stability, state.development, state.industry, state.agriculture, state.infrastructure]
 	result += "\n\nСтартовая казна: " + _format_integer(roundi(state.treasury)) + " млн игровых единиц"
-	country_info_label.text = result
+	var leader_name := str(profile.get("leader", profile.get("head_of_state", "нет проверенных данных")))
+	var army_value = profile.get("army", profile.get("military_strength", null))
+	var army_text := "нет проверенных данных" if army_value == null else str(army_value)
+	result += "\n\nРУКОВОДСТВО И АРМИЯ\nЛидер: %s\nАрмия: %s\nСложность: выберешь перед стартом"
+	country_info_label.text = result % [leader_name, army_text]
 
 func _start_game() -> void:
 	if selected_country_profile.is_empty():
@@ -390,6 +394,16 @@ func _start_game() -> void:
 	)
 	add_child(dialog)
 	dialog.popup_centered(Vector2i(520, 260))
+
+func _country_flag(country_code: String) -> String:
+	var code := country_code.to_upper()
+	if code.length() != 2:
+		return "⚑"
+	var first := code.unicode_at(0)
+	var second := code.unicode_at(1)
+	if first < 65 or first > 90 or second < 65 or second > 90:
+		return "⚑"
+	return String.chr(0x1F1E6 + first - 65) + String.chr(0x1F1E6 + second - 65)
 
 func _role_name(role: String) -> String:
 	match role:
