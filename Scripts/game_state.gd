@@ -7,10 +7,12 @@ const COUNTRY_STATE_MODEL = preload("res://Scripts/country_state.gd")
 const SAVE_MIGRATOR = preload("res://Scripts/save_migrator.gd")
 const LEADERS_PATH := "res://Data/current_leaders.json"
 const SAVE_PATH := "user://global_strategy_save.json"
+const SETTINGS_PATH := "user://world_dominion_settings.cfg"
 
 var pending_scenario_id: String = "world_1936"
 var pending_difficulty: String = "normal"
 var pending_historicity: String = "historical"
+var user_settings: Dictionary = {"master_volume": 0.8, "auto_turn_speed": 1, "language": "ru"}
 
 # The campaign dictionary is the only mutable game-state root. Historical4X
 # exposes this exact Dictionary; legacy UI fields below are views into it.
@@ -19,8 +21,12 @@ var auto_turn_enabled: bool:
 	get: return bool(campaign_state.get("auto_turn_enabled", false))
 	set(value): campaign_state["auto_turn_enabled"] = value
 var auto_turn_speed: int:
-	get: return int(campaign_state.get("auto_turn_speed", 1))
-	set(value): campaign_state["auto_turn_speed"] = clampi(value, 1, 5)
+	get: return int(campaign_state.get("auto_turn_speed", user_settings.get("auto_turn_speed", 1)))
+	set(value):
+		var speed := clampi(value, 1, 5)
+		campaign_state["auto_turn_speed"] = speed
+		user_settings["auto_turn_speed"] = speed
+		save_user_settings()
 
 var _country_state: CountryState
 var country_state: CountryState:
@@ -299,9 +305,50 @@ func _campaign_string_array(key: String) -> Array[String]:
 	return result
 
 func _ready() -> void:
+	_load_user_settings()
 	_load_current_leaders()
 	if not state_changed.is_connected(save_game):
 		state_changed.connect(save_game)
+
+func _load_user_settings() -> void:
+	var config := ConfigFile.new()
+	if config.load(SETTINGS_PATH) != OK:
+		return
+	user_settings["master_volume"] = clampf(float(config.get_value("audio", "master_volume", 0.8)), 0.0, 1.0)
+	user_settings["auto_turn_speed"] = clampi(int(config.get_value("gameplay", "auto_turn_speed", 1)), 1, 5)
+	user_settings["language"] = str(config.get_value("interface", "language", "ru"))
+	_apply_user_settings()
+
+func save_user_settings() -> bool:
+	var config := ConfigFile.new()
+	config.set_value("audio", "master_volume", clampf(float(user_settings.get("master_volume", 0.8)), 0.0, 1.0))
+	config.set_value("gameplay", "auto_turn_speed", clampi(int(user_settings.get("auto_turn_speed", 1)), 1, 5))
+	config.set_value("interface", "language", str(user_settings.get("language", "ru")))
+	return config.save(SETTINGS_PATH) == OK
+
+func set_user_setting(key: String, value: Variant) -> void:
+	match key:
+		"master_volume":
+			user_settings[key] = clampf(float(value), 0.0, 1.0)
+		"auto_turn_speed":
+			user_settings[key] = clampi(int(value), 1, 5)
+			if not campaign_state.is_empty():
+				campaign_state["auto_turn_speed"] = int(user_settings[key])
+		"language":
+			user_settings[key] = "en" if str(value) == "en" else "ru"
+		_:
+			return
+	_apply_user_settings()
+	save_user_settings()
+
+func _apply_user_settings() -> void:
+	var master_bus := AudioServer.get_bus_index("Master")
+	if master_bus >= 0:
+		var volume := clampf(float(user_settings.get("master_volume", 0.8)), 0.0, 1.0)
+		AudioServer.set_bus_mute(master_bus, volume <= 0.001)
+		AudioServer.set_bus_volume_db(master_bus, linear_to_db(maxf(volume, 0.001)))
+	var locale := str(user_settings.get("language", "ru"))
+	TranslationServer.set_locale(locale)
 
 func _load_current_leaders() -> void:
 	current_leaders.clear()
