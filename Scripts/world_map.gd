@@ -357,8 +357,8 @@ func _on_country_selected(country_name: String) -> void:
 	var leader_name := str(profile.get("leader", profile.get("head_of_state", "нет проверенных данных")))
 	var army_value = profile.get("army", profile.get("military_strength", null))
 	var army_text := "нет проверенных данных" if army_value == null else str(army_value)
-	result += "\n\nРУКОВОДСТВО И АРМИЯ\nЛидер: %s\nАрмия: %s\nСложность: выберешь перед стартом"
-	country_info_label.text = result % [leader_name, army_text]
+	var leadership_text := "\n\nРУКОВОДСТВО И АРМИЯ\nЛидер: %s\nАрмия: %s\nСложность: выберешь перед стартом" % [leader_name, army_text]
+	country_info_label.text = result + leadership_text
 
 func _start_game() -> void:
 	if selected_country_profile.is_empty():
