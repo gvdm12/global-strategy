@@ -47,6 +47,7 @@ static func _process_ai_peace_responses(state: Dictionary) -> void:
 	var provinces: Array = state.get("provinces", [])
 	var resources: Dictionary = state.get("resources", {})
 	var player_id := str(state.get("player_id", ""))
+	var exhaustion: Dictionary = state.get("war_exhaustion", {})
 	for relation_index in range(relations.size()):
 		if typeof(relations[relation_index]) != TYPE_DICTIONARY:
 			continue
@@ -58,29 +59,42 @@ static func _process_ai_peace_responses(state: Dictionary) -> void:
 		if offer.is_empty() or str(offer.get("from", "")) != player_id or str(relation.get("status", "peace")) != "war":
 			continue
 		var requested: Array = offer.get("province_ids", [])
+		var settlement := str(offer.get("settlement", "annexation"))
 		var war_score := float(relation.get("war_score", 0.0))
 		var months_at_war := int(state.get("turn", 1)) - int(relation.get("war_started_turn", state.get("turn", 1)))
-		var requested_count := requested.size()
-		var accepted := requested_count <= 3 and (war_score >= 12.0 + float(requested_count) * 8.0 or months_at_war >= 4 + requested_count)
+		var ai_exhaustion := float(exhaustion.get(str(relation.get("id", "")), 0.0))
+		var accepted := false
+		if settlement == "vassal":
+			accepted = (float(state.get("military_power", 50.0)) >= float(relation.get("power", 50.0)) * 1.35 and war_score >= 25.0) or (war_score >= 55.0 and ai_exhaustion >= 45.0)
+		elif settlement == "contribution":
+			accepted = war_score >= 12.0 or (months_at_war >= 5 and ai_exhaustion >= 35.0)
+		else:
+			accepted = requested.size() <= 3 and (war_score >= 12.0 + float(requested.size()) * 8.0 or (months_at_war >= 4 + requested.size() and ai_exhaustion >= 35.0))
 		if accepted:
 			var transferred := 0
-			for province_index in range(provinces.size()):
-				if typeof(provinces[province_index]) != TYPE_DICTIONARY:
-					continue
-				var province: Dictionary = provinces[province_index]
-				if str(province.get("id", "")) in requested and str(province.get("owner", "")) == str(relation.get("id", "")) and str(province.get("occupied_by", "")) == player_id:
-					province["owner"] = player_id
-					province["occupied_by"] = ""
-					provinces[province_index] = province
-					transferred += 1
+			if settlement == "annexation":
+				for province_index in range(provinces.size()):
+					if typeof(provinces[province_index]) != TYPE_DICTIONARY:
+						continue
+					var province: Dictionary = provinces[province_index]
+					if str(province.get("id", "")) in requested and str(province.get("owner", "")) == str(relation.get("id", "")) and str(province.get("occupied_by", "")) == player_id:
+						province["owner"] = player_id
+						province["occupied_by"] = ""
+						provinces[province_index] = province
+						transferred += 1
+			elif settlement == "vassal":
+				relation["status"] = "vassal"
+				relation["vassal_of"] = player_id
+				relation["monthly_tribute"] = maxf(1.0, float(relation.get("power", 30.0)) * 0.025)
+			if settlement != "vassal":
+				relation["status"] = "peace"
 			resources["gold"] = float(resources.get("gold", 0.0)) + clampf(float(offer.get("reparations", 0.0)), 0.0, 25.0)
-			relation["status"] = "peace"
-			relation["war_score"] = 0
+			relation["war_score"] = 0.0
 			relation["tension"] = maxi(0, int(relation.get("tension", 0)) - 20)
-			_add_news(state, "Мирный договор принят", "Государство %s согласилось на мир. Закреплено провинций: %d." % [str(relation.get("name", relation.get("id", ""))), transferred], "diplomacy")
+			_add_news(state, "Мирная конференция завершена", "Государство %s приняло условия: %s. Передано провинций: %d." % [str(relation.get("name", relation.get("id", ""))), settlement, transferred], "diplomacy")
 		else:
 			relation["tension"] = mini(100, int(relation.get("tension", 0)) + 6)
-			_add_news(state, "Мирное предложение отклонено", "Государство %s отклонило предложенные условия. Можно продолжить переговоры после изменения положения на фронте." % str(relation.get("name", relation.get("id", ""))), "diplomacy")
+			_add_news(state, "Мирное предложение отклонено", "Государство %s отклонило условия конференции." % str(relation.get("name", relation.get("id", ""))), "diplomacy")
 		relation["peace_offer"] = {}
 		relations[relation_index] = relation
 	state["relations"] = relations
