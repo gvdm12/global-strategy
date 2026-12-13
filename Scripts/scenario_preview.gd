@@ -14,6 +14,8 @@ const PALETTE: Array[Color] = [
 
 var scenario_id := "world_1936"
 var owner_by_province: Dictionary = {}
+var overlay_loaded := false
+var proxy_map := false
 var shapes: Array[Dictionary] = []
 
 func _ready() -> void:
@@ -29,6 +31,8 @@ func set_scenario(value: String) -> void:
 func _load_scenario(value: String) -> void:
 	scenario_id = value
 	owner_by_province.clear()
+	overlay_loaded = false
+	proxy_map = false
 	shapes.clear()
 	var path: String = SCENARIOS.get(value, SCENARIOS["world_1936"])
 	if not FileAccess.file_exists(path):
@@ -49,12 +53,14 @@ func _load_scenario(value: String) -> void:
 				var owners_value = ownership.get("owners", {})
 				if typeof(owners_value) == TYPE_DICTIONARY:
 					owner_by_province = owners_value
+					overlay_loaded = not owner_by_province.is_empty()
+	proxy_map = scenario_id == "world_2025" and not overlay_loaded
 	for province_value in WorldMapData.provinces:
 		if typeof(province_value) != TYPE_DICTIONARY:
 			continue
 		var province: Dictionary = province_value
 		var province_id := str(province.get("id", ""))
-		var owner := str(owner_by_province.get(province_id, province.get("owner", province.get("country", ""))))
+		var owner := str(owner_by_province.get(province_id, "")) if overlay_loaded else str(province.get("owner", province.get("country", "")))
 		var points: PackedVector2Array = province.get("points", PackedVector2Array())
 		if points.size() < 3:
 			continue
@@ -79,3 +85,6 @@ func _draw() -> void:
 		draw_colored_polygon(scaled, fill)
 		scaled.append(scaled[0])
 		draw_polyline(scaled, Color("#17242a", 0.62), 0.55, true)
+	if proxy_map:
+		draw_rect(Rect2(Vector2(8.0, 8.0), Vector2(minf(size.x - 16.0, 390.0), 24.0)), Color("#392f20", 0.92))
+		draw_string(ThemeDB.fallback_font, Vector2(16.0, 25.0), "2025 • ПРИБЛИЗИТЕЛЬНАЯ БАЗОВАЯ КАРТА, НЕ ПРОВЕРЕННЫЙ СРЕЗ", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#f0d7a0"))
