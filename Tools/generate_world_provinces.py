@@ -115,7 +115,10 @@ def main() -> None:
                            clean_name(p.get("map_name")).casefold()}), None)
         if not profile: continue
         iso3 = str(profile.get("iso3",""))
-        if by_country.get(iso3): continue
+        area_km2 = float(profile.get("area_km2") or 0.0)
+        population_count = float(profile.get("population") or 0.0)
+        is_small_country = area_km2 <= 50000.0 or (population_count <= 1000000.0 and area_km2 <= 500000.0)
+        if by_country.get(iso3) and not is_small_country: continue
         geom_type = feature.get("t")
         coords = feature.get("c", [])
         polys = coords if geom_type == "MultiPolygon" else [coords]

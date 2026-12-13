@@ -7,6 +7,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 data = json.loads((ROOT / "Data/world_provinces.json").read_text(encoding="utf-8"))
 provinces = data.get("provinces", [])
+profiles = json.loads((ROOT / "Data/world_country_profiles.json").read_text(encoding="utf-8")).get("profiles", [])
+profile_by_iso3 = {str(p.get("iso3","")): p for p in profiles if p.get("iso3")}
 assert len(provinces) >= 1500, f"Expected >=1500 provinces, got {len(provinces)}"
 population = defaultdict(float)
 income = defaultdict(float)
@@ -22,4 +24,9 @@ for p in provinces:
 for country in names:
     assert population[country] > 0.0, f"{country} has no population"
     assert income[country] > 0.0, f"{country} has no income"
+    profile = profile_by_iso3.get(country, {})
+    area = float(profile.get("area_km2") or 0.0)
+    people = float(profile.get("population") or 0.0)
+    if area <= 50000.0 or (people <= 1000000.0 and area <= 500000.0):
+        assert len(names[country]) <= 3, f"{country} is a small country but has {len(names[country])} provinces"
 print(f"Validated {len(provinces)} provinces across {len(names)} countries")
