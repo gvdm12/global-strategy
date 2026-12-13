@@ -252,7 +252,7 @@ static func declare_rivalry(state: Dictionary, target_id: String) -> bool:
 	return false
 
 static func file_territorial_claim(state: Dictionary, target_id: String, province_id: String) -> bool:
-	if int(state.get("diplomacy_points", 0)) < 2:
+	if int(state.get("diplomacy_points", 0)) < 1:
 		return false
 	var target_province: Dictionary = {}
 	for province_value in state.get("provinces", []):
@@ -271,7 +271,7 @@ static func file_territorial_claim(state: Dictionary, target_id: String, provinc
 			return false
 		claims.append(province_id)
 		relation["claims"] = claims
-		state["diplomacy_points"] = int(state.get("diplomacy_points", 0)) - 2
+		state["diplomacy_points"] = int(state.get("diplomacy_points", 0)) - 1
 		relation["trust"] = maxi(0, int(relation.get("trust", 50)) - 5)
 		relation["tension"] = mini(100, int(relation.get("tension", 0)) + 12)
 		relations[index] = relation
