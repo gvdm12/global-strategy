@@ -729,6 +729,8 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 				pair["status"] = "alliance" if bool(pair.get("war_alliance", false)) else "peace"
 				pair["alliance"] = bool(pair.get("war_alliance", false))
 				pair.erase("war_alliance")
+				pair.erase("war_guarantee")
+				pair.erase("war_initiated_by")
 				pair["war_score"] = 0
 				pair["trust"] = maxi(0, trust - 8)
 				pair["truce_until"] = turn + 8
@@ -911,6 +913,9 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 			if str(pair.get("status", "peace")) == "war" and str(relation.get("status", "peace")) != "war":
 				relation["status"] = "war"
 				relation["war_started_turn"] = int(pair.get("war_started_turn", turn))
+				relation["war_initiated_by"] = str(pair.get("war_initiated_by", "ai"))
+				if str(pair.get("war_initiated_by", "")) == "guarantee":
+					relation["war_goal"] = {"type":"guarantee_independence","province_id":""}
 			elif str(pair.get("status", "peace")) == "alliance":
 				relation["status"] = "alliance"
 			elif str(pair.get("status", "peace")) == "peace" and str(relation.get("status", "peace")) == "war" and int(pair.get("truce_until", 0)) > turn:
@@ -1171,6 +1176,7 @@ static func _join_allied_wars(pairs: Array, attacker: String, defender: String, 
 			pair["war_side"] = "attacker" if joins_attacker else "defender"
 			if joins_defender and not bool(pair.get("war_alliance", false)):
 				pair["war_guarantee"] = true
+				pair["war_initiated_by"] = "guarantee"
 			pairs[index] = pair
 
 static func _war_opponents(pairs: Array, owner: String) -> Array[String]:
