@@ -728,7 +728,7 @@ func choose_national_spirit(choice_id: String) -> bool:
 	return true
 
 func improve_relations(target_id: String) -> bool:
-	var result := DIPLOMACY_SCRIPT.improve_relations(state, target_id)
+	var result := STAGE3_SCRIPT.diplomatic_action(state, target_id, "improve_relations")
 	if result:
 		campaign_changed.emit()
 	return result
