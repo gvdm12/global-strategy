@@ -68,16 +68,18 @@ func _load_scenario(value: String) -> void:
 		for point in points:
 			screen_points.append(Vector2((point.x + 180.0) / 360.0, (90.0 - point.y) / 180.0))
 		var indices := Geometry2D.triangulate_polygon(screen_points)
-		if indices.size() < 3 or indices.size() % 3 != 0:
-			continue
 		var triangles: Array[PackedVector2Array] = []
-		for index in range(0, indices.size(), 3):
-			var triangle := PackedVector2Array([
-				screen_points[indices[index]],
-				screen_points[indices[index + 1]],
-				screen_points[indices[index + 2]]
-			])
-			triangles.append(triangle)
+		if indices.size() >= 3 and indices.size() % 3 == 0:
+			for index in range(0, indices.size(), 3):
+				var triangle := PackedVector2Array([
+					screen_points[indices[index]],
+					screen_points[indices[index + 1]],
+					screen_points[indices[index + 2]]
+				])
+				triangles.append(triangle)
+		else:
+			for index in range(1, screen_points.size() - 1):
+				triangles.append(PackedVector2Array([screen_points[0], screen_points[index], screen_points[index + 1]]))
 		shapes.append({"points":screen_points,"triangles":triangles,"owner":owner})
 	queue_redraw()
 
