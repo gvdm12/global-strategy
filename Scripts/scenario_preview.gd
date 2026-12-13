@@ -67,7 +67,18 @@ func _load_scenario(value: String) -> void:
 		var screen_points := PackedVector2Array()
 		for point in points:
 			screen_points.append(Vector2((point.x + 180.0) / 360.0, (90.0 - point.y) / 180.0))
-		shapes.append({"points":screen_points,"owner":owner})
+		var indices := Geometry2D.triangulate_polygon(screen_points)
+		if indices.size() < 3 or indices.size() % 3 != 0:
+			continue
+		var triangles: Array[PackedVector2Array] = []
+		for index in range(0, indices.size(), 3):
+			var triangle := PackedVector2Array([
+				screen_points[indices[index]],
+				screen_points[indices[index + 1]],
+				screen_points[indices[index + 2]]
+			])
+			triangles.append(triangle)
+		shapes.append({"points":screen_points,"triangles":triangles,"owner":owner})
 	queue_redraw()
 
 func _draw() -> void:
@@ -82,7 +93,13 @@ func _draw() -> void:
 			scaled.append(Vector2(point.x * size.x, point.y * size.y))
 		var owner := str(shape.get("owner", ""))
 		var fill := Color("#52636a") if owner.is_empty() else PALETTE[absi(owner.hash()) % PALETTE.size()]
-		draw_colored_polygon(scaled, fill)
+		var triangles: Array = shape.get("triangles", [])
+		for triangle_value in triangles:
+			var triangle: PackedVector2Array = triangle_value
+			var scaled_triangle := PackedVector2Array()
+			for point in triangle:
+				scaled_triangle.append(Vector2(point.x * size.x, point.y * size.y))
+			draw_colored_polygon(scaled_triangle, fill)
 		scaled.append(scaled[0])
 		draw_polyline(scaled, Color("#17242a", 0.62), 0.55, true)
 	if proxy_map:
