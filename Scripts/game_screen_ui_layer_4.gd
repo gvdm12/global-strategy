@@ -94,6 +94,16 @@ var map_context_panel: PanelContainer
 var map_context_body: VBoxContainer
 var map_context_title: Label
 
+func _country_flag(country_code: String) -> String:
+	var code := country_code.to_upper()
+	if code.length() != 2:
+		return "⚑"
+	var first := code.unicode_at(0)
+	var second := code.unicode_at(1)
+	if first < 65 or first > 90 or second < 65 or second > 90:
+		return "⚑"
+	return String.chr(0x1F1E6 + first - 65) + String.chr(0x1F1E6 + second - 65)
+
 func _ensure_map_context_panel() -> void:
 	if map_context_panel != null and is_instance_valid(map_context_panel):
 		return
@@ -120,12 +130,13 @@ func _ensure_map_context_panel() -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close_row.add_child(spacer)
 	close_row.add_child(close)
+	close_row.set_meta("context_close_row", true)
 	map_context_body.add_child(close_row)
 
 func _clear_map_context_actions() -> void:
 	_ensure_map_context_panel()
 	for child in map_context_body.get_children():
-		if child != map_context_title and child.get_parent() == map_context_body:
+		if child != map_context_title and not bool(child.get_meta("context_close_row", false)) and child.get_parent() == map_context_body:
 			map_context_body.remove_child(child)
 			child.queue_free()
 
@@ -138,6 +149,14 @@ func _add_map_context_action(caption: String, page: String, tip: String) -> void
 		_show_page(page)
 	)
 	map_context_body.add_child(action)
+
+func _on_map_empty_space_clicked() -> void:
+	if page_panel != null:
+		page_panel.hide()
+	if map_context_panel != null:
+		map_context_panel.hide()
+	current_page = "Карта"
+	selected_diplomacy_id = ""
 
 func _on_campaign_country_selected(country_name: String) -> void:
 	var own_country := str(GameState.country_profile.get("map_name", GameState.country_state.country_name))
