@@ -141,18 +141,37 @@ static func diplomatic_action(state: Dictionary, target_id: String, action: Stri
 	var points := int(state.get("diplomacy_points", 0))
 	var cost := 0
 	match action:
-		"pact", "non_aggression": cost = 2
-		"trade": cost = 3
-		"guarantee": cost = 3
+		"pact", "non_aggression", "access", "free_passage", "release_vassal": cost = 2
+		"trade", "guarantee", "aid": cost = 3
 		"alliance": cost = 5
 		"tribute": cost = 4
+		"gift", "improve_relations": cost = 2
 		"vassal": cost = 10
-		_: return DIPLOMACY_SCRIPT.act(state, target_id, action)
+		_: return false
 	if points < cost:
 		return false
 	var status := str(relation.get("status", "peace"))
 	var trust := int(relation.get("trust", relation.get("relation", 50)))
-	if action == "tribute":
+	if action == "improve_relations":
+		if not DIPLOMACY_SCRIPT.improve_relations(state, target_id):
+			return false
+	elif action == "gift":
+		var gift_cost := 8.0
+		if status == "war" or float(resources.get("gold", 0.0)) < gift_cost:
+			return false
+		resources["gold"] = float(resources.get("gold", 0.0)) - gift_cost
+		state["resources"] = resources
+		relation["trust"] = mini(100, trust + 10)
+		relation["relation"] = int(relation["trust"])
+		relation["last_diplomatic_action"] = "gift"
+	elif action == "release_vassal":
+		if status != "vassal" or str(relation.get("vassal_of", "")) != str(state.get("player_id", "")):
+			return false
+		relation["status"] = "peace"
+		relation.erase("vassal_of")
+		relation.erase("monthly_tribute")
+		relation["trust"] = mini(100, trust + 12)
+	elif action == "tribute":
 		if status == "war" or float(relation.get("ai_treasury", 0.0)) < 8.0:
 			return false
 		var paid := minf(8.0, float(relation.get("ai_treasury", 0.0)))
@@ -162,14 +181,16 @@ static func diplomatic_action(state: Dictionary, target_id: String, action: Stri
 		state["resources"] = resources
 		relation["trust"] = maxi(0, trust - 4)
 	elif action == "vassal":
-		if status == "war" or status == "alliance" or status == "vassal" or trust < 78:
+		var player_power := float(state.get("military_power", 50.0))
+		var ai_power := float(relation.get("power", 50.0))
+		if status == "war" or status == "alliance" or status == "vassal" or trust < 78 or player_power < ai_power * 1.35:
 			return false
 		relation["status"] = "vassal"
 		relation["vassal_of"] = str(state.get("player_id", ""))
 		relation["monthly_tribute"] = maxf(1.0, float(relation.get("power", 30.0)) * 0.025)
 		relation["trust"] = maxi(0, trust - 8)
 	else:
-		var base_action := "non_aggression" if action == "pact" else action
+		var base_action := "non_aggression" if action == "pact" else ("access" if action == "free_passage" else action)
 		if not DIPLOMACY_SCRIPT.act(state, target_id, base_action):
 			return false
 		relations = state.get("relations", [])
