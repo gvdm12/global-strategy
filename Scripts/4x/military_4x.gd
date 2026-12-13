@@ -152,7 +152,7 @@ static func _resolve_province_battle(state: Dictionary, army: Dictionary, target
 	if str(battle.get("winner", "defender")) == "attacker":
 		var army_owner := str(army.get("owner", state.get("player_id", "")))
 		target["occupied_by"] = army_owner
-		target["garrison"] = 0.0)
+		target["garrison"] = 0.0
 		army["location"] = destination
 		army["destination"] = ""
 		_record_war_result(state, army_owner, str(target.get("owner", "")), 10.0, 3.0)
@@ -162,6 +162,7 @@ static func _resolve_province_battle(state: Dictionary, army: Dictionary, target
 		else:
 			state["last_military_report"] = "Противник захватил провинцию: %s." % str(target.get("name", destination))
 	else:
+		_record_war_result(state, str(target.get("owner", "")), str(army.get("owner", "")), 4.0, 2.0)
 		army["destination"] = ""
 		state["last_military_report"] = "Атака на провинцию %s отбита." % str(target.get("name", destination))
 	army["movement_progress"] = 0
