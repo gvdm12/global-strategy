@@ -439,8 +439,9 @@ func _run() -> void:
 		if typeof(province_value) == TYPE_DICTIONARY:
 			initial_owners[str(province_value.get("owner", ""))] = true
 	var initial_country_count := initial_owners.size()
-	if ai_state.get("relations", []).size() < 50:
-		_fail("World AI was not initialized for the full mapped country set")
+	var minimum_ai_relations := 8 if str(ai_state.get("scenario_id", "")) == "world_1936" else 50
+	if ai_state.get("relations", []).size() < minimum_ai_relations:
+		_fail("World AI was not initialized for the selected scenario country roster")
 		return
 	if AI4X._seeded_roll("DE", 12, "war", 73421) != AI4X._seeded_roll("DE", 12, "war", 73421):
 		_fail("AI seeded decisions are not deterministic")
