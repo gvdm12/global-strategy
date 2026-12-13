@@ -78,8 +78,13 @@ static func process_month(state: Dictionary, data: Dictionary) -> void:
 		var target_owner := str(target.get("owner", ""))
 		if target_owner != army_owner and str(target.get("occupied_by", "")) != army_owner:
 			if not _countries_at_war(state, army_owner, target_owner):
-				army["destination"] = ""
-				army["movement_progress"] = 0
+				if _has_military_access(state, army_owner, target_owner):
+					army["location"] = destination
+					army["destination"] = ""
+					army["movement_progress"] = 0
+				else:
+					army["destination"] = ""
+					army["movement_progress"] = 0
 			elif int(target.get("fort_level", 0)) > 0:
 				if not _has_active_siege(state, destination):
 					var sieges: Array = state.get("sieges", [])
@@ -348,12 +353,23 @@ static func order_move(state: Dictionary, army_id: int, destination_id: String) 
 		if target.is_empty():
 			return false
 		var target_owner := str(target.get("owner", ""))
-		if target_owner != str(state.get("player_id", "")) and str(target.get("occupied_by", "")) != str(state.get("player_id", "")) and not _countries_at_war(state, str(state.get("player_id", "")), target_owner):
+		if target_owner != str(state.get("player_id", "")) and str(target.get("occupied_by", "")) != str(state.get("player_id", "")) and not _countries_at_war(state, str(state.get("player_id", "")), target_owner) and not _has_military_access(state, str(state.get("player_id", "")), target_owner):
 			return false
 		army["destination"] = destination_id
 		army["movement_progress"] = 0
 		state["armies"] = army_list
 		return true
+	return false
+
+static func _has_military_access(state: Dictionary, mover_id: String, territory_owner: String) -> bool:
+	for relation_value in state.get("relations", []):
+		if typeof(relation_value) != TYPE_DICTIONARY:
+			continue
+		var relation: Dictionary = relation_value
+		if str(relation.get("id", "")) == territory_owner and mover_id == str(state.get("player_id", "")):
+			return bool(relation.get("military_access", false))
+		if str(relation.get("id", "")) == mover_id and territory_owner == str(state.get("player_id", "")):
+			return bool(relation.get("military_access", false))
 	return false
 
 static func _are_adjacent(state: Dictionary, first: String, second: String) -> bool:
