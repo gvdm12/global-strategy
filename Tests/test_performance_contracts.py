@@ -38,6 +38,8 @@ assert "_refresh_historical_province_shapes" not in metrics_body
 province_refresh = block(map_canvas, "func _refresh_historical_province_shapes(", "func _rebuild_campaign_province_index()")
 assert "duplicate(" not in province_refresh
 assert "update_province_overlays" in province_refresh
+assert "old_state != next_state" in province_refresh
+assert "dirty_ids.is_empty()" in province_refresh
 local_regions = block(map_canvas, "func _emit_local_regions(country_name: String) -> void:", "func _select_country_at(")
 assert "province_indices_by_country.get(country_name" in local_regions
 assert "for province in WorldMapData.provinces" not in local_regions
