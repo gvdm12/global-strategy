@@ -259,7 +259,7 @@ func _refresh_page_values() -> void:
 			"overview_course":
 				node.text = "Политический курс: " + GameState.political_course
 			"overview_population":
-				node.text = "Население: " + _format_number(GameState.country_state.population) + " человек
+				node.text = "Население: " + _format_number(GameState.country_state.population) + " человек"
 			"overview_stability":
 				node.text = "Стабильность: %d/100     Доверие: %d/100     Счастье: %d/100" % [GameState.country_state.stability, GameState.government_trust, GameState.happiness]
 			"overview_development":
