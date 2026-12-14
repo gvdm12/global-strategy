@@ -88,7 +88,7 @@ func _run() -> void:
 				return
 		print("UI LAYOUT PASS: %dx%d" % [resolution.x, resolution.y])
 
-	var outcome_state: Dictionary = Historical4X.state
+	var outcome_state: Dictionary = historical.state
 	outcome_state["outcome"] = "victory"
 	outcome_state["victory_reason"] = "Headless layout test"
 	screen.call("_refresh_current_page")
