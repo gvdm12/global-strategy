@@ -206,12 +206,12 @@ func _show_peace_offer_dialog(target_id: String) -> void:
 		if str(province.get("owner", "")) != target_id or str(province.get("occupied_by", "")) != player_id:
 			continue
 		var province_id := str(province.get("id", ""))
-		var province_name := str(province.get("name", province_id))
+		var province_name := ScenarioNames.province_name(province_id, str(province.get("name", province_id)))
 		var check := CheckBox.new()
 		check.text = "%s  •  %s" % [province_name, province_id]
 		check.custom_minimum_size = Vector2(0, 28)
 		check.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		check.tooltip_text = province_name
+		check.tooltip_text = ScenarioNames.province_name_tooltip(province_id)
 		province_list.add_child(check)
 		peace_offer_province_ids.append(province_id)
 		peace_offer_checks.append(check)
@@ -593,6 +593,8 @@ func _on_historical_province_selected(province_id: String, province_name: String
 	var province: Dictionary = province_index.get(province_id, WorldMapData.get_province_by_id(province_id))
 	var player_id := str(Historical4X.state.get("player_id", "")) if Historical4X.initialized else str(GameState.country_state.country_id)
 	var owner_id := str(province.get("owner", ""))
+	var owner_fallback := str(province.get("owner_name", owner_id if not owner_id.is_empty() else "неизвестно"))
+	var display_owner_name := ScenarioNames.country_name(owner_id, owner_fallback)
 	var is_owned := owner_id == player_id
 	var relations: Array = Historical4X.state.get("relations", []) if Historical4X.initialized else GameState.relations
 	var owner_relation: Dictionary = {}
@@ -604,10 +606,10 @@ func _on_historical_province_selected(province_id: String, province_name: String
 	_clear_map_context_actions()
 	if not is_owned and not owner_relation.is_empty():
 		selected_diplomacy_id = str(owner_relation.get("id", owner_id))
-		var owner_fallback := str(owner_relation.get("name", province.get("owner_name", owner_id)))
-		var owner_name := ScenarioNames.country_name(owner_id, owner_fallback)
-		map_context_title.text = _country_flag(owner_id) + "  " + owner_name.to_upper()
-		_append_country_map_summary(owner_name, owner_relation, false)
+		var relation_name_fallback := str(owner_relation.get("name", owner_fallback))
+		display_owner_name = ScenarioNames.country_name(owner_id, relation_name_fallback)
+		map_context_title.text = _country_flag(owner_id) + "  " + display_owner_name.to_upper()
+		_append_country_map_summary(display_owner_name, owner_relation, false)
 	else:
 		map_context_title.text = ScenarioNames.province_name(province_id, province_name).to_upper()
 	var province_population := float(province.get("population_millions", province.get("population", 0.0)))
@@ -615,12 +617,13 @@ func _on_historical_province_selected(province_id: String, province_name: String
 		province_population /= 1000000.0
 	var details := _label("Провинция: %s\nВладелец: %s\nНаселение: %.2f млн\nДоход: %.2f\nФорт: %d" % [
 		ScenarioNames.province_name(province_id, province_name),
-		str(province.get("owner_name", owner_id if not owner_id.is_empty() else "неизвестно")),
+		display_owner_name,
 		province_population,
 		float(province.get("income", province.get("gold", 0.0))),
 		int(province.get("fort_level", 0))
 	], 10, "#d5d9cd")
 	details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	details.tooltip_text = ScenarioNames.province_name_tooltip(province_id)
 	map_context_body.add_child(details)
 	if is_owned:
 		_add_map_context_action("Построить", "Историческая 4X", "Строительство в выбранной провинции")
