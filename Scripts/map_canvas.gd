@@ -728,10 +728,10 @@ func _select_country_at(mouse_position: Vector2) -> void:
 		empty_space_clicked.emit()
 		return
 	var map_uv := local_point / map_size
+	var geographic_point := Vector2(local_point.x / map_size.x * 360.0 - 180.0, 90.0 - local_point.y / map_size.y * 180.0)
 	var province_id := WorldMapData.get_province_id_at_map_uv(map_uv)
 	var province := WorldMapData.get_province_by_id(province_id) if not province_id.is_empty() else {}
 	if province.is_empty():
-		var geographic_point := Vector2(local_point.x / map_size.x * 360.0 - 180.0, 90.0 - local_point.y / map_size.y * 180.0)
 		province = WorldMapData.get_province_at(geographic_point)
 	if not province.is_empty():
 		selected_historical_province_id = str(province.get("id", ""))
