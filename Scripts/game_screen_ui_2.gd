@@ -370,7 +370,7 @@ func _build_cities() -> void:
 	overview.add_child(_label("Столичные центры и регионы представлены непосредственно провинциями кампании. Население и здания сохраняются в общей модели мира.", 12, "#aebfbd"))
 	overview.add_child(_label("Провинций под контролем: %d  •  Население: %.1f млн" % [provinces.size(), total_population], 12, "#d9e7d8"))
 	for province in provinces:
-		var province_name := str(province.get("name", "Провинция"))
+		var province_name := ScenarioNames.province_name(str(province.get("id", "")), str(province.get("name", "Провинция")))
 		var buildings_list: Array = province.get("buildings", [])
 		var city_card := _card(province_name.to_upper() + ("  •  СТОЛИЦА" if bool(province.get("capital", false)) else ""))
 		city_card.add_child(_label("Население: %.2f млн  •  Гарнизон: %.0f  •  Укрепления: %d" % [float(province.get("population", 0.0)), float(province.get("garrison", 0.0)), int(province.get("fort_level", 0))], 12, "#e4e9e1"))
