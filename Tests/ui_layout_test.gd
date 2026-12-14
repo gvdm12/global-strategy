@@ -110,5 +110,43 @@ func _run() -> void:
 		push_error("Campaign outcome screen did not reset after outcome cleared")
 		quit(1)
 		return
-	print("UI responsive layout and campaign outcome screen: PASS")
+	var peace_campaign: Dictionary = Historical4X.state
+	var peace_player_id := str(peace_campaign.get("player_id", ""))
+	var peace_target_id := ""
+	for relation_value in peace_campaign.get("relations", []):
+		if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("id", "")) != peace_player_id:
+			peace_target_id = str(relation_value.get("id", ""))
+			relation_value["status"] = "war"
+			relation_value["peace_offer"] = {}
+			break
+	var occupied_for_offer := false
+	for province_value in peace_campaign.get("provinces", []):
+		if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("owner", "")) == peace_target_id:
+			province_value["occupied_by"] = peace_player_id
+			occupied_for_offer = true
+			break
+	if peace_target_id.is_empty() or not occupied_for_offer:
+		push_error("Peace offer UI test could not prepare an occupied foreign province")
+		quit(1)
+		return
+	screen.call("_offer_4x_peace", peace_target_id)
+	await process_frame
+	var peace_panel := screen.get_node_or_null("PeaceOfferPanel") as Control
+	if peace_panel == null or not _inside(peace_panel.get_global_rect(), test_viewport.size):
+		push_error("Peace offer panel is outside the viewport")
+		quit(1)
+		return
+	var peace_checks: Array = screen.get("peace_offer_checks")
+	if peace_checks.is_empty():
+		push_error("Peace offer panel did not list occupied provinces")
+		quit(1)
+		return
+	peace_checks[0].button_pressed = true
+	screen.call("_refresh_peace_offer_controls")
+	if (screen.get("peace_offer_send") as Button).disabled:
+		push_error("Selecting an occupied province did not enable the annexation offer")
+		quit(1)
+		return
+	peace_panel.hide()
+	print("UI responsive layout, outcome screen and peace selection: PASS")
 	quit(0)
