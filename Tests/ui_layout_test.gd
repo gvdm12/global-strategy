@@ -62,7 +62,7 @@ func _run() -> void:
 				continue
 			var child_rect := child_control.get_global_rect()
 			if child_rect.position.x < page_rect.position.x - 1.0 or child_rect.end.x > page_rect.end.x + 1.0:
-				print("PAGE WIDTH DEBUG panel=%s child=%s body_min=%s" % [str(page_rect), str(child_rect), str((screen.get("page_body") as Control).get_combined_minimum_size())])
+				print("PAGE WIDTH DEBUG panel=%s child=%s path=%s parent=%s body=%s body_min=%s" % [str(page_rect), str(child_rect), str(child_control.get_path()), str(child_control.get_parent().get_path()), str((screen.get("page_body") as Control).get_global_rect()), str((screen.get("page_body") as Control).get_combined_minimum_size())])
 				push_error("Historical 4X page child %s exceeds panel width at %s" % [child_control.name, resolution])
 				quit(1)
 				return
