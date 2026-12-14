@@ -177,6 +177,8 @@ func _append_country_map_summary(country_name: String, relation: Dictionary, own
 	if own_country:
 		leader = GameState.president_name if not GameState.president_name.is_empty() else leader
 		population = float(Historical4X.state.get("population", GameState.campaign_state.get("population", 0.0))) if Historical4X.initialized else float(GameState.campaign_state.get("population", 0.0))
+	if population > 1000000.0:
+		population /= 1000000.0
 	var armies: Array = Historical4X.state.get("armies", []) if Historical4X.initialized else GameState.campaign_state.get("armies", [])
 	var army_count := 0
 	for army_value in armies:
@@ -286,10 +288,13 @@ func _on_historical_province_selected(province_id: String, province_name: String
 		_append_country_map_summary(owner_name, owner_relation, false)
 	else:
 		map_context_title.text = ScenarioNames.province_name(province_id, province_name).to_upper()
+	var province_population := float(province.get("population_millions", province.get("population", 0.0)))
+	if province_population > 1000000.0:
+		province_population /= 1000000.0
 	var details := _label("Провинция: %s\nВладелец: %s\nНаселение: %.2f млн\nДоход: %.2f\nФорт: %d" % [
 		ScenarioNames.province_name(province_id, province_name),
 		str(province.get("owner_name", owner_id if not owner_id.is_empty() else "неизвестно")),
-		float(province.get("population", 0.0)),
+		province_population,
 		float(province.get("income", province.get("gold", 0.0))),
 		int(province.get("fort_level", 0))
 	], 10, "#d5d9cd")
