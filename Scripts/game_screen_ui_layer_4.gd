@@ -250,6 +250,7 @@ func _on_campaign_country_selected(country_name: String) -> void:
 		_add_map_context_action("Торговля", "Дипломатия", "Открыть торговые соглашения и пошлины")
 		_add_map_context_action("Война и мир", "Дипломатия", "Военные отношения, конфликты и мирные предложения")
 	map_context_panel.show()
+	_animate_panel_in(map_context_panel)
 	if map_view != null:
 		map_view.set("last_signal_handler_ms", float(Time.get_ticks_usec() - handler_started) / 1000.0)
 
@@ -264,6 +265,7 @@ func _on_region_selected(region_id: String, region_name: String) -> void:
 	_add_map_context_action("Нанять", "Армия", "Открыть формирование военных соединений")
 	_add_map_context_action("Улучшить форт", "Регионы", "Открыть региональные улучшения и оборонительные сооружения")
 	map_context_panel.show()
+	_animate_panel_in(map_context_panel)
 
 func _on_historical_province_selected(province_id: String, province_name: String) -> void:
 	selected_historical_province_id = province_id
@@ -307,6 +309,7 @@ func _on_historical_province_selected(province_id: String, province_name: String
 	elif not owner_relation.is_empty():
 		_add_map_context_action("Дипломатия", "Дипломатия", "Открыть отношения с владельцем провинции")
 	map_context_panel.show()
+	_animate_panel_in(map_context_panel)
 
 func _refresh_current_page() -> void:
 	var handler_started := Time.get_ticks_usec()
