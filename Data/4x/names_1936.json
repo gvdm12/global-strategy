@@ -1,0 +1,75 @@
+{
+  "scenario_id": "world_1936",
+  "countries": {
+    "DEU": {
+      "name": "Германия",
+      "verified": true
+    },
+    "FRA": {
+      "name": "Франция",
+      "verified": true
+    },
+    "GBR": {
+      "name": "Великобритания",
+      "verified": true
+    },
+    "ITA": {
+      "name": "Италия",
+      "verified": true
+    },
+    "POL": {
+      "name": "Польша",
+      "verified": true
+    },
+    "SOV": {
+      "name": "СССР",
+      "verified": true
+    },
+    "RU": {
+      "name": "СССР",
+      "verified": true
+    },
+    "USA": {
+      "name": "США",
+      "verified": true
+    },
+    "US": {
+      "name": "США",
+      "verified": true
+    },
+    "JPN": {
+      "name": "Япония",
+      "verified": true
+    },
+    "TUR": {
+      "name": "Турция",
+      "verified": true
+    },
+    "TR": {
+      "name": "Турция",
+      "verified": true
+    }
+  },
+  "provinces": {
+    "RUS-ADM1-012": {
+      "name": "Ленинград",
+      "verified": true,
+      "source_note": "Переименование Санкт-Петербурга в Ленинград в 1924 году."
+    },
+    "RUS-ADM1-051": {
+      "name": "Свердловск",
+      "verified": true,
+      "source_note": "Переименование Екатеринбурга в 1924 году."
+    },
+    "RUS-ADM1-081": {
+      "name": "",
+      "verified": false,
+      "source_note": "Для января 1936 года требуется подтверждение соответствия границ Коми автономной области."
+    },
+    "KAZ-ADM1-016": {
+      "name": "",
+      "verified": false,
+      "source_note": "Современная геометрия не подтверждает точное историческое название территории."
+    }
+  }
+}
