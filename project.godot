@@ -21,6 +21,7 @@ GameState="*res://Scripts/game_state.gd"
 WorldMapData="*res://Scripts/world_map_data.gd"
 Historical4X="*res://Scripts/historical_4x.gd"
 ScenarioNames="*res://Scripts/scenario_names.gd"
+AudioFeedback="*res://Scripts/audio_feedback.gd"
 
 [display]
 
