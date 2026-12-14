@@ -57,8 +57,14 @@ void fragment() {
 	vec3 fill = palette_color(owner_index);
 	vec3 metric = texture(province_metrics, vec2((province_id + 0.5) / float(province_count + 1), 0.5)).rgb;
 
-	if (map_mode == 1 || map_mode == 2 || map_mode == 3 || map_mode == 5) {
+	if (map_mode == 1) {
 		fill = metric_color(metric.r);
+	} else if (map_mode == 2) {
+		fill = metric_color(metric.g);
+	} else if (map_mode == 3) {
+		fill = metric_color(metric.b);
+	} else if (map_mode == 5) {
+		fill = metric_color(metric.a);
 	} else if (map_mode == 4) {
 		float flags = floor(read_owner_data(province_id).g * 255.0 + 0.5);
 		float occupied = mod(flags, 2.0);
