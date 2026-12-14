@@ -37,7 +37,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Data/world_provinces.json Data/province_id_map.png Data/province_id_map_2025.png Data/4x/province_owners_1936.json Data/4x/province_owners_1914.json
+          git add Data/world_provinces.json Data/province_id_map.png Data/4x/province_owners_1936.json Data/4x/province_owners_1914.json
+          if [ -f Data/province_id_map_2025.png ]; then git add Data/province_id_map_2025.png; fi
           if ! git diff --cached --quiet; then
             git commit -m "Regenerate offline Natural Earth map data"
             git push origin HEAD:main
