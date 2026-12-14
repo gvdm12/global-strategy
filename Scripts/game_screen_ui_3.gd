@@ -14,8 +14,10 @@ func _build_construction() -> void:
 	var selected_province_id := ""
 	for province_value in provinces:
 		var province: Dictionary = province_value
-		province_select.add_item(ScenarioNames.province_name(str(province.get("id", "")), str(province.get("name", province.get("id", "Провинция")))))
-		province_select.set_item_metadata(province_select.item_count - 1, str(province.get("id", "")))
+		var province_id := str(province.get("id", ""))
+		province_select.add_item(ScenarioNames.province_name(province_id, str(province.get("name", province_id))))
+		province_select.set_item_metadata(province_select.item_count - 1, province_id)
+		province_select.set_item_tooltip(province_select.item_count - 1, ScenarioNames.province_name_tooltip(province_id))
 		var display_province_name := ScenarioNames.province_name(str(province.get("id", "")), str(province.get("name", "")))
 		if display_province_name == selected_city or (selected_city == str(GameState.country_profile.get("capital", "")) and bool(province.get("capital", false))):
 			selected_province_id = str(province.get("id", ""))
