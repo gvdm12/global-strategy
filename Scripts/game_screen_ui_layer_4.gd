@@ -273,13 +273,13 @@ func _on_historical_province_selected(province_id: String, province_name: String
 	var relations: Array = Historical4X.state.get("relations", []) if Historical4X.initialized else GameState.relations
 	var owner_relation: Dictionary = {}
 	for relation_value in relations:
-		if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("id", "")) == owner_id:
+		if typeof(relation_value) == TYPE_DICTIONARY and (str(relation_value.get("id", "")) == owner_id or str(relation_value.get("province_owner_id", "")) == owner_id):
 			owner_relation = relation_value
 			break
 	_ensure_map_context_panel()
 	_clear_map_context_actions()
 	if not is_owned and not owner_relation.is_empty():
-		selected_diplomacy_id = owner_id
+		selected_diplomacy_id = str(owner_relation.get("id", owner_id))
 		var owner_fallback := str(owner_relation.get("name", province.get("owner_name", owner_id)))
 		var owner_name := ScenarioNames.country_name(owner_id, owner_fallback)
 		map_context_title.text = _country_flag(owner_id) + "  " + owner_name.to_upper()
