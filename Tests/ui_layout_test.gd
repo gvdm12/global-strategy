@@ -110,7 +110,7 @@ func _run() -> void:
 		push_error("Campaign outcome screen did not reset after outcome cleared")
 		quit(1)
 		return
-	var peace_campaign: Dictionary = historical.state
+	var peace_campaign: Dictionary = root.get_node("Historical4X").get("state")
 	var peace_player_id := str(peace_campaign.get("player_id", ""))
 	var peace_target_id := ""
 	var occupied_for_offer := false
