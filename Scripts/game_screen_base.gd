@@ -439,6 +439,16 @@ func _animate_panel_in(panel: Control) -> void:
 	tween.tween_property(panel, "modulate:a", 1.0, 0.18)
 	tween.tween_property(panel, "position", target_position, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
+func _update_page_panel_width() -> void:
+	if page_panel == null:
+		return
+	var content_width := page_body.get_combined_minimum_size().x if page_body != null else 0.0
+	var available_width := maxf(260.0, size.x - 20.0)
+	var desired_width := maxf(size.x * 0.25, content_width + 28.0)
+	var panel_width := clampf(desired_width, minf(320.0, available_width), minf(600.0, available_width))
+	page_panel.offset_left = -panel_width - 10.0
+	page_panel.custom_minimum_size.x = panel_width
+
 func _show_page(page: String) -> void:
 	if page_body == null:
 		return
@@ -487,6 +497,7 @@ func _show_page(page: String) -> void:
 		"Руководство":
 			_build_guide()
 	_style_page_controls(page_body)
+	_update_page_panel_width()
 	_refresh_header()
 	if page_panel.visible and not was_visible:
 		_animate_panel_in(page_panel)
