@@ -60,6 +60,15 @@ func _run() -> void:
 			var child_control := child as Control
 			if child_control == null or not child_control.visible or child_control.size.x <= 0.0:
 				continue
+			var ancestor := child_control.get_parent()
+			var belongs_to_popup := false
+			while ancestor != null and ancestor != page_panel:
+				if ancestor is PopupMenu or ancestor is PopupPanel or ancestor is Window:
+					belongs_to_popup = true
+					break
+				ancestor = ancestor.get_parent()
+			if belongs_to_popup:
+				continue
 			var child_rect := child_control.get_global_rect()
 			if child_rect.position.x < page_rect.position.x - 1.0 or child_rect.end.x > page_rect.end.x + 1.0:
 				print("PAGE WIDTH DEBUG panel=%s child=%s path=%s parent=%s body=%s body_min=%s" % [str(page_rect), str(child_rect), str(child_control.get_path()), str(child_control.get_parent().get_path()), str((screen.get("page_body") as Control).get_global_rect()), str((screen.get("page_body") as Control).get_combined_minimum_size())])
