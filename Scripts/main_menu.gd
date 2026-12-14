@@ -114,7 +114,6 @@ func _open_world_map() -> void:
 	var boundary_warning := UI.label("", 10, UI.GOLD_LIGHT, false)
 	boundary_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	boundary_warning.custom_minimum_size.y = 34
-	content.add_child(boundary_warning)
 	var update_boundary_warning := func(index: int) -> void:
 		if index == 0:
 			boundary_warning.text = "Важно: для 1936 года используются современные геометрические границы провинций; исторические владельцы и названия накладываются отдельно."
@@ -130,6 +129,7 @@ func _open_world_map() -> void:
 		update_boundary_warning.call(index)
 	)
 	content.add_child(options)
+	content.add_child(boundary_warning)
 	var difficulty := OptionButton.new()
 	difficulty.add_item("Лёгкая сложность", 0)
 	difficulty.add_item("Нормальная сложность", 1)
