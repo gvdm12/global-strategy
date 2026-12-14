@@ -51,6 +51,14 @@ def main():
         assert pixels[center:center + 3] == b"\x00\x00\x01", "center pixel must identify province 1"
         sea = 8 * stride + 1 + 8 * 3
         assert pixels[sea:sea + 3] == b"\x00\x00\x00", "outside polygon must remain sea ID 0"
+    generated_asset = ROOT / "Data" / "province_id_map.png"
+    assert generated_asset.is_file(), "the game must ship a generated province ID map"
+    header = generated_asset.read_bytes()[:24]
+    assert header[:8] == b"\\x89PNG\\r\\n\\x1a\\n"
+    asset_width, asset_height = struct.unpack(">II", header[16:24])
+    assert asset_width >= 8192 and asset_height >= 4096, (
+        f"ID map must retain high zoom detail, got {asset_width}x{asset_height}"
+    )
     print("Province ID map generator: PASS")
 
 
