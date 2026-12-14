@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Static performance contracts for the map and campaign UI hot paths."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def source(path: str) -> str:
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+def block(text: str, start: str, end: str) -> str:
+    left = text.index(start)
+    right = text.index(end, left + len(start))
+    return text[left:right]
+
+
+game_state = source("Scripts/game_state.gd")
+map_canvas = source("Scripts/map_canvas.gd")
+map_renderer = source("Scripts/map_renderer.gd")
+ui_layer = source("Scripts/game_screen_ui_layer_4.gd")
+base = source("Scripts/game_screen_base.gd")
+
+assert "state_changed.connect(save_game)" not in game_state
+assert "state_changed.connect(_schedule_autosave)" in game_state
+assert "_autosave_timer.wait_time = 2.5" in game_state
+assert "_autosave_thread.start" in game_state
+save_body = block(game_state, "func save_game() -> bool:", "func load_game() -> bool:")
+assert "duplicate(true)" not in save_body
+assert "JSON.stringify(payload)" in save_body
+assert "signal province_owner_changed" in game_state
+assert "signal turn_ended" in game_state
+
+metrics_body = block(map_canvas, "func _refresh_map_metrics() -> void:", "func set_map_mode(mode: String) -> void:")
+assert "_refresh_historical_province_shapes" not in metrics_body
+province_refresh = block(map_canvas, "func _refresh_historical_province_shapes(", "func _rebuild_campaign_province_index()")
+assert "duplicate(" not in province_refresh
+assert "update_province_overlays" in province_refresh
+local_regions = block(map_canvas, "func _emit_local_regions(country_name: String) -> void:", "func _select_country_at(")
+assert "province_indices_by_country.get(country_name" in local_regions
+assert "for province in WorldMapData.provinces" not in local_regions
+assert "_cached_label_size" in map_canvas
+assert "KEY_F3" in map_canvas
+assert "func update_province_overlays" in map_renderer
+
+page_refresh = block(ui_layer, "func _refresh_current_page() -> void:", "func _select_map_mode(mode: String) -> void:")
+assert "_show_page(" not in page_refresh
+assert "label.text" not in page_refresh or "_refresh_page_values" in page_refresh
+assert "GameState.ui_dirty.connect(_refresh_current_page)" in base
+
+print("Performance contracts: PASS")
