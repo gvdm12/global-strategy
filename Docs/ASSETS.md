@@ -8,7 +8,7 @@ No music, voice recordings, or third-party audio files are bundled. Short UI, re
 
 | Asset | Source / author | Licence | Status |
 |---|---|---|---|
-| Music | None | — | Not included |
+| Ambient music | Generated at runtime by `Scripts/audio_feedback.gd` as a looped four-chord pad | Original procedural synthesis; no external samples or third-party composition | Implemented |
 | UI click tone | Generated at runtime by `Scripts/audio_feedback.gd` | Original procedural synthesis; no external samples | Implemented |
 | Recruitment / war / peace tones | Generated at runtime by `Scripts/audio_feedback.gd` | Original procedural synthesis; no external samples | Implemented |
 
