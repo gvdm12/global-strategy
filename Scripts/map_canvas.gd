@@ -182,11 +182,7 @@ func _refresh_map_metrics() -> void:
 	country_metrics[own_id] = own_metrics
 	if map_viewport != null and map_viewport.get_child_count() > 0:
 		var renderer = map_viewport.get_child(0)
-		renderer.set("map_metrics", country_metrics)
-		renderer.set("map_mode", map_mode)
-		if map_mode != "political" and map_mode != "ownership":
-			map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-			renderer.queue_redraw()
+		renderer.call("refresh_map_metrics", country_metrics)
 	# Province-state updates are driven only by the narrow ownership signal.
 
 func set_map_mode(mode: String) -> void:
