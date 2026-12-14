@@ -11,8 +11,8 @@
   "map_source_license": "GPL-3.0",
   "province_owners": "Data/4x/province_owners_1914.json",
   "province_owner_coverage": {
-    "matched": 1559,
-    "unknown": 1046,
+    "matched": 3242,
+    "unknown": 265,
     "ambiguous": 0
   },
   "nations": [
