@@ -118,6 +118,12 @@ func country_name_status(country_id: String, scenario_id: String = "") -> String
 		return "not_applicable"
 	return "verified" if country_name_is_verified(country_id, target) else "unverified"
 
+func country_name_tooltip(country_id: String, scenario_id: String = "") -> String:
+	match country_name_status(country_id, scenario_id):
+		"verified": return "Историческое название государства подтверждено."
+		"unverified": return "Историческое название государства не подтверждено; сохранено исходное название."
+		_: return "Используется название текущей карты."
+
 func country_name_for_map(map_name: String, fallback: String = "", scenario_id: String = "") -> String:
 	var iso3 := str(WorldMapData.country_iso3_by_map_name.get(map_name, ""))
 	var iso2 := str(WorldMapData.country_iso2_by_map_name.get(map_name, ""))
