@@ -17,6 +17,13 @@ func _run() -> void:
 	if not WorldMapData.provinces_loaded or WorldMapData.provinces.size() < 1500:
 		_fail("Local world province database did not load at the required scale")
 		return
+	if not WorldMapData.province_id_map_loaded:
+		_fail("Generated province ID texture was not loaded")
+		return
+	if WorldMapData.last_load_time_ms > 5000.0:
+		_fail("World map data load exceeded five seconds: %.1f ms" % WorldMapData.last_load_time_ms)
+		return
+	print("MAP LOAD PERFORMANCE: %.1f ms" % WorldMapData.last_load_time_ms)
 	var sample_province: Dictionary = WorldMapData.provinces[0]
 	if str(sample_province.get("id", "")).is_empty() or sample_province.get("points", PackedVector2Array()).size() < 3:
 		_fail("Local province geometry is incomplete")
@@ -24,6 +31,10 @@ func _run() -> void:
 	var sample_center: Vector2 = sample_province.get("center_point", Vector2.ZERO)
 	if str(WorldMapData.get_province_at(sample_center).get("id", "")) != str(sample_province.get("id", "")):
 		_fail("Province spatial grid did not resolve a known province center")
+		return
+	var sample_uv := Vector2((sample_center.x + 180.0) / 360.0, (90.0 - sample_center.y) / 180.0)
+	if WorldMapData.get_province_id_at_map_uv(sample_uv) != str(sample_province.get("id", "")):
+		_fail("Province ID texture did not resolve a known province center in O(1)")
 		return
 	print("TEST: scenario catalog metadata")
 	for scenario_path in ["res://Data/4x/scenario_1936.json", "res://Data/4x/scenario_1914.json", "res://Data/4x/scenario_2025.json"]:
