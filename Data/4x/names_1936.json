@@ -85,5 +85,10 @@
     "JPN": "#b28b54",
     "TUR": "#b64a46",
     "TR": "#b64a46"
+  },
+  "province_name_policy": {
+    "verified_entries_only": true,
+    "unverified_fallback": "keep_original_world_map_name",
+    "unknown_entries_status": "unverified"
   }
 }
