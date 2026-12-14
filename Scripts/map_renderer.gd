@@ -162,10 +162,15 @@ func refresh_metric_texture() -> void:
 func set_map_mode(mode: String) -> void:
 	map_mode = mode
 	_refresh_shader_uniforms()
+	if _id_sprite == null:
+		queue_redraw()
 
 func refresh_map_metrics(metrics: Dictionary) -> void:
 	map_metrics = metrics
-	refresh_metric_texture()
+	if _metrics_image != null:
+		refresh_metric_texture()
+	else:
+		queue_redraw()
 
 func _refresh_shader_uniforms() -> void:
 	if _id_sprite == null or not is_instance_valid(_id_sprite):
