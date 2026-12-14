@@ -140,6 +140,7 @@ func _set_country_metric(metrics: Dictionary, key: String, value: float) -> bool
 	return changed
 
 func _refresh_map_metrics() -> void:
+	var handler_started_usec := Time.get_ticks_usec()
 	if game_state == null or game_state.country_state == null:
 		return
 	var metrics_changed := false
@@ -191,6 +192,7 @@ func _refresh_map_metrics() -> void:
 		renderer.call("refresh_map_metrics", country_metrics)
 		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	# Province-state updates are driven only by the narrow ownership signal.
+	last_signal_handler_ms = float(Time.get_ticks_usec() - handler_started_usec) / 1000.0
 
 func set_map_mode(mode: String) -> void:
 	map_mode = mode
