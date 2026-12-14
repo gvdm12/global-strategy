@@ -444,8 +444,6 @@ func _update_page_panel_width() -> void:
 		return
 	var content_width := 0.0
 	if page_body != null:
-		for child in page_body.find_children("*", "Control", true, false):
-			(child as Control).update_minimum_size()
 		page_body.update_minimum_size()
 		content_width = page_body.get_combined_minimum_size().x
 	var available_width := maxf(260.0, size.x - 20.0)
