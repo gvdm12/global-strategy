@@ -1,0 +1,86 @@
+extends Node
+
+const NAMES_1914_PATH := "res://Data/4x/names_1914.json"
+const NAMES_1936_PATH := "res://Data/4x/names_1936.json"
+
+var _loaded_scenario_id := ""
+var _country_names: Dictionary = {}
+var _province_names: Dictionary = {}
+
+func _current_scenario_id() -> String:
+	var historical = get_node_or_null("/root/Historical4X")
+	if historical != null and bool(historical.get("initialized")):
+		var state: Dictionary = historical.get("state")
+		var scenario_id := str(state.get("scenario_id", ""))
+		if not scenario_id.is_empty():
+			return scenario_id
+		var data: Dictionary = historical.get("data")
+		return str(data.get("scenario", {}).get("id", ""))
+	var game_state = get_node_or_null("/root/GameState")
+	return str(game_state.get("pending_scenario_id")) if game_state != null else ""
+
+func _ensure_loaded(scenario_id: String = "") -> void:
+	var target := scenario_id if not scenario_id.is_empty() else _current_scenario_id()
+	if target == _loaded_scenario_id:
+		return
+	_loaded_scenario_id = target
+	_country_names.clear()
+	_province_names.clear()
+	var path := ""
+	if target == "world_1914":
+		path = NAMES_1914_PATH
+	elif target == "world_1936":
+		path = NAMES_1936_PATH
+	if path.is_empty() or not FileAccess.file_exists(path):
+		return
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		push_warning("Could not read scenario names: " + path)
+		return
+	var parsed = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		push_warning("Invalid scenario names JSON: " + path)
+		return
+	_country_names = parsed.get("countries", {})
+	_province_names = parsed.get("provinces", {})
+
+func country_name(country_id: String, fallback: String = "", scenario_id: String = "") -> String:
+	_ensure_loaded(scenario_id)
+	var entry = _country_names.get(country_id, {})
+	if typeof(entry) == TYPE_DICTIONARY:
+		if bool(entry.get("verified", false)):
+			return str(entry.get("name", fallback))
+		return fallback
+	return fallback
+
+func province_name(province_id: String, fallback: String = "", scenario_id: String = "") -> String:
+	_ensure_loaded(scenario_id)
+	var entry = _province_names.get(province_id, {})
+	if typeof(entry) == TYPE_DICTIONARY:
+		if bool(entry.get("verified", false)):
+			return str(entry.get("name", fallback))
+		return fallback
+	return fallback
+
+func province_name_is_verified(province_id: String, scenario_id: String = "") -> bool:
+	_ensure_loaded(scenario_id)
+	var entry = _province_names.get(province_id, {})
+	return typeof(entry) == TYPE_DICTIONARY and bool(entry.get("verified", false))
+
+func country_name_for_map(map_name: String, fallback: String = "", scenario_id: String = "") -> String:
+	var iso3 := str(WorldMapData.country_iso3_by_map_name.get(map_name, ""))
+	var iso2 := str(WorldMapData.country_iso2_by_map_name.get(map_name, ""))
+	var result := country_name(iso3, "", scenario_id) if not iso3.is_empty() else ""
+	if result.is_empty() and not iso2.is_empty():
+		result = country_name(iso2, "", scenario_id)
+	return result if not result.is_empty() else fallback
+
+func leader_name(country_id: String, fallback: String = "", government: bool = false) -> String:
+	if not Historical4X.initialized:
+		return fallback
+	var scenario: Dictionary = Historical4X.data.get("scenario", {})
+	var leaders: Dictionary = scenario.get("leaders", {})
+	var leader: Dictionary = leaders.get(country_id, {})
+	var key := "head_of_government" if government else "head_of_state"
+	var value := str(leader.get(key, ""))
+	return value if not value.is_empty() else fallback
