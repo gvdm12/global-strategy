@@ -365,6 +365,10 @@ func _run() -> void:
 	if not Stage3Systems4X.diplomatic_action(vassal_test_state, target_country_id, "vassal") or int(vassal_test_state.get("diplomacy_points", -1)) != 0:
 		_fail("Vassalization did not enforce its 10-point diplomatic cost")
 		return
+	vassal_test_state["diplomacy_points"] = 2
+	if not Stage3Systems4X.diplomatic_action(vassal_test_state, target_country_id, "release_vassal") or int(vassal_test_state.get("diplomacy_points", -1)) != 0:
+		_fail("Releasing a vassal did not enforce its 2-point diplomatic cost")
+		return
 	if not historical.file_territorial_claim(target_country_id, target_province_id):
 		_fail("Could not file a territorial claim on a neighboring province")
 		return
