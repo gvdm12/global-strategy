@@ -410,11 +410,11 @@ func _draw_army_markers(map_size: Vector2, transform_origin: Vector2) -> void:
 			continue
 		var stack: Dictionary = stacks[province_id_value]
 		var owner_id := str(stack.get("owner", ""))
-		var flag_color: Color = WorldMapData.country_color_by_iso2.get(owner_id, Color("#d2b66f"))
-		var marker := Rect2(point + Vector2(-9, -8), Vector2(18, 15))
-		draw_rect(marker.grow(1.5), Color("#202b30"))
-		draw_rect(marker, flag_color)
-		draw_line(point + Vector2(-8, -1), point + Vector2(8, -1), Color("#f7f0dc", 0.8), 1.0)
+		var flag_text := ScenarioNames.flag_emoji(owner_id)
+		var marker := Rect2(point + Vector2(-10, -9), Vector2(20, 17))
+		draw_rect(marker.grow(1.5), Color("#202b30", 0.96))
+		draw_rect(marker, Color("#e8e1cf", 0.94))
+		draw_string(font, point + Vector2(-9, 3), flag_text, HORIZONTAL_ALIGNMENT_LEFT, 20.0, 12, Color("#202b30"))
 		var troops := int(roundi(float(stack.get("troops", 0.0))))
 		var count_text := str(troops) if troops > 0 else str(stack.get("count", 1))
 		var label_size := font.get_string_size(count_text, HORIZONTAL_ALIGNMENT_CENTER, -1, 9)
