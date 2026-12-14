@@ -7,16 +7,19 @@ func _inside(rect: Rect2, viewport_size: Vector2i) -> bool:
 	return rect.position.x >= -1.0 and rect.position.y >= -1.0 and rect.end.x <= float(viewport_size.x) + 1.0 and rect.end.y <= float(viewport_size.y) + 1.0
 
 func _run() -> void:
-	WorldMapData.ensure_loaded()
-	GameState.pending_scenario_id = "world_1936"
-	Historical4X._load_data()
+	var world_map_data = root.get_node("WorldMapData")
+	var game_state = root.get_node("GameState")
+	var historical = root.get_node("Historical4X")
+	world_map_data.ensure_loaded()
+	game_state.pending_scenario_id = "world_1936"
+	historical._load_data()
 	var profile := {
 		"id": "DE", "iso3": "DEU", "name": "Germany", "map_name": "Germany",
 		"capital": "Berlin", "population": 83000000, "area_km2": 357000,
 		"gameplay": {"development": 65, "industry": 70, "stability": 60}
 	}
-	GameState.start_new_game(profile, WorldMapData.country_profiles)
-	if not Historical4X.initialized:
+	game_state.start_new_game(profile, world_map_data.country_profiles)
+	if not historical.initialized:
 		push_error("UI layout test could not initialize the 1936 campaign.")
 		quit(1)
 		return
