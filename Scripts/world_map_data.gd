@@ -536,6 +536,7 @@ func get_province_render_shapes(map_size: Vector2) -> Array[Dictionary]:
 		var owner_color: Color = country_color_by_iso2.get(owner_id, country_color_by_name.get(country_name, Color("#aeb9c4")))
 		province_render_shapes_cache.append({
 			"id": str(province.get("id", "")),
+			"numeric_id": int(province.get("numeric_id", 0)),
 			"name": str(province.get("name", "")),
 			"country": str(province.get("country", "")),
 			"country_name": country_name,
