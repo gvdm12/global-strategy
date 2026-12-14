@@ -128,7 +128,7 @@ func _build_historical_4x() -> void:
 		var law_id := str(law.get("id", ""))
 		var law_cost := float(law.get("cost", 0.0))
 		var law_active := active_laws.has(law_id)
-		var law_button := _button(("%s  •  %s  •  %g золота" % [str(law.get("name", "")), "ВКЛ" if law_active else "ВЫКЛ", law_cost]))
+		var law_button := _button((" %s  •  %s  •  %.0f золота" % [str(law.get("name", "")), "ВКЛ" if law_active else "ВЫКЛ", law_cost]))
 		law_button.tooltip_text = str(law.get("effect", ""))
 		law_button.disabled = not law_active and float(resources.get("gold", 0.0)) < law_cost
 		law_button.pressed.connect(_toggle_4x_law.bind(law_id))
