@@ -81,6 +81,15 @@ func leader_name(country_id: String, fallback: String = "", government: bool = f
 	var scenario: Dictionary = Historical4X.data.get("scenario", {})
 	var leaders: Dictionary = scenario.get("leaders", {})
 	var leader: Dictionary = leaders.get(country_id, {})
+	if leader.is_empty():
+		for nation_value in scenario.get("nations", []):
+			if typeof(nation_value) != TYPE_DICTIONARY:
+				continue
+			var nation: Dictionary = nation_value
+			if str(nation.get("province_owner_id", "")) == country_id:
+				leader = leaders.get(str(nation.get("id", "")), {})
+				if not leader.is_empty():
+					break
 	var key := "head_of_government" if government else "head_of_state"
 	var value := str(leader.get(key, ""))
 	return value if not value.is_empty() else fallback
