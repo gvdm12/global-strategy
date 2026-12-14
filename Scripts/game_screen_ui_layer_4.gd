@@ -3,6 +3,8 @@ extends "res://Scripts/game_screen_ui_3.gd"
 var map_context_panel: PanelContainer
 var map_context_body: VBoxContainer
 var map_context_title: Label
+var campaign_outcome_panel: PanelContainer
+var outcome_panel_dismissed := false
 
 
 func _build_scenarios() -> void:
@@ -131,6 +133,108 @@ func _build_research() -> void:
 				completed_text += ", "
 			completed_text += technology_name
 	completed.add_child(_label(completed_text, 13, "#b8c8c6"))
+
+func _refresh_campaign_outcome_panel() -> void:
+	var campaign: Dictionary = Historical4X.state if Historical4X.initialized else {}
+	var outcome := str(campaign.get("outcome", ""))
+	if advance_button != null:
+		advance_button.disabled = not outcome.is_empty()
+	if outcome.is_empty():
+		outcome_panel_dismissed = false
+		if campaign_outcome_panel != null:
+			campaign_outcome_panel.hide()
+		return
+	if outcome_panel_dismissed:
+		return
+	_ensure_campaign_outcome_panel(campaign, outcome)
+
+func _ensure_campaign_outcome_panel(campaign: Dictionary, outcome: String) -> void:
+	if campaign_outcome_panel != null and is_instance_valid(campaign_outcome_panel):
+		campaign_outcome_panel.show()
+		return
+	if map_context_panel != null:
+		map_context_panel.hide()
+	if page_panel != null:
+		page_panel.hide()
+	campaign_outcome_panel = PanelContainer.new()
+	campaign_outcome_panel.name = "CampaignOutcomePanel"
+	campaign_outcome_panel.z_index = 30
+	campaign_outcome_panel.clip_contents = true
+	campaign_outcome_panel.set_anchors_preset(Control.PRESET_CENTER)
+	campaign_outcome_panel.offset_left = -280.0
+	campaign_outcome_panel.offset_right = 280.0
+	campaign_outcome_panel.offset_top = -220.0
+	campaign_outcome_panel.offset_bottom = 220.0
+	campaign_outcome_panel.custom_minimum_size = Vector2(560.0, 440.0)
+	campaign_outcome_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_apply_panel_style(campaign_outcome_panel, "#1c2a31", "#d0ae68")
+	add_child(campaign_outcome_panel)
+	var outer := VBoxContainer.new()
+	outer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_theme_constant_override("separation", 10)
+	campaign_outcome_panel.add_child(outer)
+	var is_victory := outcome == "victory"
+	var title := _label("ПОБЕДА" if is_victory else "ПОРАЖЕНИЕ", 25, "#e5c27b" if is_victory else "#d58b7e")
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	outer.add_child(title)
+	var description := _label(Historical4X.outcome_description(), 14, "#dce3df")
+	description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	outer.add_child(description)
+	var divider := HSeparator.new()
+	outer.add_child(divider)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.clip_contents = true
+	outer.add_child(scroll)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 7)
+	scroll.add_child(grid)
+	var player_id := str(campaign.get("player_id", ""))
+	var player_armies := 0
+	for army_value in campaign.get("armies", []):
+		if typeof(army_value) == TYPE_DICTIONARY and str(army_value.get("owner", "")) == player_id:
+			player_armies += 1
+	var buildings_total := 0
+	for province_value in campaign.get("provinces", []):
+		if typeof(province_value) != TYPE_DICTIONARY or str(province_value.get("owner", "")) != player_id:
+			continue
+		buildings_total += (province_value.get("buildings", []) as Array).size()
+	var battle_history: Array = campaign.get("battle_history", [])
+	var stats: Dictionary = campaign.get("statistics", {})
+	var resources: Dictionary = campaign.get("resources", {})
+	var research_count := (campaign.get("completed_research", []) as Array).size()
+	var values := [
+		["Ходов", str(campaign.get("turn", 0))],
+		["Провинций", _format_number(int(campaign.get("owned_provinces", 0)))],
+		["Население", _format_number(int(campaign.get("population", 0)))],
+		["Армии", str(player_armies)],
+		["Победы в боях", str(stats.get("battles_won", 0))],
+		["Поражения в боях", str(stats.get("battles_lost", 0))],
+		["Потери", _format_number(int(stats.get("casualties_suffered", 0)))],
+		["Захвачено/построено зданий", str(buildings_total)],
+		["Исследования", str(research_count)],
+		["Казна", "%.1f" % float(resources.get("gold", 0.0))],
+		["Престиж", str(campaign.get("prestige", 0))],
+		["Записей о боях", str(battle_history.size())]
+	]
+	for value in values:
+		var stat_label := _label(str(value[0]), 12, "#9fb0b4")
+		var stat_value := _label(str(value[1]), 14, "#f0eee3")
+		grid.add_child(stat_label)
+		grid.add_child(stat_value)
+	var close_button := _button("ЗАКРЫТЬ ИТОГИ")
+	close_button.custom_minimum_size = Vector2(0, 40)
+	close_button.pressed.connect(func():
+		outcome_panel_dismissed = true
+		campaign_outcome_panel.hide()
+	)
+	outer.add_child(close_button)
 
 func _ensure_map_context_panel() -> void:
 	if map_context_panel != null and is_instance_valid(map_context_panel):
@@ -356,6 +460,7 @@ func _refresh_current_page() -> void:
 	_refresh_header()
 	_refresh_log()
 	_refresh_page_values()
+	_refresh_campaign_outcome_panel()
 	if map_view != null:
 		map_view.set("last_signal_handler_ms", float(Time.get_ticks_usec() - handler_started) / 1000.0)
 
