@@ -137,22 +137,22 @@ func _ensure_map_context_panel() -> void:
 		return
 	map_context_panel = PanelContainer.new()
 	map_context_panel.name = "MapContextPanel"
-	map_context_panel.set_anchors_preset(Control.PRESET_CENTER_LEFT)
-	map_context_panel.offset_left = 10
-	map_context_panel.offset_top = -118
-	map_context_panel.offset_right = 310
-	map_context_panel.offset_bottom = 118
-	map_context_panel.custom_minimum_size = Vector2(300, 236)
+	map_context_panel.z_index = 14
+	map_context_panel.clip_contents = true
+	map_context_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	map_context_panel.custom_minimum_size = Vector2(280, 236)
 	map_context_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(map_context_panel, "#202f34", "#c1a36b")
 	add_child(map_context_panel)
 	var context_scroll := ScrollContainer.new()
 	context_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	context_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	context_scroll.clip_contents = true
 	context_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	map_context_panel.add_child(context_scroll)
 	map_context_body = VBoxContainer.new()
 	map_context_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_context_body.clip_contents = true
 	map_context_body.add_theme_constant_override("separation", 5)
 	context_scroll.add_child(map_context_body)
 	map_context_title = _label("ВЫБРАНО", 12, "#e8d5a5")
@@ -167,6 +167,39 @@ func _ensure_map_context_panel() -> void:
 	close_row.add_child(close)
 	close_row.set_meta("context_close_row", true)
 	map_context_body.add_child(close_row)
+
+func _position_map_context_panel() -> void:
+	if map_context_panel == null or not is_instance_valid(map_context_panel):
+		return
+	var panel_width := clampf(size.x * 0.23, 260.0, 310.0)
+	var panel_height := 236.0
+	var left := 10.0
+	var navigation := get_node_or_null("NavigationPanel") as Control
+	if navigation != null and navigation.visible:
+		left = navigation.get_global_rect().end.x + 10.0
+	var right_limit := size.x - 10.0
+	if page_panel != null and page_panel.visible:
+		right_limit = page_panel.get_global_rect().position.x - 10.0
+	if left + panel_width > right_limit:
+		left = maxf(10.0, right_limit - panel_width)
+	var top := clampf((size.y - panel_height) * 0.5, 118.0, maxf(118.0, size.y - panel_height - 68.0))
+	map_context_panel.offset_left = left
+	map_context_panel.offset_right = left + panel_width
+	map_context_panel.offset_top = top
+	map_context_panel.offset_bottom = top + panel_height
+	map_context_panel.custom_minimum_size = Vector2(panel_width, panel_height)
+
+func _position_map_context_panel_if_visible() -> void:
+	if map_context_panel != null and map_context_panel.visible:
+		_position_map_context_panel()
+
+func _close_map_context_panel() -> void:
+	if map_context_panel != null:
+		map_context_panel.hide()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		_position_map_context_panel_if_visible()
 
 func _append_country_map_summary(country_name: String, relation: Dictionary, own_country: bool) -> void:
 	var player_id := str(Historical4X.state.get("player_id", GameState.country_state.country_id)) if Historical4X.initialized else str(GameState.country_state.country_id)
@@ -201,6 +234,7 @@ func _clear_map_context_actions() -> void:
 
 func _add_map_context_action(caption: String, page: String, tip: String) -> void:
 	var action := _button(caption)
+	action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	action.custom_minimum_size.y = 32
 	action.tooltip_text = tip
 	action.pressed.connect(func():
@@ -249,6 +283,7 @@ func _on_campaign_country_selected(country_name: String) -> void:
 		_add_map_context_action("Дипломатия", "Дипломатия", "Отношения, соглашения и дипломатические действия")
 		_add_map_context_action("Торговля", "Дипломатия", "Открыть торговые соглашения и пошлины")
 		_add_map_context_action("Война и мир", "Дипломатия", "Военные отношения, конфликты и мирные предложения")
+	_position_map_context_panel()
 	map_context_panel.show()
 	_animate_panel_in(map_context_panel)
 	if map_view != null:
@@ -264,6 +299,7 @@ func _on_region_selected(region_id: String, region_name: String) -> void:
 	_add_map_context_action("Построить", "Регионы", "Открыть строительство в выбранной провинции")
 	_add_map_context_action("Нанять", "Армия", "Открыть формирование военных соединений")
 	_add_map_context_action("Улучшить форт", "Регионы", "Открыть региональные улучшения и оборонительные сооружения")
+	_position_map_context_panel()
 	map_context_panel.show()
 	_animate_panel_in(map_context_panel)
 
@@ -308,6 +344,7 @@ func _on_historical_province_selected(province_id: String, province_name: String
 		_add_map_context_action("Улучшить форт", "Историческая 4X", "Оборонительные улучшения провинции")
 	elif not owner_relation.is_empty():
 		_add_map_context_action("Дипломатия", "Дипломатия", "Открыть отношения с владельцем провинции")
+	_position_map_context_panel()
 	map_context_panel.show()
 	_animate_panel_in(map_context_panel)
 
