@@ -18,6 +18,8 @@ def block(text: str, start: str, end: str) -> str:
 game_state = source("Scripts/game_state.gd")
 map_canvas = source("Scripts/map_canvas.gd")
 map_renderer = source("Scripts/map_renderer.gd")
+world_map_data = source("Scripts/world_map_data.gd")
+province_shader = source("Shaders/province_map.gdshader")
 ui_layer = source("Scripts/game_screen_ui_layer_4.gd")
 base = source("Scripts/game_screen_base.gd")
 
@@ -42,6 +44,15 @@ assert "for province in WorldMapData.provinces" not in local_regions
 assert "_cached_label_size" in map_canvas
 assert "KEY_F3" in map_canvas
 assert "func update_province_overlays" in map_renderer
+assert "func _setup_id_shader" in map_renderer
+assert "ImageTexture.create_from_image" in map_renderer
+assert "func get_province_id_at_map_uv" in world_map_data
+assert "get_province_id_at_map_uv(map_uv)" in map_canvas
+assert "province_id_image.get_pixelv(pixel)" in world_map_data
+assert "duplicate(true)" not in block(map_canvas, "func _refresh_historical_province_shapes(", "func _rebuild_campaign_province_index()")
+assert "texture(id_map" in province_shader
+assert "selected_province_id" in province_shader and "hovered_province_id" in province_shader
+assert "Tools/generate_province_id_map.py" in source(".github/workflows/godot-validation.yml")
 
 page_refresh = block(ui_layer, "func _refresh_current_page() -> void:", "func _select_map_mode(mode: String) -> void:")
 assert "_show_page(" not in page_refresh
