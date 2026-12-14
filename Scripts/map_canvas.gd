@@ -711,11 +711,17 @@ func _select_country_at(mouse_position: Vector2) -> void:
 	if local_point.x < 0.0 or local_point.y < 0.0 or local_point.x > map_size.x or local_point.y > map_size.y:
 		empty_space_clicked.emit()
 		return
-	var geographic_point := Vector2(local_point.x / map_size.x * 360.0 - 180.0, 90.0 - local_point.y / map_size.y * 180.0)
-	var province := WorldMapData.get_province_at(geographic_point)
+	var map_uv := local_point / map_size
+	var province_id := WorldMapData.get_province_id_at_map_uv(map_uv)
+	var province := WorldMapData.get_province_by_id(province_id) if not province_id.is_empty() else {}
+	if province.is_empty():
+		var geographic_point := Vector2(local_point.x / map_size.x * 360.0 - 180.0, 90.0 - local_point.y / map_size.y * 180.0)
+		province = WorldMapData.get_province_at(geographic_point)
 	if not province.is_empty():
 		selected_historical_province_id = str(province.get("id", ""))
 		selected_country = str(province.get("country_name", ""))
+		if map_viewport != null and map_viewport.get_child_count() > 0:
+			map_viewport.get_child(0).call("set_selected_province_id", selected_historical_province_id)
 		_emit_local_regions(selected_country)
 		historical_province_selected.emit(selected_historical_province_id, str(province.get("name", "Провинция")))
 		queue_redraw()
