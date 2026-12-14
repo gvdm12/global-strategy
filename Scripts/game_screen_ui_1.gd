@@ -448,6 +448,13 @@ func _build_historical_4x() -> void:
 		)
 		army_row.add_child(move_button)
 		if str(army_data.get("owner", campaign.get("player_id", ""))) == str(campaign.get("player_id", "")):
+			var split_button := _button("РАЗДЕЛИТЬ СТЕК")
+			split_button.disabled = float(army_data.get("strength", 0.0)) < 20.0 or not str(army_data.get("destination", "")).is_empty()
+			split_button.pressed.connect(func():
+				Historical4X.split_army(army_id)
+				_refresh_4x_page()
+			)
+			army_row.add_child(split_button)
 			var merge_select := OptionButton.new()
 			var merge_ids: Array[int] = []
 			for other_value in campaign_armies:
