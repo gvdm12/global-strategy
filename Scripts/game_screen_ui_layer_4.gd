@@ -5,6 +5,15 @@ var map_context_body: VBoxContainer
 var map_context_title: Label
 var campaign_outcome_panel: PanelContainer
 var outcome_panel_dismissed := false
+var peace_offer_panel: PanelContainer
+var peace_offer_target_id := ""
+var peace_offer_province_ids: Array[String] = []
+var peace_offer_checks: Array[CheckBox] = []
+var peace_offer_settlement: OptionButton
+var peace_offer_scroll: ScrollContainer
+var peace_offer_reparations: SpinBox
+var peace_offer_send: Button
+var peace_offer_status: Label
 
 
 func _build_scenarios() -> void:
@@ -133,6 +142,169 @@ func _build_research() -> void:
 				completed_text += ", "
 			completed_text += technology_name
 	completed.add_child(_label(completed_text, 13, "#b8c8c6"))
+
+func _offer_4x_peace(target_id: String) -> void:
+	_show_peace_offer_dialog(target_id)
+
+func _show_peace_offer_dialog(target_id: String) -> void:
+	if peace_offer_panel != null and is_instance_valid(peace_offer_panel):
+		peace_offer_panel.queue_free()
+	peace_offer_target_id = target_id
+	peace_offer_province_ids.clear()
+	peace_offer_checks.clear()
+	var campaign: Dictionary = Historical4X.state
+	var player_id := str(campaign.get("player_id", ""))
+	var target_name := target_id
+	for relation_value in campaign.get("relations", []):
+		if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("id", "")) == target_id:
+			target_name = str(relation_value.get("name", target_id))
+			break
+	peace_offer_panel = PanelContainer.new()
+	peace_offer_panel.name = "PeaceOfferPanel"
+	peace_offer_panel.z_index = 30
+	peace_offer_panel.clip_contents = true
+	peace_offer_panel.set_anchors_preset(Control.PRESET_CENTER)
+	peace_offer_panel.offset_left = -310.0
+	peace_offer_panel.offset_right = 310.0
+	peace_offer_panel.offset_top = -240.0
+	peace_offer_panel.offset_bottom = 240.0
+	peace_offer_panel.custom_minimum_size = Vector2(620.0, 480.0)
+	peace_offer_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_apply_panel_style(peace_offer_panel, "#1c2a31", "#d0ae68")
+	add_child(peace_offer_panel)
+	var outer := VBoxContainer.new()
+	outer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_theme_constant_override("separation", 8)
+	peace_offer_panel.add_child(outer)
+	var title := _label("МИРНЫЕ ПЕРЕГОВОРЫ", 20, "#e5c27b")
+	outer.add_child(title)
+	outer.add_child(_label("Условия для государства: %s" % target_name, 13, "#dce3df"))
+	peace_offer_settlement = OptionButton.new()
+	peace_offer_settlement.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	peace_offer_settlement.add_item("Аннексия занятых провинций (до 3)", 0)
+	peace_offer_settlement.add_item("Вассализация", 1)
+	peace_offer_settlement.add_item("Контрибуция", 2)
+	outer.add_child(peace_offer_settlement)
+	peace_offer_settlement.item_selected.connect(func(_index: int): _refresh_peace_offer_controls())
+	outer.add_child(_label("Выбери провинции, которые твоя армия оккупировала:", 12, "#9fb0b4"))
+	peace_offer_scroll = ScrollContainer.new()
+	peace_offer_scroll.custom_minimum_size = Vector2(0, 170)
+	peace_offer_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	peace_offer_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	peace_offer_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	peace_offer_scroll.clip_contents = true
+	outer.add_child(peace_offer_scroll)
+	var province_list := VBoxContainer.new()
+	province_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	peace_offer_scroll.add_child(province_list)
+	var occupied_count := 0
+	for province_value in campaign.get("provinces", []):
+		if typeof(province_value) != TYPE_DICTIONARY:
+			continue
+		var province: Dictionary = province_value
+		if str(province.get("owner", "")) != target_id or str(province.get("occupied_by", "")) != player_id:
+			continue
+		var province_id := str(province.get("id", ""))
+		var province_name := str(province.get("name", province_id))
+		var check := CheckBox.new()
+		check.text = "%s  •  %s" % [province_name, province_id]
+		check.custom_minimum_size = Vector2(0, 28)
+		check.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		check.tooltip_text = province_name
+		province_list.add_child(check)
+		peace_offer_province_ids.append(province_id)
+		peace_offer_checks.append(check)
+		check.toggled.connect(func(_pressed: bool): _refresh_peace_offer_controls())
+		occupied_count += 1
+	if occupied_count == 0:
+		province_list.add_child(_label("Нет занятых провинций для аннексии.", 12, "#b8c8c6"))
+		peace_offer_settlement.set_item_disabled(0, true)
+		peace_offer_settlement.select(1)
+	var reparations_row := HBoxContainer.new()
+	reparations_row.add_child(_label("Контрибуция (до 25):", 12, "#b8c8c6"))
+	peace_offer_reparations = SpinBox.new()
+	peace_offer_reparations.min_value = 0.0
+	peace_offer_reparations.max_value = 25.0
+	peace_offer_reparations.step = 1.0
+	peace_offer_reparations.value = 5.0
+	peace_offer_reparations.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	reparations_row.add_child(peace_offer_reparations)
+	outer.add_child(reparations_row)
+	peace_offer_status = _label("Предложение стоит 2 очка дипломатии.", 11, "#9fb0b4")
+	outer.add_child(peace_offer_status)
+	var buttons := HBoxContainer.new()
+	buttons.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var cancel := _button("ОТМЕНА")
+	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cancel.pressed.connect(func():
+		peace_offer_panel.hide()
+	)
+	buttons.add_child(cancel)
+	peace_offer_send = _button("ОТПРАВИТЬ ПРЕДЛОЖЕНИЕ")
+	peace_offer_send.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	peace_offer_send.pressed.connect(_submit_peace_offer)
+	buttons.add_child(peace_offer_send)
+	outer.add_child(buttons)
+	_position_peace_offer_panel()
+	peace_offer_panel.show()
+	_refresh_peace_offer_controls()
+
+func _position_peace_offer_panel() -> void:
+	if peace_offer_panel == null:
+		return
+	var panel_width := minf(620.0, maxf(320.0, size.x - 24.0))
+	var panel_height := minf(480.0, maxf(320.0, size.y - 24.0))
+	peace_offer_panel.offset_left = -panel_width * 0.5
+	peace_offer_panel.offset_right = panel_width * 0.5
+	peace_offer_panel.offset_top = -panel_height * 0.5
+	peace_offer_panel.offset_bottom = panel_height * 0.5
+	peace_offer_panel.custom_minimum_size = Vector2(panel_width, panel_height)
+
+func _refresh_peace_offer_controls() -> void:
+	if peace_offer_settlement == null or peace_offer_send == null:
+		return
+	var settlement_id := peace_offer_settlement.get_selected_id()
+	var selected_count := 0
+	for check in peace_offer_checks:
+		if check.button_pressed:
+			selected_count += 1
+	peace_offer_scroll.visible = settlement_id == 0
+	peace_offer_reparations.get_parent().visible = settlement_id == 2
+	peace_offer_send.disabled = settlement_id == 0 and (selected_count == 0 or selected_count > 3)
+	if settlement_id == 0 and selected_count > 3:
+		peace_offer_status.text = "Можно запросить не более трёх провинций."
+	elif settlement_id == 0 and selected_count == 0:
+		peace_offer_status.text = "Выбери хотя бы одну оккупированную провинцию."
+	elif settlement_id == 1:
+		peace_offer_status.text = "Вассализация требует высокого военного превосходства или усталости противника."
+	elif settlement_id == 2:
+		peace_offer_status.text = "Контрибуция — выплата золотом при принятии условий."
+	else:
+		peace_offer_status.text = "Предложение стоит 2 очка дипломатии."
+
+func _submit_peace_offer() -> void:
+	if peace_offer_target_id.is_empty() or peace_offer_settlement == null:
+		return
+	var settlement_id := peace_offer_settlement.get_selected_id()
+	var settlement := "annexation"
+	match settlement_id:
+		1: settlement = "vassal"
+		2: settlement = "contribution"
+	var selected_provinces: Array[String] = []
+	if settlement_id == 0:
+		for index in range(peace_offer_checks.size()):
+			if peace_offer_checks[index].button_pressed:
+				selected_provinces.append(peace_offer_province_ids[index])
+			if selected_provinces.size() > 3:
+				return
+	var reparations := float(peace_offer_reparations.value) if settlement_id == 2 else 0.0
+	if Historical4X.offer_peace(peace_offer_target_id, selected_provinces, reparations, settlement):
+		peace_offer_status.text = "Предложение отправлено. ИИ ответит после оценки условий."
+		peace_offer_send.disabled = true
+		_refresh_current_page()
+	else:
+		peace_offer_status.text = "Не удалось отправить предложение: проверь очки дипломатии и состояние войны."
 
 func _refresh_campaign_outcome_panel() -> void:
 	var campaign: Dictionary = Historical4X.state if Historical4X.initialized else {}
@@ -310,6 +482,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
 		_update_page_panel_width()
 		_position_map_context_panel_if_visible()
+		_position_peace_offer_panel()
 
 func _append_country_map_summary(country_name: String, relation: Dictionary, own_country: bool) -> void:
 	var player_id := str(Historical4X.state.get("player_id", GameState.country_state.country_id)) if Historical4X.initialized else str(GameState.country_state.country_id)
