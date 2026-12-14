@@ -6,6 +6,7 @@ const NAMES_1936_PATH := "res://Data/4x/names_1936.json"
 var _loaded_scenario_id := ""
 var _country_names: Dictionary = {}
 var _province_names: Dictionary = {}
+var _country_colors: Dictionary = {}
 
 func _current_scenario_id() -> String:
 	var historical = get_node_or_null("/root/Historical4X")
@@ -27,6 +28,7 @@ func _ensure_loaded(scenario_id: String = "") -> void:
 	_loaded_scenario_id = target
 	_country_names.clear()
 	_province_names.clear()
+	_country_colors.clear()
 	var path := ""
 	if target == "world_1914":
 		path = NAMES_1914_PATH
@@ -44,6 +46,7 @@ func _ensure_loaded(scenario_id: String = "") -> void:
 		return
 	_country_names = parsed.get("countries", {})
 	_province_names = parsed.get("provinces", {})
+	_country_colors = parsed.get("colors", {})
 
 func country_name(country_id: String, fallback: String = "", scenario_id: String = "") -> String:
 	_ensure_loaded(scenario_id)
@@ -61,6 +64,13 @@ func province_name(province_id: String, fallback: String = "", scenario_id: Stri
 		if bool(entry.get("verified", false)):
 			return str(entry.get("name", fallback))
 		return fallback
+	return fallback
+
+func country_color(country_id: String, fallback: Color = Color("#8d9b8a"), scenario_id: String = "") -> Color:
+	_ensure_loaded(scenario_id)
+	var color_value = _country_colors.get(country_id, "")
+	if typeof(color_value) == TYPE_STRING and not str(color_value).is_empty():
+		return Color(str(color_value))
 	return fallback
 
 func province_name_is_verified(province_id: String, scenario_id: String = "") -> bool:
