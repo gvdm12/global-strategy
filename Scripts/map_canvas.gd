@@ -455,9 +455,10 @@ func _draw_province_names(map_size: Vector2, transform_origin: Vector2, font: Fo
 		var point := _geographic_to_screen(_number_or(province.get("longitude", 0.0)), _number_or(province.get("latitude", 0.0)), map_size, transform_origin)
 		if not _point_is_visible(point):
 			continue
-		var label := str(province.get("name", "unknown"))
+		var fallback_name := str(province.get("name", "unknown"))
+		var label := ScenarioNames.province_name(province_id, fallback_name)
 		if label.is_empty():
-			label = "unknown"
+			label = fallback_name
 		var font_size := 7 if zoom_level < 4.0 else 8
 		var label_size := _cached_label_size(font, label, font_size)
 		if label_size.x > minf(110.0, width * 0.9):
@@ -473,9 +474,9 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 	var font: Font = ThemeDB.fallback_font
 	var occupied_labels: Dictionary = {}
 	var capital_screen_points: Array[Vector2] = []
-	var historical_1936 := Historical4X.initialized and str(Historical4X.state.get("scenario_id", "")) == "world_1936"
+	var historical_scenario := Historical4X.initialized and str(Historical4X.state.get("scenario_id", "")) in ["world_1914", "world_1936"]
 
-	if zoom_level >= 1.0 and not historical_1936:
+	if zoom_level >= 1.0 and not historical_scenario:
 		for capital in capital_points:
 			var point := _geographic_to_screen(
 				_number_or(capital.get("longitude", null), 0.0),
@@ -536,22 +537,7 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 				draw_string(font, point + Vector2(5, -2), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#e7eadf"))
 
 func _historical_1936_country_name(map_name: String) -> String:
-	for profile_value in WorldMapData.country_profiles:
-		if typeof(profile_value) != TYPE_DICTIONARY:
-			continue
-		var profile: Dictionary = profile_value
-		if str(profile.get("map_name", profile.get("name", ""))) != map_name and str(profile.get("name", "")) != map_name:
-			continue
-		var iso3 := str(profile.get("iso3", ""))
-		var iso2 := str(profile.get("id", ""))
-		for nation_value in Historical4X.data.get("scenario", {}).get("nations", []):
-			if typeof(nation_value) != TYPE_DICTIONARY:
-				continue
-			var nation: Dictionary = nation_value
-			if str(nation.get("id", "")) == iso3 or str(nation.get("province_owner_id", "")) == iso2:
-				return str(nation.get("name", "unknown"))
-		return "unknown"
-	return "unknown"
+	return ScenarioNames.country_name_for_map(map_name, map_name)
 
 func _draw_historical_capital_labels(map_size: Vector2, transform_origin: Vector2, font: Font, occupied_labels: Dictionary, capital_screen_points: Array[Vector2]) -> void:
 	for province_value in Historical4X.state.get("provinces", []):
@@ -593,8 +579,8 @@ func _draw_cached_country_names(map_size: Vector2, transform_origin: Vector2, fo
 			continue
 		var base_size := 9 if zoom_level < 1.8 else (11 if zoom_level < 2.8 else (13 if zoom_level < 4.0 else 15))
 		var country_name := str(country["name"])
-		if Historical4X.initialized and str(Historical4X.state.get("scenario_id", "")) == "world_1936":
-			country_name = _historical_1936_country_name(country_name)
+		if Historical4X.initialized:
+			country_name = ScenarioNames.country_name_for_map(country_name, country_name)
 		var label := country_name.to_upper()
 		var max_text_width := maxf(8.0, polygon_width * 0.82)
 		var estimated_size := _cached_label_size(font, label, base_size)
@@ -709,7 +695,7 @@ func _emit_local_regions(country_name: String) -> void:
 		local_regions.append({
 			"id": str(province.get("id", "")),
 			"map_country": country_name,
-			"name": str(province.get("name", "Провинция")),
+			"name": ScenarioNames.province_name(str(province.get("id", "")), str(province.get("name", "Провинция")), str(Historical4X.state.get("scenario_id", ""))),
 			"type": "Стратегическая провинция",
 			"area_km2": _number_or(province.get("area_km2", 0.0)),
 			"polygons": [province.get("points", PackedVector2Array())],
@@ -739,7 +725,7 @@ func _select_country_at(mouse_position: Vector2) -> void:
 		if map_viewport != null and map_viewport.get_child_count() > 0:
 			map_viewport.get_child(0).call("set_selected_province_id", selected_historical_province_id)
 		_emit_local_regions(selected_country)
-		historical_province_selected.emit(selected_historical_province_id, str(province.get("name", "Провинция")))
+		historical_province_selected.emit(selected_historical_province_id, ScenarioNames.province_name(selected_historical_province_id, str(province.get("name", "Провинция"))))
 		queue_redraw()
 		return
 	var grid_column := clampi(floori((geographic_point.x + 180.0) / 360.0 * MAP_GRID_COLUMNS), 0, MAP_GRID_COLUMNS - 1)
