@@ -113,17 +113,22 @@ func _run() -> void:
 	var peace_campaign: Dictionary = Historical4X.state
 	var peace_player_id := str(peace_campaign.get("player_id", ""))
 	var peace_target_id := ""
-	for relation_value in peace_campaign.get("relations", []):
-		if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("id", "")) != peace_player_id:
-			peace_target_id = str(relation_value.get("id", ""))
-			relation_value["status"] = "war"
-			relation_value["peace_offer"] = {}
-			break
 	var occupied_for_offer := false
-	for province_value in peace_campaign.get("provinces", []):
-		if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("owner", "")) == peace_target_id:
-			province_value["occupied_by"] = peace_player_id
-			occupied_for_offer = true
+	for relation_value in peace_campaign.get("relations", []):
+		if typeof(relation_value) != TYPE_DICTIONARY:
+			continue
+		var candidate_id := str(relation_value.get("id", ""))
+		if candidate_id.is_empty() or candidate_id == peace_player_id:
+			continue
+		for province_value in peace_campaign.get("provinces", []):
+			if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("owner", "")) == candidate_id:
+				peace_target_id = candidate_id
+				relation_value["status"] = "war"
+				relation_value["peace_offer"] = {}
+				province_value["occupied_by"] = peace_player_id
+				occupied_for_offer = true
+				break
+		if occupied_for_offer:
 			break
 	if peace_target_id.is_empty() or not occupied_for_offer:
 		push_error("Peace offer UI test could not prepare an occupied foreign province")
