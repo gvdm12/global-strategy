@@ -591,8 +591,50 @@ func _run() -> void:
 		_fail("Identical AI seeds produced different military or territorial results")
 		return
 	var countries_after_20: Dictionary = {}
+	var simulation_start_turn := int(ai_state.get("turn", 0))
 	for ai_turn in range(100):
 		TurnManager4X.advance(ai_state, historical.data)
+		if ai_turn == 59:
+			if int(ai_state.get("turn", 0)) != simulation_start_turn + 60:
+				_fail("Full-world 60-turn simulation did not advance exactly 60 turns")
+				return
+			var simulated_province_ids: Dictionary = {}
+			for simulated_province_value in ai_state.get("provinces", []):
+				if typeof(simulated_province_value) == TYPE_DICTIONARY:
+					simulated_province_ids[str(simulated_province_value.get("id", ""))] = true
+			var simulated_army_ids: Dictionary = {}
+			for simulated_army_value in ai_state.get("armies", []):
+				if typeof(simulated_army_value) != TYPE_DICTIONARY:
+					_fail("60-turn simulation produced a non-dictionary army")
+					return
+				var simulated_army: Dictionary = simulated_army_value
+				var simulated_army_id := int(simulated_army.get("id", -1))
+				var simulated_location := str(simulated_army.get("location", ""))
+				var simulated_destination := str(simulated_army.get("destination", ""))
+				if simulated_army_id < 0 or simulated_army_ids.has(simulated_army_id):
+					_fail("60-turn simulation produced a missing or duplicate army ID")
+					return
+				simulated_army_ids[simulated_army_id] = true
+				if not simulated_province_ids.has(simulated_location) or (not simulated_destination.is_empty() and not simulated_province_ids.has(simulated_destination)):
+					_fail("60-turn simulation produced an army with an invalid province route")
+					return
+				if float(simulated_army.get("strength", -1.0)) < 0.0 or float(simulated_army.get("morale", -1.0)) < 0.0 or float(simulated_army.get("morale", 101.0)) > 100.0:
+					_fail("60-turn simulation produced invalid army strength or morale")
+					return
+			var simulated_resources: Dictionary = ai_state.get("resources", {})
+			for resource_key in ["gold", "food", "materials"]:
+				var resource_amount := float(simulated_resources.get(resource_key, 0.0))
+				if is_nan(resource_amount) or is_inf(resource_amount):
+					_fail("60-turn simulation produced a non-finite " + resource_key + " balance")
+					return
+			var simulated_inflation := float(ai_state.get("inflation", 0.0))
+			if is_nan(simulated_inflation) or is_inf(simulated_inflation) or simulated_inflation < 0.0 or simulated_inflation > 0.25:
+				_fail("60-turn simulation produced invalid inflation")
+				return
+			if float(ai_state.get("debt", 0.0)) < 0.0:
+				_fail("60-turn simulation produced negative public debt")
+				return
+			print("HEADLESS 60-TURN SIMULATION: PASS")
 		if ai_turn == 19:
 			for province_value in ai_state.get("provinces", []):
 				if typeof(province_value) == TYPE_DICTIONARY:
