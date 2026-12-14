@@ -154,7 +154,8 @@ static func _process_unrest(state: Dictionary) -> void:
 				if not has_rebel_army:
 					armies.append({"id":int(state.get("next_army_id", 1)),"unit_id":"rebels","name":"Повстанческий отряд","owner":"REBELS","rebel":true,"strength":float(province["revolt_strength"]),"morale":65,"supplied":false,"location":rebellion_id,"destination":"","movement_progress":0})
 					state["next_army_id"] = int(state.get("next_army_id", 1)) + 1
-				_add_news(state, "Вспыхнуло восстание", "В провинции %s началось восстание. Снизьте недовольство или направьте силы для восстановления контроля." % str(province.get("name", rebellion_id)), "politics")
+				var rebellion_province_name := ScenarioNames.province_name(rebellion_id, str(province.get("name", rebellion_id)), str(state.get("scenario_id", "")))
+				_add_news(state, "Вспыхнуло восстание", "В провинции %s началось восстание. Снизьте недовольство или направьте силы для восстановления контроля." % rebellion_province_name, "politics")
 		provinces[index] = province
 	state["provinces"] = provinces
 	state["armies"] = armies
