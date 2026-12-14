@@ -136,12 +136,12 @@ func _ensure_map_context_panel() -> void:
 	if map_context_panel != null and is_instance_valid(map_context_panel):
 		return
 	map_context_panel = PanelContainer.new()
-	map_context_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	map_context_panel.offset_left = -300
-	map_context_panel.offset_top = -230
-	map_context_panel.offset_right = -12
-	map_context_panel.offset_bottom = -68
-	map_context_panel.custom_minimum_size = Vector2(288, 0)
+	map_context_panel.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	map_context_panel.offset_left = 10
+	map_context_panel.offset_top = -118
+	map_context_panel.offset_right = 310
+	map_context_panel.offset_bottom = 118
+	map_context_panel.custom_minimum_size = Vector2(300, 236)
 	map_context_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(map_context_panel, "#202f34", "#c1a36b")
 	add_child(map_context_panel)
@@ -160,6 +160,27 @@ func _ensure_map_context_panel() -> void:
 	close_row.add_child(close)
 	close_row.set_meta("context_close_row", true)
 	map_context_body.add_child(close_row)
+
+func _append_country_map_summary(country_name: String, relation: Dictionary, own_country: bool) -> void:
+	var player_id := str(Historical4X.state.get("player_id", GameState.country_state.country_id)) if Historical4X.initialized else str(GameState.country_state.country_id)
+	var country_id := str(relation.get("id", player_id if own_country else ""))
+	var leader := str(relation.get("leader_name", relation.get("head_of_state_name", "неизвестно")))
+	var population := float(relation.get("population", 0.0))
+	if own_country:
+		leader = GameState.president_name if not GameState.president_name.is_empty() else leader
+		population = float(Historical4X.state.get("population", GameState.campaign_state.get("population", 0.0))) if Historical4X.initialized else float(GameState.campaign_state.get("population", 0.0))
+	var armies: Array = Historical4X.state.get("armies", []) if Historical4X.initialized else GameState.campaign_state.get("armies", [])
+	var army_count := 0
+	for army_value in armies:
+		if typeof(army_value) == TYPE_DICTIONARY and str(army_value.get("owner", "")) == country_id:
+			army_count += 1
+	var relation_score := int(relation.get("relation", relation.get("trust", 50)))
+	var relation_text := "ваше государство" if own_country else "%d/100" % relation_score
+	var summary := _label("Флаг: %s\nЛидер: %s\nНаселение: %.1f млн\nАрмия: %d соединений\nОтношение: %s" % [
+		_country_flag(country_id), leader, population, army_count, relation_text
+	], 10, "#d5d9cd")
+	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	map_context_body.add_child(summary)
 
 func _clear_map_context_actions() -> void:
 	_ensure_map_context_panel()
@@ -189,20 +210,31 @@ func _on_map_empty_space_clicked() -> void:
 func _on_campaign_country_selected(country_name: String) -> void:
 	var handler_started := Time.get_ticks_usec()
 	var own_country := str(GameState.country_profile.get("map_name", GameState.country_state.country_name))
+	var own_selected := country_name == own_country
+	var relations: Array = Historical4X.state.get("relations", []) if Historical4X.initialized else GameState.relations
+	var selected_relation: Dictionary = {}
+	selected_diplomacy_id = ""
+	if not own_selected:
+		for relation_value in relations:
+			if typeof(relation_value) != TYPE_DICTIONARY:
+				continue
+			var relation: Dictionary = relation_value
+			if str(relation.get("map_name", relation.get("name", ""))) == country_name:
+				selected_relation = relation
+				selected_diplomacy_id = str(relation.get("id", ""))
+				break
+	else:
+		selected_relation = {"id": str(Historical4X.state.get("player_id", GameState.country_state.country_id)) if Historical4X.initialized else GameState.country_state.country_id}
 	_ensure_map_context_panel()
 	_clear_map_context_actions()
-	map_context_title.text = country_name.to_upper()
-	if country_name == own_country:
-		map_context_title.text = "ВАШЕ ГОСУДАРСТВО"
+	var country_id := str(selected_relation.get("id", ""))
+	map_context_title.text = (_country_flag(country_id) + "  " if not country_id.is_empty() else "") + country_name.to_upper()
+	_append_country_map_summary(country_name, selected_relation, own_selected)
+	if own_selected:
 		_add_map_context_action("Обзор страны", "Обзор", "Показатели и состояние вашего государства")
 		_add_map_context_action("Экономика и торговля", "Экономика", "Бюджет, торговля и хозяйственные решения")
 		_add_map_context_action("Армия и укрепления", "Армия", "Военные соединения и управление армией")
 	else:
-		selected_diplomacy_id = ""
-		for relation in GameState.relations:
-			if str(relation.get("map_name", "")) == country_name:
-				selected_diplomacy_id = str(relation.get("id", ""))
-				break
 		_add_map_context_action("Дипломатия", "Дипломатия", "Отношения, соглашения и дипломатические действия")
 		_add_map_context_action("Торговля", "Дипломатия", "Открыть торговые соглашения и пошлины")
 		_add_map_context_action("Война и мир", "Дипломатия", "Военные отношения, конфликты и мирные предложения")
