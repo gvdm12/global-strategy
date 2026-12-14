@@ -433,7 +433,7 @@ func _load_provinces() -> void:
 
 func _load_province_id_map() -> void:
 	var path := PROVINCE_ID_MAP_2025_PATH if str(GameState.pending_scenario_id) == "world_2025" else PROVINCE_ID_MAP_PATH
-	if not FileAccess.file_exists(path):
+	if not ResourceLoader.exists(path):
 		return
 	var loaded_texture := ResourceLoader.load(path) as Texture2D
 	if loaded_texture == null:
