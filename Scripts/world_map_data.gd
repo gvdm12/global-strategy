@@ -435,9 +435,13 @@ func _load_province_id_map() -> void:
 	var path := PROVINCE_ID_MAP_2025_PATH if str(GameState.pending_scenario_id) == "world_2025" else PROVINCE_ID_MAP_PATH
 	if not FileAccess.file_exists(path):
 		return
-	var loaded_image := Image.load_from_file(path)
-	if loaded_image == null or loaded_image.is_empty() or loaded_image.get_format() != Image.FORMAT_RGB8:
-		push_warning("Province ID map is missing, empty, or not RGB8: " + path)
+	var loaded_texture := ResourceLoader.load(path) as Texture2D
+	if loaded_texture == null:
+		push_warning("Province ID map texture could not be loaded: " + path)
+		return
+	var loaded_image := loaded_texture.get_image()
+	if loaded_image == null or loaded_image.is_empty() or not loaded_image.get_format() in [Image.FORMAT_RGB8, Image.FORMAT_RGBA8]:
+		push_warning("Province ID map is missing, empty, or not 8-bit RGB/RGBA: " + path)
 		return
 	province_id_image = loaded_image
 	province_id_map_loaded = province_id_image.get_width() > 0 and province_id_image.get_height() > 0
