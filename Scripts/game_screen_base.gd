@@ -284,6 +284,8 @@ func _build_interface() -> void:
 	event_bar.offset_top = 114
 	event_bar.offset_right = 360
 	event_bar.offset_bottom = 158
+	event_bar.custom_minimum_size = Vector2(350, 44)
+	event_bar.clip_contents = true
 	event_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_apply_panel_style(event_bar, "#17252b", "#746343")
 	add_child(event_bar)
