@@ -50,6 +50,9 @@ func _run() -> void:
 	if ScenarioNames.country_name("RUS", "Russia") != "Российская империя":
 		_fail("1914 Russian Empire name was not resolved by ScenarioNames")
 		return
+	if ScenarioNames.flag_code("DEU") != "DE":
+		_fail("1914 country flag alias was not resolved")
+		return
 	if ScenarioNames.province_name("RUS-ADM1-051", "Sverdlovsk") != "Екатеринбург":
 		_fail("1914 Yekaterinburg historical province name was not resolved")
 		return
@@ -126,6 +129,9 @@ func _run() -> void:
 	historical._load_data()
 	if ScenarioNames.country_name("SOV", "Soviet Union") != "СССР":
 		_fail("1936 Soviet country name was not resolved by ScenarioNames")
+		return
+	if ScenarioNames.flag_code("SOV") != "RU":
+		_fail("1936 Soviet flag alias was not resolved")
 		return
 	if ScenarioNames.province_name("RUS-ADM1-012", "Leningrad") != "Ленинград":
 		_fail("1936 Leningrad historical province name was not resolved")
