@@ -233,11 +233,14 @@ func _on_historical_province_selected(province_id: String, province_name: String
 	map_context_panel.show()
 
 func _refresh_current_page() -> void:
+	var handler_started := Time.get_ticks_usec()
 	# Rebuilding the active page recreates controls and theme resources.
 	# Keep the page tree stable; update only explicitly marked live values.
 	_refresh_header()
 	_refresh_log()
 	_refresh_page_values()
+	if map_view != null:
+		map_view.set("last_signal_handler_ms", float(Time.get_ticks_usec() - handler_started) / 1000.0)
 
 func _refresh_page_values() -> void:
 	if page_body == null or not page_panel.visible:
