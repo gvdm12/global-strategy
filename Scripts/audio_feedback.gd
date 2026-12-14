@@ -34,7 +34,8 @@ func _make_ambient_music() -> AudioStreamWAV:
 		var time := float(index) / float(SAMPLE_RATE)
 		var section := mini(chords.size() - 1, floori(time / section_duration))
 		var section_time := fmod(time, section_duration)
-		var blend := smoothstep(section_duration - 0.55, section_duration, section_time)
+		var blend := clampf((section_time - (section_duration - 0.55)) / 0.55, 0.0, 1.0)
+		blend = blend * blend * (3.0 - 2.0 * blend)
 		var current_chord: Array = chords[section]
 		var next_chord: Array = chords[(section + 1) % chords.size()]
 		var value := 0.0
