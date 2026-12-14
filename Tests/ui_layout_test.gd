@@ -34,24 +34,39 @@ func _run() -> void:
 	screen.call("_show_page", "Обзор")
 	screen.call("_ensure_map_context_panel")
 	var context := screen.get("map_context_panel") as Control
+	var navigation := screen.get_node("NavigationPanel") as Control
+	var page_panel := screen.get_node("PagePanel") as Control
+	navigation.show()
+	page_panel.show()
 	context.show()
 
 	for resolution in [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]:
 		test_viewport.size = resolution
 		await process_frame
-		for node_name in ["PagePanel", "BottomNavigationPanel", "AdvanceTurnButton", "MapModesPanel", "EventNotificationPanel", "MapContextPanel"]:
+		screen.call("_position_map_context_panel")
+		for node_name in ["TopStatusBar", "NavigationPanel", "PagePanel", "BottomNavigationPanel", "AdvanceTurnButton", "MapModesPanel", "EventNotificationPanel", "ZoomPanel", "MapContextPanel"]:
 			var node: Control = context if node_name == "MapContextPanel" else screen.get_node_or_null(node_name) as Control
 			if node == null or not _inside(node.get_global_rect(), resolution):
 				print("UI DEBUG %s rect=%s viewport=%s" % [node_name, str(node.get_global_rect()) if node != null else "null", str(resolution)])
 				push_error("UI element %s is outside viewport %s" % [node_name, resolution])
 				quit(1)
 				return
+		if context.get_global_rect().intersects(page_panel.get_global_rect()) or context.get_global_rect().intersects(navigation.get_global_rect()):
+			push_error("Map context popup overlaps navigation or page panel at %s" % resolution)
+			quit(1)
+			return
 		var bottom_nav := screen.get_node("BottomNavigationPanel") as Control
 		var advance := screen.get_node("AdvanceTurnButton") as Control
 		if bottom_nav.get_global_rect().intersects(advance.get_global_rect()):
 			push_error("Bottom navigation overlaps the next-turn button at %s" % resolution)
 			quit(1)
 			return
+		for label_name in ["top_stats", "income_stats", "diplomacy_stats", "stability_stats", "prestige_stats", "date_label"]:
+			var stat_label := screen.get(label_name) as Label
+			if stat_label == null or stat_label.tooltip_text.is_empty():
+				push_error("Top bar statistic %s has no tooltip" % label_name)
+				quit(1)
+				return
 		print("UI LAYOUT PASS: %dx%d" % [resolution.x, resolution.y])
 
 	print("UI responsive layout: PASS")
