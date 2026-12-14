@@ -134,9 +134,15 @@ func _load_profile_metrics() -> void:
 		}
 	_refresh_map_metrics()
 
+func _set_country_metric(metrics: Dictionary, key: String, value: float) -> bool:
+	var changed := not metrics.has(key) or not is_equal_approx(float(metrics.get(key, 0.0)), value)
+	metrics[key] = value
+	return changed
+
 func _refresh_map_metrics() -> void:
 	if game_state == null or game_state.country_state == null:
 		return
+	var metrics_changed := false
 	for profile in game_state.country_profiles:
 		if typeof(profile) != TYPE_DICTIONARY:
 			continue
@@ -146,9 +152,9 @@ func _refresh_map_metrics() -> void:
 		if world_state.is_empty():
 			continue
 		var metrics: Dictionary = country_metrics.get(map_name, {})
-		metrics["population_raw"] = _number_or(world_state.get("population", metrics.get("population_raw", 0)), 0.0)
-		metrics["development"] = _number_or(world_state.get("development", metrics.get("development", 45.0)), 45.0)
-		metrics["economy"] = _number_or(world_state.get("economy_index", metrics.get("economy", 45.0)), 45.0)
+		metrics_changed = _set_country_metric(metrics, "population_raw", _number_or(world_state.get("population", metrics.get("population_raw", 0)), 0.0)) or metrics_changed
+		metrics_changed = _set_country_metric(metrics, "development", _number_or(world_state.get("development", metrics.get("development", 45.0)), 45.0)) or metrics_changed
+		metrics_changed = _set_country_metric(metrics, "economy", _number_or(world_state.get("economy_index", metrics.get("economy", 45.0)), 45.0)) or metrics_changed
 		country_metrics[map_name] = metrics
 		country_metrics[country_id] = metrics
 	for relation in game_state.relations:
@@ -156,7 +162,7 @@ func _refresh_map_metrics() -> void:
 		var relation_map_name := str(relation.get("map_name", ""))
 		var relation_metrics: Dictionary = country_metrics.get(relation_id, country_metrics.get(relation_map_name, {}))
 		if not relation_metrics.is_empty():
-			relation_metrics["diplomacy"] = _number_or(relation.get("relation", relation.get("trust", 50)), 50.0)
+			metrics_changed = _set_country_metric(relation_metrics, "diplomacy", _number_or(relation.get("relation", relation.get("trust", 50)), 50.0)) or metrics_changed
 			country_metrics[relation_id] = relation_metrics
 			if not relation_map_name.is_empty():
 				country_metrics[relation_map_name] = relation_metrics
@@ -170,17 +176,17 @@ func _refresh_map_metrics() -> void:
 	for metric_key in country_metrics.keys():
 		var metrics: Dictionary = country_metrics[metric_key]
 		var raw_population := _number_or(metrics.get("population_raw", null), 0.0)
-		metrics["population"] = clampf(log(raw_population + 1.0) / log(max_population + 1.0) * 100.0, 0.0, 100.0)
+		metrics_changed = _set_country_metric(metrics, "population", clampf(log(raw_population + 1.0) / log(max_population + 1.0) * 100.0, 0.0, 100.0)) or metrics_changed
 		country_metrics[metric_key] = metrics
 	var own_metrics: Dictionary = country_metrics.get(own_name, {})
-	own_metrics["population_raw"] = own_population
-	own_metrics["population"] = clampf(log(own_population + 1.0) / log(max_population + 1.0) * 100.0, 0.0, 100.0)
-	own_metrics["development"] = _number_or(game_state.country_state.development, 0.0)
-	own_metrics["economy"] = _number_or(game_state.country_state.development, 0.0) * 0.45 + _number_or(game_state.country_state.industry, 0.0) * 0.55
-	own_metrics["diplomacy"] = 100.0
+	metrics_changed = _set_country_metric(own_metrics, "population_raw", own_population) or metrics_changed
+	metrics_changed = _set_country_metric(own_metrics, "population", clampf(log(own_population + 1.0) / log(max_population + 1.0) * 100.0, 0.0, 100.0)) or metrics_changed
+	metrics_changed = _set_country_metric(own_metrics, "development", _number_or(game_state.country_state.development, 0.0)) or metrics_changed
+	metrics_changed = _set_country_metric(own_metrics, "economy", _number_or(game_state.country_state.development, 0.0) * 0.45 + _number_or(game_state.country_state.industry, 0.0) * 0.55) or metrics_changed
+	metrics_changed = _set_country_metric(own_metrics, "diplomacy", 100.0) or metrics_changed
 	country_metrics[own_name] = own_metrics
 	country_metrics[own_id] = own_metrics
-	if map_viewport != null and map_viewport.get_child_count() > 0 and map_mode != "political" and map_mode != "ownership":
+	if metrics_changed and map_viewport != null and map_viewport.get_child_count() > 0 and map_mode != "political" and map_mode != "ownership":
 		var renderer = map_viewport.get_child(0)
 		renderer.call("refresh_map_metrics", country_metrics)
 		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
