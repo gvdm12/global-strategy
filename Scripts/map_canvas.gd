@@ -45,6 +45,7 @@ var selected_historical_province_id := ""
 var initialized_region_countries: Dictionary = {}
 var province_indices_by_country: Dictionary = {}
 var campaign_province_by_id: Dictionary = {}
+var campaign_owner_colors_cache: Dictionary = {}
 var label_size_cache: Dictionary = {}
 var labels_ready := true
 var label_settle_timer: Timer
@@ -263,23 +264,28 @@ func _draw() -> void:
 
 
 
-func _campaign_owner_colors() -> Dictionary:
-	var colors: Dictionary = WorldMapData.country_color_by_iso2.duplicate()
-	if not Historical4X.initialized:
-		return colors
-	var owner_ids: Dictionary = {}
-	for province_value in Historical4X.state.get("provinces", []):
-		if typeof(province_value) == TYPE_DICTIONARY:
-			var owner_id := str(province_value.get("owner", ""))
-			if not owner_id.is_empty():
-				owner_ids[owner_id] = true
-	for owner_id_value in owner_ids.keys():
-		var owner_id := str(owner_id_value)
-		if colors.has(owner_id):
-			continue
-		var hue := float(posmod(owner_id.hash(), 360)) / 360.0
-		colors[owner_id] = Color.from_hsv(hue, 0.38, 0.84)
-	return colors
+func _campaign_owner_colors(changed_ids: Array = []) -> Dictionary:
+	if campaign_owner_colors_cache.is_empty():
+		campaign_owner_colors_cache = WorldMapData.country_color_by_iso2.duplicate()
+		if changed_ids.is_empty():
+			for province_value in Historical4X.state.get("provinces", []):
+				if typeof(province_value) == TYPE_DICTIONARY:
+					_ensure_campaign_owner_color(str(province_value.get("owner", "")))
+		else:
+			for province_id_value in changed_ids:
+				var province: Dictionary = campaign_province_by_id.get(str(province_id_value), {})
+				_ensure_campaign_owner_color(str(province.get("owner", "")))
+	elif not changed_ids.is_empty():
+		for province_id_value in changed_ids:
+			var province: Dictionary = campaign_province_by_id.get(str(province_id_value), {})
+			_ensure_campaign_owner_color(str(province.get("owner", "")))
+	return campaign_owner_colors_cache
+
+func _ensure_campaign_owner_color(owner_id: String) -> void:
+	if owner_id.is_empty() or campaign_owner_colors_cache.has(owner_id):
+		return
+	var hue := float(posmod(owner_id.hash(), 360)) / 360.0
+	campaign_owner_colors_cache[owner_id] = Color.from_hsv(hue, 0.38, 0.84)
 
 func _refresh_historical_province_shapes(changed_ids: Array = []) -> void:
 	if map_viewport == null or map_viewport.get_child_count() == 0 or not Historical4X.initialized:
@@ -314,7 +320,7 @@ func _refresh_historical_province_shapes(changed_ids: Array = []) -> void:
 			"at_war": countries_at_war.has(str(province.get("owner", "")))
 		}
 	renderer.set("province_states", states)
-	renderer.set("owner_colors", _campaign_owner_colors())
+	renderer.set("owner_colors", _campaign_owner_colors(changed_ids))
 	renderer.set("map_metrics", country_metrics)
 	renderer.set("map_mode", map_mode)
 	if not changed_ids.is_empty():
