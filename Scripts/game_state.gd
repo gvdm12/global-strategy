@@ -1,7 +1,14 @@
 extends Node
 
 signal state_changed
+signal turn_ended
+signal province_owner_changed(province_ids: Array)
+signal ui_dirty
 signal log_added(message: String)
+
+var _autosave_timer: Timer
+var _autosave_thread: Thread
+var _autosave_mutex := Mutex.new()
 
 const COUNTRY_STATE_MODEL = preload("res://Scripts/country_state.gd")
 const SAVE_MIGRATOR = preload("res://Scripts/save_migrator.gd")
@@ -307,8 +314,52 @@ func _campaign_string_array(key: String) -> Array[String]:
 func _ready() -> void:
 	_load_user_settings()
 	_load_current_leaders()
-	if not state_changed.is_connected(save_game):
-		state_changed.connect(save_game)
+	_autosave_timer = Timer.new()
+	_autosave_timer.one_shot = true
+	_autosave_timer.wait_time = 2.5
+	_autosave_timer.timeout.connect(_on_autosave_timeout)
+	add_child(_autosave_timer)
+	if not state_changed.is_connected(_schedule_autosave):
+		state_changed.connect(_schedule_autosave)
+
+func _schedule_autosave() -> void:
+	if _autosave_timer != null and not campaign_state.is_empty():
+		_autosave_timer.start(2.5)
+
+func _on_autosave_timeout() -> void:
+	if campaign_state.is_empty() or country_state == null:
+		return
+	if _autosave_thread != null and _autosave_thread.is_started():
+		_autosave_timer.start(0.5)
+		return
+	var payload := {
+		"version": SAVE_MIGRATOR.CURRENT_VERSION,
+		"campaign_state": campaign_state,
+		"campaign_initialized": Historical4X.initialized
+	}
+	var json_text := JSON.stringify(payload)
+	_autosave_thread = Thread.new()
+	var error := _autosave_thread.start(_write_save_text.bind(json_text))
+	if error != OK:
+		_autosave_thread = null
+		save_game()
+
+func _write_save_text(json_text: String) -> void:
+	_autosave_mutex.lock()
+	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if file != null:
+		file.store_string(json_text)
+		file.close()
+	_autosave_mutex.unlock()
+
+func _finish_autosave_thread() -> void:
+	if _autosave_thread != null and _autosave_thread.is_started():
+		_autosave_thread.wait_to_finish()
+	_autosave_thread = null
+
+func _emit_state_changed() -> void:
+	state_changed.emit()
+	ui_dirty.emit()
 
 func _load_user_settings() -> void:
 	var config := ConfigFile.new()
@@ -371,6 +422,7 @@ func _apply_profile_leaders(country_id: String) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
+		_finish_autosave_thread()
 		save_game()
 
 func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
@@ -435,7 +487,7 @@ func start_new_game(profile: Dictionary, all_profiles: Array) -> void:
 	auto_turn_enabled = false
 	auto_turn_speed = int(user_settings.get("auto_turn_speed", 1))
 	_add_log("Начало нового государства: %s." % country_state.country_name)
-	state_changed.emit()
+	_emit_state_changed()
 
 func _build_relations() -> void:
 	var neighbor_ids: Array = country_profile.get("neighbors", [])
@@ -578,7 +630,7 @@ func set_budget_allocation(category: String, value: int) -> void:
 	if not Historical4X.set_budget(category, float(value)):
 		return
 	_add_log("Изменено финансирование: %s — %d пунктов." % [category, roundi(float(campaign_state.get(category + "_budget", 0.0)))])
-	state_changed.emit()
+	_emit_state_changed()
 
 func appoint_president(name: String) -> void:
 	var cleaned_name := name.strip_edges()
@@ -586,7 +638,7 @@ func appoint_president(name: String) -> void:
 		return
 	president_name = cleaned_name
 	_add_log("Назначен глава государства: %s." % president_name)
-	state_changed.emit()
+	_emit_state_changed()
 
 func initialize_regions(country_map_name: String, regions: Array, cities: Array) -> void:
 	if country_state == null or country_map_name.is_empty():
@@ -669,7 +721,7 @@ func initialize_regions(country_map_name: String, regions: Array, cities: Array)
 		region_country_id = owner_id
 		_add_log("Загружены провинции государства %s: %d." % [owner_name, added_count])
 		_calculate_budget()
-		state_changed.emit()
+		_emit_state_changed()
 
 func _redistribute_region_population(country_id: String = "") -> void:
 	if country_state == null or region_states.is_empty():
@@ -730,7 +782,7 @@ func set_region_tax_rate(region_id: String, value: int) -> void:
 	region_states[region_id] = region
 	_calculate_budget()
 	_add_log("Налоговая ставка региона %s: %d%% → %d%%." % [str(region.get("name", "Регион")), previous_rate, int(region["tax_rate"])])
-	state_changed.emit()
+	_emit_state_changed()
 
 func transfer_region_ownership(region_id: String, target_country_id: String, notify: bool = true) -> void:
 	if country_state == null or not region_states.has(region_id):
@@ -777,7 +829,7 @@ func transfer_region_ownership(region_id: String, target_country_id: String, not
 	_calculate_budget()
 	_add_log("Провинция %s перешла под контроль государства: %s." % [str(region.get("name", "Провинция")), target_name])
 	if notify:
-		state_changed.emit()
+		_emit_state_changed()
 
 
 func get_campaign_province_for_region(region_id: String) -> Dictionary:
@@ -809,10 +861,10 @@ func build_in_region(region_id: String, building: Dictionary) -> bool:
 	var building_id := _building_id_for_legacy_option(str(building.get("id", "")))
 	if province_id.is_empty() or not Historical4X.queue_construction(province_id, building_id):
 		_add_log("Строительство доступно только в стратегических провинциях, совпадающих с выбранным регионом.")
-		state_changed.emit()
+		_emit_state_changed()
 		return false
 	_add_log("Начато строительство в провинции %s: %s." % [str(region.get("name", "Регион")), str(building.get("name", "объект"))])
-	state_changed.emit()
+	_emit_state_changed()
 	return true
 
 func invest_in_region(region_id: String, investment_type: String) -> void:
@@ -838,7 +890,7 @@ func invest_in_region(region_id: String, investment_type: String) -> void:
 			return
 	if country_state.treasury < cost:
 		_add_log("Недостаточно средств для инвестиций в регион %s." % str(region.get("name", "")))
-		state_changed.emit()
+		_emit_state_changed()
 		return
 	country_state.treasury -= cost
 	region["investments"] = roundi(_number_or(region.get("investments", 0), 0.0)) + 1
@@ -853,7 +905,7 @@ func invest_in_region(region_id: String, investment_type: String) -> void:
 			country_state.industry = mini(100, country_state.industry + 1)
 	_calculate_budget()
 	_add_log("Инвестиции в регион %s: %s." % [str(region.get("name", "")), effect_text])
-	state_changed.emit()
+	_emit_state_changed()
 
 func set_government_name(name: String) -> void:
 	var cleaned_name := name.strip_edges()
@@ -861,7 +913,7 @@ func set_government_name(name: String) -> void:
 		return
 	government_name = cleaned_name
 	_add_log("Сформировано правительство: %s." % government_name)
-	state_changed.emit()
+	_emit_state_changed()
 
 func appoint_foreign_leader(country_id: String, name: String) -> void:
 	var cleaned_name := name.strip_edges()
@@ -872,7 +924,7 @@ func appoint_foreign_leader(country_id: String, name: String) -> void:
 			relation["leader_name"] = cleaned_name
 			relation["head_of_state"] = cleaned_name
 			_add_log("В игровой кампании назначен руководитель государства: %s." % str(relation.get("name", "")))
-			state_changed.emit()
+			_emit_state_changed()
 			return
 
 func set_tax_rate(value: int) -> void:
@@ -884,7 +936,7 @@ func set_tax_rate(value: int) -> void:
 	elif tax_rate <= 10 and previous > 10:
 		happiness = mini(100, happiness + 1)
 	_add_log("Налоговая ставка установлена на уровне %d%%." % tax_rate)
-	state_changed.emit()
+	_emit_state_changed()
 
 func apply_policy(policy: String) -> void:
 	political_course = policy
@@ -905,7 +957,7 @@ func apply_policy(policy: String) -> void:
 			happiness = maxi(0, happiness - 1)
 	_calculate_budget()
 	_add_log("Правительство выбрало курс: %s." % policy)
-	state_changed.emit()
+	_emit_state_changed()
 
 func _resolve_campaign_province_id(location_name: String) -> String:
 	var player_id := str(campaign_state.get("player_id", ""))
@@ -940,10 +992,10 @@ func build_in_city(city_name: String, building: Dictionary) -> bool:
 	var building_id := _building_id_for_legacy_option(str(building.get("id", "")))
 	if province_id.is_empty() or not Historical4X.queue_construction(province_id, building_id):
 		_add_log("Выбранный город не связан с доступной стратегической провинцией или ресурсов недостаточно.")
-		state_changed.emit()
+		_emit_state_changed()
 		return false
 	_add_log("Начато строительство в провинции %s: %s." % [city_name, str(building.get("name", "объект"))])
-	state_changed.emit()
+	_emit_state_changed()
 	return true
 
 func get_conflict_for_country(country_id: String) -> Dictionary:
@@ -955,12 +1007,12 @@ func get_conflict_for_country(country_id: String) -> Dictionary:
 func declare_conflict(country_id: String) -> void:
 	if not Historical4X.diplomatic_action(country_id, "war"):
 		_add_log("Невозможно объявить войну: проверьте статус отношений и действующие союзы.")
-		state_changed.emit()
+		_emit_state_changed()
 
 func propose_peace(country_id: String) -> void:
 	if not Historical4X.offer_peace(country_id):
 		_add_log("Не удалось отправить предложение о мире.")
-		state_changed.emit()
+		_emit_state_changed()
 
 func get_city_garrison(city_name: String) -> int:
 	var province_id := _resolve_campaign_province_id(city_name)
@@ -985,31 +1037,31 @@ func recruit_army(_city_name: String, _soldiers: int) -> bool:
 	# unit through the canonical 4X military system.
 	var result := Historical4X.recruit("infantry")
 	if result:
-		state_changed.emit()
+		_emit_state_changed()
 	return result
 
 func move_army(army_id: int, destination: String) -> void:
 	if Historical4X.move_army(army_id, destination):
-		state_changed.emit()
+		_emit_state_changed()
 
 func disband_army(army_id: int) -> void:
 	if Historical4X.disband_army(army_id):
-		state_changed.emit()
+		_emit_state_changed()
 
 func establish_trade(country_id: String) -> void:
 	if not Historical4X.diplomatic_action(country_id, "trade"):
 		_add_log("Торговое соглашение не удалось заключить: отношения или статус войны не позволяют.")
-	state_changed.emit()
+	_emit_state_changed()
 
 func sign_non_aggression(country_id: String) -> void:
 	if not Historical4X.diplomatic_action(country_id, "non_aggression"):
 		_add_log("Пакт о ненападении сейчас недоступен для подписания.")
-	state_changed.emit()
+	_emit_state_changed()
 
 func form_alliance(country_id: String) -> void:
 	if not Historical4X.diplomatic_action(country_id, "alliance"):
 		_add_log("Для союза требуется достаточное доверие и действующий пакт о ненападении.")
-	state_changed.emit()
+	_emit_state_changed()
 
 func set_trade_tariff(country_id: String, value: int) -> void:
 	for index in range(relations.size()):
@@ -1019,14 +1071,14 @@ func set_trade_tariff(country_id: String, value: int) -> void:
 		relation["tariff_percent"] = clampi(value, 0, 30)
 		relations[index] = relation
 		_add_log("Торговая пошлина с %s установлена на уровне %d%%." % [str(relation.get("name", "партнёром")), int(relation["tariff_percent"])])
-		state_changed.emit()
+		_emit_state_changed()
 		return
 
 func send_reconstruction_aid(country_id: String, amount: float) -> void:
 	var aid_amount := clampf(amount, 10.0, 200.0)
 	if country_state == null or country_state.treasury < aid_amount:
 		_add_log("Недостаточно средств для программы восстановления.")
-		state_changed.emit()
+		_emit_state_changed()
 		return
 	for index in range(relations.size()):
 		var relation: Dictionary = relations[index]
@@ -1043,20 +1095,20 @@ func send_reconstruction_aid(country_id: String, amount: float) -> void:
 			world_states[country_id] = foreign_state
 		relations[index] = relation
 		_add_log("Направлена гражданская помощь на восстановление %s: %.0f млн." % [str(relation.get("name", "государства")), aid_amount])
-		state_changed.emit()
+		_emit_state_changed()
 		return
 
 func send_humanitarian_aid(neighbor_id: String) -> void:
 	if not Historical4X.diplomatic_action(neighbor_id, "aid"):
 		_add_log("Гуманитарную помощь сейчас невозможно отправить.")
-	state_changed.emit()
+	_emit_state_changed()
 
 func start_research(technology_id: String) -> void:
 	if Historical4X.start_research(technology_id):
 		_add_log("Начато исследование: %s." % technology_id)
 	else:
 		_add_log("Исследование недоступно или уже изучено: %s." % technology_id)
-	state_changed.emit()
+	_emit_state_changed()
 
 	# Compatibility entry point: one strategic turn represents one calendar month.
 func advance_day() -> void:
@@ -1067,15 +1119,27 @@ func advance_turn() -> void:
 		return
 	if not str(campaign_state.get("outcome", "")).is_empty():
 		return
+	var previous_owners: Dictionary = {}
+	for province_value in campaign_state.get("provinces", []):
+		if typeof(province_value) == TYPE_DICTIONARY:
+			previous_owners[str(province_value.get("id", ""))] = str(province_value.get("owner", ""))
 	# Exactly one owner advances time. Every 4X subsystem receives the same
 	# Dictionary once; no daily or secondary monthly clock is advanced here.
 	Historical4X.advance_month()
 	_sync_legacy_snapshot_from_campaign()
-	var autosave_interval := maxi(1, int(campaign_state.get("autosave_interval_turns", 5)))
-	if current_turn % autosave_interval == 0:
-		save_game()
+	var changed_province_ids: Array = []
+	for province_value in campaign_state.get("provinces", []):
+		if typeof(province_value) != TYPE_DICTIONARY:
+			continue
+		var province_id := str(province_value.get("id", ""))
+		if previous_owners.has(province_id) and str(province_value.get("owner", "")) != str(previous_owners[province_id]):
+			changed_province_ids.append(province_id)
+	if not changed_province_ids.is_empty():
+		province_owner_changed.emit(changed_province_ids)
 	_add_log("Завершён стратегический ход: %02d.%04d." % [current_month, current_year])
-	state_changed.emit()
+	turn_ended.emit()
+	_emit_state_changed()
+	save_game()
 
 # Compatibility alias; all time progression goes through advance_turn().
 func advance_month() -> void:
@@ -1139,7 +1203,7 @@ func save_scenario(name: String, year: int, month: int, day: int) -> bool:
 	if output == null:
 		return false
 	output.store_string(payload)
-	state_changed.emit()
+	_emit_state_changed()
 	return true
 
 func load_scenario(file_name: String) -> bool:
@@ -1167,16 +1231,21 @@ func has_save() -> bool:
 func save_game() -> bool:
 	if campaign_state.is_empty() or country_state == null or not is_instance_valid(Historical4X):
 		return false
+	if _autosave_timer != null:
+		_autosave_timer.stop()
+	_finish_autosave_thread()
 	var payload := {
 		"version": SAVE_MIGRATOR.CURRENT_VERSION,
-		"campaign_state": campaign_state.duplicate(true),
+		"campaign_state": campaign_state,
 		"campaign_initialized": Historical4X.initialized
 	}
+	var json_text := JSON.stringify(payload)
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
 		push_warning("Не удалось создать файл сохранения.")
 		return false
-	file.store_string(JSON.stringify(payload))
+	file.store_string(json_text)
+	file.close()
 	return true
 
 func load_game() -> bool:
@@ -1227,7 +1296,7 @@ func load_game() -> bool:
 	else:
 		_sync_player_world_state()
 	_calculate_budget()
-	state_changed.emit()
+	_emit_state_changed()
 	return true
 
 func _add_log(message: String) -> void:
