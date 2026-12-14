@@ -575,6 +575,36 @@ static func merge_armies(state: Dictionary, first_id: int, second_id: int) -> bo
 	state["army_count"] = armies.size()
 	return true
 
+static func split_army(state: Dictionary, army_id: int, split_ratio: float = 0.5) -> bool:
+	var armies: Array = state.get("armies", [])
+	var player_id := str(state.get("player_id", ""))
+	for index in range(armies.size()):
+		if typeof(armies[index]) != TYPE_DICTIONARY:
+			continue
+		var army: Dictionary = armies[index]
+		if int(army.get("id", -1)) != army_id or str(army.get("owner", player_id)) != player_id:
+			continue
+		if not str(army.get("destination", "")).is_empty():
+			return false
+		var strength := float(army.get("strength", 0.0))
+		if strength < 20.0:
+			return false
+		var ratio := clampf(split_ratio, 0.2, 0.8)
+		var split_strength := clampf(strength * ratio, 1.0, strength - 1.0)
+		var new_army: Dictionary = army.duplicate()
+		new_army["id"] = int(state.get("next_army_id", 1))
+		new_army["strength"] = split_strength
+		new_army["name"] = str(army.get("name", "Армия")) + " • отделение"
+		army["strength"] = strength - split_strength
+		army["name"] = str(army.get("name", "Армия")) + " • основной отряд"
+		armies[index] = army
+		armies.append(new_army)
+		state["next_army_id"] = int(state.get("next_army_id", 1)) + 1
+		state["armies"] = armies
+		state["army_count"] = armies.size()
+		return true
+	return false
+
 static func disband(state: Dictionary, army_id: int) -> bool:
 	var armies: Array = state.get("armies", [])
 	for index in range(armies.size() - 1, -1, -1):
