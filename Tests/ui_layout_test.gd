@@ -1,0 +1,54 @@
+extends SceneTree
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _inside(rect: Rect2, viewport_size: Vector2i) -> bool:
+	return rect.position.x >= -1.0 and rect.position.y >= -1.0 and rect.end.x <= float(viewport_size.x) + 1.0 and rect.end.y <= float(viewport_size.y) + 1.0
+
+func _run() -> void:
+	WorldMapData.ensure_loaded()
+	GameState.pending_scenario_id = "world_1936"
+	Historical4X._load_data()
+	var profile := {
+		"id": "DE", "iso3": "DEU", "name": "Germany", "map_name": "Germany",
+		"capital": "Berlin", "population": 83000000, "area_km2": 357000,
+		"gameplay": {"development": 65, "industry": 70, "stability": 60}
+	}
+	GameState.start_new_game(profile, WorldMapData.country_profiles)
+	if not Historical4X.initialized:
+		push_error("UI layout test could not initialize the 1936 campaign.")
+		quit(1)
+		return
+
+	var test_viewport := SubViewport.new()
+	test_viewport.disable_3d = true
+	test_viewport.size = Vector2i(1280, 720)
+	root.add_child(test_viewport)
+	var screen := load("res://GameScreen.tscn").instantiate() as Control
+	test_viewport.add_child(screen)
+	await process_frame
+	screen.call("_show_page", "Обзор")
+	screen.call("_ensure_map_context_panel")
+	var context := screen.get("map_context_panel") as Control
+	context.show()
+
+	for resolution in [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]:
+		test_viewport.size = resolution
+		await process_frame
+		for node_name in ["PagePanel", "BottomNavigationPanel", "AdvanceTurnButton", "MapModesPanel", "EventNotificationPanel", "MapContextPanel"]:
+			var node := screen.get_node_or_null(node_name) if node_name != "MapContextPanel" else context
+			if node == null or not _inside(node.get_global_rect(), resolution):
+				push_error("UI element %s is outside viewport %s" % [node_name, resolution])
+				quit(1)
+				return
+		var bottom_nav := screen.get_node("BottomNavigationPanel") as Control
+		var advance := screen.get_node("AdvanceTurnButton") as Control
+		if bottom_nav.get_global_rect().intersects(advance.get_global_rect()):
+			push_error("Bottom navigation overlaps the next-turn button at %s" % resolution)
+			quit(1)
+			return
+		print("UI LAYOUT PASS: %dx%d" % [resolution.x, resolution.y])
+
+	print("UI responsive layout: PASS")
+	quit(0)
