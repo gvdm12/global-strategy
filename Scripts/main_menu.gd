@@ -111,8 +111,23 @@ func _open_world_map() -> void:
 	options.add_item("1914 — Мир перед Первой мировой войной", 1)
 	options.add_item("2025 — Современный мир", 2)
 	options.select(0)
+	var boundary_warning := UI.label("", 10, UI.GOLD_LIGHT, false)
+	boundary_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	boundary_warning.custom_minimum_size.y = 34
+	content.add_child(boundary_warning)
+	var update_boundary_warning := func(index: int) -> void:
+		if index == 0:
+			boundary_warning.text = "Важно: для 1936 года используются современные геометрические границы провинций; исторические владельцы и названия накладываются отдельно."
+		elif index == 1:
+			boundary_warning.text = "Важно: для 1914 года используются современные геометрические границы провинций; исторические владельцы и названия накладываются отдельно."
+		elif not WorldMapData.call("_has_2025_map_files"):
+			boundary_warning.text = "Внимание: отдельный набор геометрии 2025 года отсутствует. Будет использована базовая карта провинций."
+		else:
+			boundary_warning.text = "Для современного сценария загружена отдельная карта границ."
+	update_boundary_warning.call(options.selected)
 	options.item_selected.connect(func(index: int):
 		preview.call("set_scenario", ["world_1936", "world_1914", "world_2025"][index])
+		update_boundary_warning.call(index)
 	)
 	content.add_child(options)
 	var difficulty := OptionButton.new()
