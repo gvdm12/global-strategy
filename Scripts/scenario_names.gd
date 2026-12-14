@@ -80,16 +80,15 @@ func flag_code(country_id: String) -> String:
 	var code := country_id.to_upper()
 	if code.length() == 2:
 		return code
-	if Historical4X.initialized:
-		var scenario: Dictionary = Historical4X.data.get("scenario", {})
-		for nation_value in scenario.get("nations", []):
-			if typeof(nation_value) != TYPE_DICTIONARY:
-				continue
-			var nation: Dictionary = nation_value
-			if str(nation.get("id", "")).to_upper() == code:
-				var owner_code := str(nation.get("province_owner_id", "")).to_upper()
-				if owner_code.length() == 2:
-					return owner_code
+	var scenario: Dictionary = Historical4X.data.get("scenario", {})
+	for nation_value in scenario.get("nations", []):
+		if typeof(nation_value) != TYPE_DICTIONARY:
+			continue
+		var nation: Dictionary = nation_value
+		if str(nation.get("id", "")).to_upper() == code:
+			var owner_code := str(nation.get("province_owner_id", "")).to_upper()
+			if owner_code.length() == 2:
+				return owner_code
 	for profile_value in WorldMapData.country_profiles:
 		if typeof(profile_value) != TYPE_DICTIONARY:
 			continue
