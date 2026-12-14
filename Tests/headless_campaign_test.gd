@@ -76,6 +76,32 @@ func _run() -> void:
 	if ScenarioNames.province_name("RUS-ADM1-081", "Komi Republic") != "Komi Republic":
 		_fail("Unverified 1914 province name did not preserve its source name")
 		return
+	if ScenarioNames.province_name_status("RUS-ADM1-081") != "unverified" or not ScenarioNames.province_name_tooltip("RUS-ADM1-081").contains("не подтверждено"):
+		_fail("Unverified 1914 province was not marked as unverified")
+		return
+	if ScenarioNames.country_name_status("RUS") != "verified":
+		_fail("Verified 1914 country name status was not exposed")
+		return
+	GameState.pending_scenario_id = "world_1936"
+	historical._load_data()
+	if str(historical.data.get("scenario", {}).get("id", "")) != "world_1936":
+		_fail("1936 scenario could not be loaded for historical-name checks")
+		return
+	if ScenarioNames.province_name("RUS-ADM1-012", "Leningrad") != "Ленинград":
+		_fail("1936 Leningrad historical name was not resolved")
+		return
+	if ScenarioNames.province_name_status("KAZ-ADM1-016") != "unverified":
+		_fail("Unverified 1936 province was not marked as unverified")
+		return
+	if ScenarioNames.country_name("TUR", "Turkey") != "Турция":
+		_fail("1936 Turkey name was not resolved from the scenario")
+		return
+	if ScenarioNames.leader_name("TUR", "unknown") != "Mustafa Kemal Atatürk":
+		_fail("1936 Turkish leader was not resolved from the scenario")
+		return
+	if ScenarioNames.flag_code("SOV") != "RU":
+		_fail("1936 Soviet country flag alias was not resolved")
+		return
 	GameState.pending_scenario_id = "world_2025"
 	historical._load_data()
 	if str(historical.data.get("scenario", {}).get("id", "")) != "world_2025" or int(historical.data.get("scenario", {}).get("start_year", 0)) != 2025:
