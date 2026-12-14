@@ -37,7 +37,7 @@ func _run() -> void:
 		test_viewport.size = resolution
 		await process_frame
 		for node_name in ["PagePanel", "BottomNavigationPanel", "AdvanceTurnButton", "MapModesPanel", "EventNotificationPanel", "MapContextPanel"]:
-			var node := screen.get_node_or_null(node_name) if node_name != "MapContextPanel" else context
+			var node: Control = context if node_name == "MapContextPanel" else screen.get_node_or_null(node_name) as Control
 			if node == null or not _inside(node.get_global_rect(), resolution):
 				push_error("UI element %s is outside viewport %s" % [node_name, resolution])
 				quit(1)
