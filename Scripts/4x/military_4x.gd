@@ -179,6 +179,7 @@ static func _resolve_province_battle(state: Dictionary, army: Dictionary, target
 	var attacker_losses := float(battle.get("attacker_losses", 0.1))
 	var defender_losses := float(battle.get("defender_losses", 0.2))
 	var attacker_won := str(battle.get("winner", "defender")) == "attacker"
+	_record_battle_result(state, army, target, destination, attacker_won, attacker_losses, defender_losses, float(army.get("strength", 0.0)), total_defender_strength)
 	army["strength"] = maxf(0.0, float(army.get("strength", 100.0)) * (1.0 - attacker_losses))
 	army["morale"] = maxi(0, int(army.get("morale", 60)) - (8 if not attacker_won else 3))
 	target["garrison"] = maxf(0.0, garrison_strength * (1.0 - defender_losses))
@@ -215,6 +216,41 @@ static func _resolve_province_battle(state: Dictionary, army: Dictionary, target
 		state["last_military_report"] = "Атака на провинцию %s отбита." % str(target.get("name", destination))
 	army["movement_progress"] = 0
 	_write_province(state, target)
+
+static func _record_battle_result(state: Dictionary, attacker: Dictionary, defender: Dictionary, province_id: String, attacker_won: bool, attacker_losses: float, defender_losses: float, attacker_strength: float, defender_strength: float) -> void:
+	var player_id := str(state.get("player_id", ""))
+	var attacker_id := str(attacker.get("owner", ""))
+	var defender_id := str(defender.get("owner", ""))
+	var attacker_casualties := roundi(maxf(0.0, attacker_strength) * clampf(attacker_losses, 0.0, 1.0))
+	var defender_casualties := roundi(maxf(0.0, defender_strength) * clampf(defender_losses, 0.0, 1.0))
+	var winner_id := attacker_id if attacker_won else defender_id
+	var history: Array = state.get("battle_history", [])
+	history.push_front({
+		"turn":int(state.get("turn", 1)),
+		"province_id":province_id,
+		"province_name":str(defender.get("name", province_id)),
+		"attacker_id":attacker_id,
+		"defender_id":defender_id,
+		"winner_id":winner_id,
+		"attacker_won":attacker_won,
+		"attacker_casualties":attacker_casualties,
+		"defender_casualties":defender_casualties,
+		"attacker_losses":attacker_losses,
+		"defender_losses":defender_losses
+	})
+	state["battle_history"] = history.slice(0, 200)
+	var stats_value = state.get("statistics", {})
+	var stats: Dictionary = stats_value if typeof(stats_value) == TYPE_DICTIONARY else {}
+	if attacker_id == player_id:
+		stats["battles_won" if attacker_won else "battles_lost"] = int(stats.get("battles_won" if attacker_won else "battles_lost", 0)) + 1
+		stats["casualties_suffered"] = int(stats.get("casualties_suffered", 0)) + attacker_casualties
+		stats["casualties_inflicted"] = int(stats.get("casualties_inflicted", 0)) + defender_casualties
+	elif defender_id == player_id:
+		stats["battles_won" if not attacker_won else "battles_lost"] = int(stats.get("battles_won" if not attacker_won else "battles_lost", 0)) + 1
+		stats["casualties_suffered"] = int(stats.get("casualties_suffered", 0)) + defender_casualties
+		stats["casualties_inflicted"] = int(stats.get("casualties_inflicted", 0)) + attacker_casualties
+	state["statistics"] = stats
+	state["last_battle"] = history[0]
 
 static func _nearest_owned_neighbor(state: Dictionary, province_id: String, owner_id: String) -> String:
 	var province := _find_province(state, province_id)
