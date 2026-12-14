@@ -47,6 +47,15 @@ func _run() -> void:
 	if str(historical.data.get("scenario", {}).get("id", "")) != "world_1914" or int(historical.data.get("scenario", {}).get("start_year", 0)) != 1914:
 		_fail("1914 scenario was not selected by the scenario loader")
 		return
+	if ScenarioNames.country_name("RUS", "Russia") != "Российская империя":
+		_fail("1914 Russian Empire name was not resolved by ScenarioNames")
+		return
+	if ScenarioNames.province_name("RUS-ADM1-051", "Sverdlovsk") != "Екатеринбург":
+		_fail("1914 Yekaterinburg historical province name was not resolved")
+		return
+	if ScenarioNames.province_name("RUS-ADM1-081", "Komi Republic") != "Komi Republic":
+		_fail("Unverified 1914 province name did not preserve its source name")
+		return
 	GameState.pending_scenario_id = "world_2025"
 	historical._load_data()
 	if str(historical.data.get("scenario", {}).get("id", "")) != "world_2025" or int(historical.data.get("scenario", {}).get("start_year", 0)) != 2025:
@@ -115,6 +124,18 @@ func _run() -> void:
 		return
 	GameState.pending_scenario_id = "world_1936"
 	historical._load_data()
+	if ScenarioNames.country_name("SOV", "Soviet Union") != "СССР":
+		_fail("1936 Soviet country name was not resolved by ScenarioNames")
+		return
+	if ScenarioNames.province_name("RUS-ADM1-012", "Leningrad") != "Ленинград":
+		_fail("1936 Leningrad historical province name was not resolved")
+		return
+	if ScenarioNames.province_name("RUS-ADM1-051", "Sverdlovsk") != "Свердловск":
+		_fail("1936 Sverdlovsk historical province name was not resolved")
+		return
+	if ScenarioNames.province_name("RUS-ADM1-081", "Komi Republic") != "Komi Republic":
+		_fail("Unverified 1936 Komi province name did not preserve its source name")
+		return
 	print("TEST: start scenario")
 	var profile := {
 		"id": "DE",
