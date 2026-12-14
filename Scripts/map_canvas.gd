@@ -43,6 +43,15 @@ var country_metrics: Dictionary = {}
 var game_state: Node
 var selected_historical_province_id := ""
 var initialized_region_countries: Dictionary = {}
+var province_indices_by_country: Dictionary = {}
+var campaign_province_by_id: Dictionary = {}
+var label_size_cache: Dictionary = {}
+var labels_ready := true
+var label_settle_timer: Timer
+var debug_overlay_enabled := false
+var frame_time_ms := 0.0
+var last_signal_handler_ms := 0.0
+var draw_call_count := 0
 
 
 func _number_or(value: Variant, fallback: float = 0.0) -> float:
@@ -67,11 +76,19 @@ func _ready() -> void:
 	map_loaded = WorldMapData.map_loaded
 	if not WorldMapData.provinces_loaded:
 		push_error("Локальная база провинций не загружена. Проверьте Data/world_provinces.json.")
+	_build_country_province_index()
 	_load_profile_metrics()
-	if game_state != null and not game_state.state_changed.is_connected(_refresh_map_metrics):
-		game_state.state_changed.connect(_refresh_map_metrics)
-	if not Historical4X.campaign_changed.is_connected(_refresh_historical_province_shapes):
-		Historical4X.campaign_changed.connect(_refresh_historical_province_shapes)
+	label_settle_timer = Timer.new()
+	label_settle_timer.one_shot = true
+	label_settle_timer.wait_time = 0.18
+	label_settle_timer.timeout.connect(_on_labels_settled)
+	add_child(label_settle_timer)
+	if game_state != null and not game_state.ui_dirty.is_connected(_refresh_map_metrics):
+		game_state.ui_dirty.connect(_refresh_map_metrics)
+	if game_state != null and not game_state.province_owner_changed.is_connected(_refresh_changed_province_shapes):
+		game_state.province_owner_changed.connect(_refresh_changed_province_shapes)
+	if game_state != null and not game_state.turn_ended.is_connected(_on_turn_ended):
+		game_state.turn_ended.connect(_on_turn_ended)
 	call_deferred("_create_cached_map")
 	call_deferred("_refresh_historical_province_shapes")
 
@@ -166,9 +183,10 @@ func _refresh_map_metrics() -> void:
 		var renderer = map_viewport.get_child(0)
 		renderer.set("map_metrics", country_metrics)
 		renderer.set("map_mode", map_mode)
-		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-		renderer.queue_redraw()
-	_refresh_historical_province_shapes()
+		if map_mode != "political" and map_mode != "ownership":
+			map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+			renderer.queue_redraw()
+	# Province-state updates are driven only by the narrow ownership signal.
 
 func set_map_mode(mode: String) -> void:
 	map_mode = mode
@@ -239,6 +257,9 @@ func _draw() -> void:
 	_draw_place_labels(map_size, transform_origin)
 	_draw_army_markers(map_size, transform_origin)
 	_draw_minimap(map_size, transform_origin, map_scale)
+	draw_call_count = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	if debug_overlay_enabled:
+		_draw_performance_overlay()
 
 
 
@@ -260,37 +281,68 @@ func _campaign_owner_colors() -> Dictionary:
 		colors[owner_id] = Color.from_hsv(hue, 0.38, 0.84)
 	return colors
 
-func _refresh_historical_province_shapes() -> void:
-	if map_viewport == null or map_viewport.get_child_count() == 0:
+func _refresh_historical_province_shapes(changed_ids: Array = []) -> void:
+	if map_viewport == null or map_viewport.get_child_count() == 0 or not Historical4X.initialized:
 		queue_redraw()
 		return
-	var states: Dictionary = {}
-	if Historical4X.initialized:
-		var countries_at_war: Dictionary = {}
-		var player_id := str(Historical4X.state.get("player_id", ""))
-		var any_war := false
-		for relation_value in Historical4X.state.get("relations", []):
-			if typeof(relation_value) == TYPE_DICTIONARY:
-				var relation: Dictionary = relation_value
-				if str(relation.get("status", "")) == "war":
-					countries_at_war[str(relation.get("id", ""))] = true
-					any_war = true
-		if any_war:
-			countries_at_war[player_id] = true
-		for province_value in Historical4X.state.get("provinces", []):
-			if typeof(province_value) == TYPE_DICTIONARY:
-				var province: Dictionary = province_value
-				var province_state: Dictionary = province.duplicate(false)
-				province_state["at_war"] = countries_at_war.has(str(province.get("owner", "")))
-				states[str(province.get("id", ""))] = province_state
+	if campaign_province_by_id.is_empty():
+		_rebuild_campaign_province_index()
+	var countries_at_war: Dictionary = {}
+	var player_id := str(Historical4X.state.get("player_id", ""))
+	for relation_value in Historical4X.state.get("relations", []):
+		if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("status", "")) == "war":
+			countries_at_war[str(relation_value.get("id", ""))] = true
+	if not countries_at_war.is_empty():
+		countries_at_war[player_id] = true
+	var province_ids: Array = changed_ids
+	if province_ids.is_empty():
+		_rebuild_campaign_province_index()
+		province_ids = campaign_province_by_id.keys()
 	var renderer = map_viewport.get_child(0)
+	var states: Dictionary = renderer.get("province_states")
+	for province_id_value in province_ids:
+		var province_id := str(province_id_value)
+		var province_value = campaign_province_by_id.get(province_id, null)
+		if typeof(province_value) != TYPE_DICTIONARY:
+			continue
+		var province: Dictionary = province_value
+		states[province_id] = {
+			"owner": str(province.get("owner", "")),
+			"occupied_by": str(province.get("occupied_by", "")),
+			"under_siege": bool(province.get("under_siege", false)),
+			"development": float(province.get("development", 45.0)),
+			"at_war": countries_at_war.has(str(province.get("owner", "")))
+		}
 	renderer.set("province_states", states)
 	renderer.set("owner_colors", _campaign_owner_colors())
 	renderer.set("map_metrics", country_metrics)
 	renderer.set("map_mode", map_mode)
+	if not changed_ids.is_empty():
+		renderer.call("update_province_overlays", states, changed_ids)
+	else:
+		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		renderer.queue_redraw()
 	map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-	renderer.queue_redraw()
 	queue_redraw()
+
+func _rebuild_campaign_province_index() -> void:
+	campaign_province_by_id.clear()
+	for province_value in Historical4X.state.get("provinces", []):
+		if typeof(province_value) == TYPE_DICTIONARY:
+			var province: Dictionary = province_value
+			campaign_province_by_id[str(province.get("id", ""))] = province
+
+func _on_turn_ended() -> void:
+	if map_mode == "war" and map_viewport != null and map_viewport.get_child_count() > 0:
+		var renderer = map_viewport.get_child(0)
+		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		renderer.queue_redraw()
+	queue_redraw()
+
+func _refresh_changed_province_shapes(province_ids: Array) -> void:
+	var started := Time.get_ticks_usec()
+	_refresh_historical_province_shapes(province_ids)
+	last_signal_handler_ms = float(Time.get_ticks_usec() - started) / 1000.0
 
 func _draw_historical_province_overlay(map_size: Vector2, map_scale: float) -> void:
 	if selected_historical_province_id.is_empty():
@@ -380,7 +432,7 @@ func _draw_minimap(map_size: Vector2, transform_origin: Vector2, map_scale: floa
 	draw_rect(view_rect, Color("#fff2bd", 0.95), false, 1.5)
 
 func _draw_province_names(map_size: Vector2, transform_origin: Vector2, font: Font, occupied_labels: Dictionary) -> void:
-	if zoom_level < 3.7:
+	if not labels_ready or zoom_level < 3.7:
 		return
 	var drawn_province_ids: Dictionary = {}
 	for province in WorldMapData.province_label_data:
@@ -399,7 +451,7 @@ func _draw_province_names(map_size: Vector2, transform_origin: Vector2, font: Fo
 		if label.is_empty():
 			label = "unknown"
 		var font_size := 7 if zoom_level < 4.0 else 8
-		var label_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_CENTER, -1, font_size)
+		var label_size := _cached_label_size(font, label, font_size)
 		if label_size.x > minf(110.0, width * 0.9):
 			continue
 		var label_rect := Rect2(point - Vector2(label_size.x * 0.5, 6.0), Vector2(label_size.x + 6.0, 14.0))
@@ -408,7 +460,7 @@ func _draw_province_names(map_size: Vector2, transform_origin: Vector2, font: Fo
 		draw_string(font, point + Vector2(-label_size.x * 0.5, 0.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#fff1d2", 0.94))
 
 func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
-	if dragging:
+	if dragging or not labels_ready:
 		return
 	var font: Font = ThemeDB.fallback_font
 	var occupied_labels: Dictionary = {}
@@ -430,7 +482,7 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 			draw_circle(point, 4.2, Color("#514b3c", 0.8), false, 1.0)
 			if zoom_level >= 1.8:
 				var label := str(capital["name"])
-				var label_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
+				var label_size := _cached_label_size(font, label, 10)
 				var label_rect := Rect2(point + Vector2(6, -12), Vector2(label_size.x + 8, 14))
 				if _label_is_free(label_rect, occupied_labels):
 					draw_string(font, point + Vector2(6, -3), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fff4d8"))
@@ -470,7 +522,7 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 				continue
 			draw_circle(point, 1.8, Color("#d9e1d8"))
 			var label := str(city["name"])
-			var label_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
+			var label_size := _cached_label_size(font, label, 10)
 			var label_rect := Rect2(point + Vector2(5, -12), Vector2(label_size.x + 8, 15))
 			if _label_is_free(label_rect, occupied_labels):
 				draw_string(font, point + Vector2(5, -2), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#e7eadf"))
@@ -514,7 +566,7 @@ func _draw_historical_capital_labels(map_size: Vector2, transform_origin: Vector
 		var label := str(campaign_province.get("capital_city", "unknown"))
 		if label.is_empty():
 			label = "unknown"
-		var label_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
+		var label_size := _cached_label_size(font, label, 10)
 		var label_rect := Rect2(point + Vector2(6, -12), Vector2(label_size.x + 8, 14))
 		if _label_is_free(label_rect, occupied_labels):
 			draw_string(font, point + Vector2(6, -3), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fff4d8"))
@@ -537,11 +589,11 @@ func _draw_cached_country_names(map_size: Vector2, transform_origin: Vector2, fo
 			country_name = _historical_1936_country_name(country_name)
 		var label := country_name.to_upper()
 		var max_text_width := maxf(8.0, polygon_width * 0.82)
-		var estimated_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_CENTER, -1, base_size)
+		var estimated_size := _cached_label_size(font, label, base_size)
 		var font_size := base_size
 		if estimated_size.x > max_text_width:
 			font_size = maxi(7, roundi(base_size * 1.0 * max_text_width / estimated_size.x))
-		var label_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_CENTER, -1, font_size)
+		var label_size := _cached_label_size(font, label, font_size)
 		# Long north-south territories use their dominant axis; compact labels stay horizontal.
 		var label_angle := PI * 0.5 if _number_or(country.get("height", 0.0)) > _number_or(country.get("width", 0.0)) * 1.45 else 0.0
 		var collision_size := Vector2(label_size.y + 5.0, label_size.x + 5.0) if not is_zero_approx(label_angle) else Vector2(label_size.x + 5.0, 17.0)
@@ -606,25 +658,40 @@ func _clamp_map_offset() -> void:
 func zoom_in() -> void:
 	zoom_level = minf(zoom_level * 1.25, MAX_ZOOM)
 	_clamp_map_offset()
+	_schedule_label_layout()
 	queue_redraw()
 
 func zoom_out() -> void:
 	zoom_level = maxf(zoom_level / 1.25, MIN_ZOOM)
 	_clamp_map_offset()
+	_schedule_label_layout()
 	queue_redraw()
 
 func reset_view() -> void:
 	zoom_level = 1.0
 	map_offset = Vector2.ZERO
+	_schedule_label_layout()
 	queue_redraw()
+
+func _build_country_province_index() -> void:
+	province_indices_by_country.clear()
+	for province_index in range(WorldMapData.provinces.size()):
+		var province: Dictionary = WorldMapData.provinces[province_index]
+		var country_name := str(province.get("country_name", ""))
+		if country_name.is_empty():
+			continue
+		if not province_indices_by_country.has(country_name):
+			province_indices_by_country[country_name] = []
+		province_indices_by_country[country_name].append(province_index)
 
 func _emit_local_regions(country_name: String) -> void:
 	if country_name.is_empty() or initialized_region_countries.has(country_name):
 		return
 	var local_regions: Array = []
-	for province in WorldMapData.provinces:
-		if str(province.get("country_name", "")) != country_name:
+	for province_index in province_indices_by_country.get(country_name, []):
+		if province_index < 0 or province_index >= WorldMapData.provinces.size():
 			continue
+		var province: Dictionary = WorldMapData.provinces[province_index]
 		local_regions.append({
 			"id": str(province.get("id", "")),
 			"map_country": country_name,
@@ -673,6 +740,45 @@ func _select_country_at(mouse_position: Vector2) -> void:
 			return
 	empty_space_clicked.emit()
 
+func _schedule_label_layout() -> void:
+	labels_ready = false
+	if label_settle_timer != null:
+		label_settle_timer.start(0.18)
+
+func _on_labels_settled() -> void:
+	labels_ready = true
+	queue_redraw()
+
+func _cached_label_size(font: Font, label: String, font_size: int) -> Vector2:
+	var key := "%d:%s" % [font_size, label]
+	if not label_size_cache.has(key):
+		label_size_cache[key] = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+	return label_size_cache[key]
+
+func _draw_performance_overlay() -> void:
+	var font: Font = ThemeDB.fallback_font
+	var panel := Rect2(Vector2(12, 12), Vector2(270, 88))
+	draw_rect(panel, Color("#101a20", 0.9))
+	draw_rect(panel, Color("#d6c18d", 0.9), false, 1.0)
+	var lines := [
+		"PERF  •  F3 скрыть",
+		"Кадр: %.2f мс  |  FPS: %d" % [frame_time_ms, Engine.get_frames_per_second()],
+		"Обработчик сигнала: %.2f мс" % last_signal_handler_ms,
+		"Draw calls: %d" % draw_call_count
+	]
+	for index in range(lines.size()):
+		draw_string(font, Vector2(22, 32 + index * 18), lines[index], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#f0e8d2"))
+
+func _process(delta: float) -> void:
+	if debug_overlay_enabled:
+		frame_time_ms = delta * 1000.0
+		queue_redraw()
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
+		debug_overlay_enabled = not debug_overlay_enabled
+		queue_redraw()
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
@@ -684,6 +790,7 @@ func _gui_input(event: InputEvent) -> void:
 				if dragging and press_position.distance_to(event.position) < 6.0:
 					_select_country_at(event.position)
 				dragging = false
+				_schedule_label_layout()
 				queue_redraw()
 			accept_event()
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -696,6 +803,7 @@ func _gui_input(event: InputEvent) -> void:
 		map_offset += event.position - last_mouse_position
 		last_mouse_position = event.position
 		_clamp_map_offset()
+		_schedule_label_layout()
 		queue_redraw()
 		accept_event()
 
