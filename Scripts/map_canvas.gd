@@ -219,8 +219,10 @@ func _create_cached_map() -> void:
 		shapes_for_renderer = WorldMapData.get_render_shapes(map_size)
 		provinces_for_renderer = WorldMapData.get_province_render_shapes(map_size)
 	map_viewport = SubViewport.new()
-	map_viewport.size = Vector2i(roundi(map_size.x), roundi(map_size.y))
-	map_viewport.transparent_bg = false
+	# Render only the visible screen area. The ID texture is sampled at display
+	# resolution, so zooming to 5x never upscales a pre-rendered 2400x1200 map.
+	map_viewport.size = Vector2i(maxi(1, roundi(size.x)), maxi(1, roundi(size.y)))
+	map_viewport.transparent_bg = true
 	map_viewport.disable_3d = true
 	map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(map_viewport)
@@ -235,6 +237,7 @@ func _create_cached_map() -> void:
 	renderer.set("map_mode", map_mode)
 	map_viewport.add_child(renderer)
 	map_texture = map_viewport.get_texture()
+	_update_map_renderer_transform()
 	_refresh_historical_province_shapes()
 	queue_redraw()
 
@@ -249,7 +252,7 @@ func _draw() -> void:
 	var map_scale := base_scale * zoom_level
 	var transformed_size := map_size * map_scale
 	var transform_origin := (size - transformed_size) * 0.5 + map_offset
-	draw_texture_rect(map_texture, Rect2(transform_origin, transformed_size), false)
+	draw_texture_rect(map_texture, Rect2(Vector2.ZERO, size), false)
 
 	draw_set_transform(transform_origin, 0.0, Vector2.ONE * map_scale)
 	_draw_historical_province_overlay(map_size, map_scale)
@@ -453,13 +456,23 @@ func _draw_army_markers(map_size: Vector2, transform_origin: Vector2) -> void:
 		draw_string(font, point + Vector2(-label_size.x * 0.5, 17), count_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#fff5d8"))
 
 func _draw_minimap(map_size: Vector2, transform_origin: Vector2, map_scale: float) -> void:
-	if map_texture == null or size.x < 420.0 or size.y < 300.0:
+	if country_shapes.is_empty() or size.x < 420.0 or size.y < 300.0:
 		return
 	var mini_size := Vector2(190.0, 96.0)
 	var mini_rect := Rect2(Vector2(size.x - mini_size.x - 18.0, 18.0), mini_size)
 	draw_rect(mini_rect.grow(5.0), Color("#18262d", 0.94))
-	draw_rect(mini_rect.grow(2.0), Color("#d6d0b9", 0.9), false, 1.0)
-	draw_texture_rect(map_texture, mini_rect, false)
+	draw_rect(mini_rect, Color("#527f9a"))
+	for country in country_shapes:
+		var points: PackedVector2Array = country.get("points", PackedVector2Array())
+		if points.size() < 3:
+			continue
+		var mini_points := PackedVector2Array()
+		for geo_point in points:
+			mini_points.append(mini_rect.position + Vector2(
+				(geo_point.x + 180.0) / 360.0 * mini_size.x,
+				(90.0 - geo_point.y) / 180.0 * mini_size.y
+			))
+		draw_colored_polygon(mini_points, country.get("color", Color("#aeb9c4")))
 	var visible_left := clampf((0.0 - transform_origin.x) / (map_size.x * map_scale), 0.0, 1.0)
 	var visible_top := clampf((0.0 - transform_origin.y) / (map_size.y * map_scale), 0.0, 1.0)
 	var visible_right := clampf((size.x - transform_origin.x) / (map_size.x * map_scale), 0.0, 1.0)
@@ -469,6 +482,7 @@ func _draw_minimap(map_size: Vector2, transform_origin: Vector2, map_scale: floa
 		Vector2(maxf(2.0, visible_right - visible_left), maxf(2.0, visible_bottom - visible_top)) * mini_size
 	)
 	draw_rect(view_rect, Color("#fff2bd", 0.95), false, 1.5)
+	draw_rect(mini_rect, Color("#d6d0b9", 0.9), false, 1.0)
 
 func _draw_province_names(map_size: Vector2, transform_origin: Vector2, font: Font, occupied_labels: Dictionary) -> void:
 	if not labels_ready or zoom_level < 3.7:
@@ -680,27 +694,38 @@ func _clamp_map_offset() -> void:
 	map_offset.x = clampf(map_offset.x, -overflow.x, overflow.x)
 	map_offset.y = clampf(map_offset.y, -overflow.y, overflow.y)
 
+func _update_map_renderer_transform() -> void:
+	if map_viewport == null or map_viewport.get_child_count() == 0:
+		return
+	var viewport_size := Vector2i(maxi(1, roundi(size.x)), maxi(1, roundi(size.y)))
+	if map_viewport.size != viewport_size:
+		map_viewport.size = viewport_size
+	var map_scale := _get_base_map_scale() * zoom_level
+	var origin := (size - MAP_TEXTURE_SIZE * map_scale) * 0.5 + map_offset
+	var renderer := map_viewport.get_child(0) as Node2D
+	renderer.position = origin
+	renderer.scale = Vector2.ONE * map_scale
+	renderer.call("set_zoom_level", zoom_level)
+	map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+
 func zoom_in() -> void:
 	zoom_level = minf(zoom_level * 1.25, MAX_ZOOM)
 	_clamp_map_offset()
-	if map_viewport != null and map_viewport.get_child_count() > 0:
-		map_viewport.get_child(0).call("set_zoom_level", zoom_level)
+	_update_map_renderer_transform()
 	_schedule_label_layout()
 	queue_redraw()
 
 func zoom_out() -> void:
 	zoom_level = maxf(zoom_level / 1.25, MIN_ZOOM)
 	_clamp_map_offset()
-	if map_viewport != null and map_viewport.get_child_count() > 0:
-		map_viewport.get_child(0).call("set_zoom_level", zoom_level)
+	_update_map_renderer_transform()
 	_schedule_label_layout()
 	queue_redraw()
 
 func reset_view() -> void:
 	zoom_level = 1.0
 	map_offset = Vector2.ZERO
-	if map_viewport != null and map_viewport.get_child_count() > 0:
-		map_viewport.get_child(0).call("set_zoom_level", zoom_level)
+	_update_map_renderer_transform()
 	_schedule_label_layout()
 	queue_redraw()
 
@@ -860,9 +885,10 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 	elif event is InputEventMouseMotion:
 		if dragging:
-			map_offset += event.position - last_mouse_position
+				map_offset += event.position - last_mouse_position
 			last_mouse_position = event.position
 			_clamp_map_offset()
+			_update_map_renderer_transform()
 			_schedule_label_layout()
 			queue_redraw()
 			accept_event()
@@ -871,6 +897,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and is_node_ready():
-		# Keep the already triangulated world atlas; only its display transform changes.
+		# Resize the screen-space render target; the high-resolution ID map remains unchanged.
 		_clamp_map_offset()
+		_update_map_renderer_transform()
 		queue_redraw()
