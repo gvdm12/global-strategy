@@ -373,7 +373,7 @@ func _build_cities() -> void:
 		var province_name := ScenarioNames.province_name(str(province.get("id", "")), str(province.get("name", "Провинция")))
 		var buildings_list: Array = province.get("buildings", [])
 		var city_card := _card(province_name.to_upper() + ("  •  СТОЛИЦА" if bool(province.get("capital", false)) else ""))
-		city_card.tooltip_text = ScenarioNames.province_name_tooltip(str(province.get("id", ""))
+		city_card.tooltip_text = ScenarioNames.province_name_tooltip(str(province.get("id", "")))
 		city_card.add_child(_label("Население: %.2f млн  •  Гарнизон: %.0f  •  Укрепления: %d" % [float(province.get("population", 0.0)), float(province.get("garrison", 0.0)), int(province.get("fort_level", 0))], 12, "#e4e9e1"))
 		city_card.add_child(_label("Построек: %d  •  Защита: %d/100" % [buildings_list.size(), GameState.get_city_defense(province_name)], 11, "#b8c8c6"))
 		if not buildings_list.is_empty():
