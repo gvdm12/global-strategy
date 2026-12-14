@@ -246,8 +246,7 @@ func _build_interface() -> void:
 	navigation_panel.hide()
 	menu_button.pressed.connect(func():
 		navigation_panel.visible = not navigation_panel.visible
-		if map_context_panel != null and map_context_panel.visible:
-			_position_map_context_panel()
+		_position_map_context_panel_if_visible()
 	)
 
 	page_panel = PanelContainer.new()
@@ -448,8 +447,7 @@ func _show_page(page: String) -> void:
 		var nav_page := str(nav_button.get_meta("page", nav_button.text))
 		nav_button.button_pressed = nav_page == page
 	page_panel.visible = true
-	if map_context_panel != null and map_context_panel.visible:
-		map_context_panel.hide()
+	_close_map_context_panel()
 	page_title.text = page.to_upper()
 	for child in page_body.get_children():
 		page_body.remove_child(child)
@@ -673,6 +671,12 @@ func _on_historical_province_selected(_province_id: String, _province_name: Stri
 	pass
 
 func _on_map_empty_space_clicked() -> void:
+	pass
+
+func _position_map_context_panel_if_visible() -> void:
+	pass
+
+func _close_map_context_panel() -> void:
 	pass
 
 func _toggle_auto_turns() -> void:
