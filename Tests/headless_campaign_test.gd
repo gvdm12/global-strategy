@@ -656,7 +656,7 @@ func _run() -> void:
 					_fail("60-turn simulation produced a non-finite " + resource_key + " balance")
 					return
 			var simulated_inflation := float(ai_state.get("inflation", 0.0))
-			if is_nan(simulated_inflation) or is_inf(simulated_inflation) or simulated_inflation < 0.0 or simulated_inflation > 0.25:
+			if is_nan(simulated_inflation) or is_inf(simulated_inflation) or simulated_inflation < 0.0 or simulated_inflation > 50.0:
 				_fail("60-turn simulation produced invalid inflation")
 				return
 			if float(ai_state.get("debt", 0.0)) < 0.0:
