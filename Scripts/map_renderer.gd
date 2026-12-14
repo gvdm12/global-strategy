@@ -7,6 +7,69 @@ var province_states: Dictionary = {}
 var owner_colors: Dictionary = {}
 var map_metrics: Dictionary = {}
 var map_mode: String = "political"
+var province_overlay_root: Node2D
+var province_shape_by_id: Dictionary = {}
+var province_overlay_nodes: Dictionary = {}
+var _max_population_log := 1.0
+var _max_income := 1.0
+
+func _ready() -> void:
+	province_overlay_root = Node2D.new()
+	province_overlay_root.name = "ChangedProvinceOverlays"
+	add_child(province_overlay_root)
+	province_shape_by_id.clear()
+	_max_population_log = 1.0
+	_max_income = 1.0
+	for shape in province_shapes:
+		var province_id := str(shape.get("id", ""))
+		if not province_id.is_empty():
+			province_shape_by_id[province_id] = shape
+		_max_population_log = maxf(_max_population_log, log(maxf(0.0, float(shape.get("population", 0.0))) + 1.0))
+		_max_income = maxf(_max_income, float(shape.get("income", 0.0)))
+
+func _clear_province_overlays() -> void:
+	if province_overlay_root == null:
+		return
+	for child in province_overlay_root.get_children():
+		child.queue_free()
+	province_overlay_nodes.clear()
+
+func update_province_overlays(states: Dictionary, changed_ids: Array) -> void:
+	if province_overlay_root == null:
+		return
+	for province_id_value in changed_ids:
+		var province_id := str(province_id_value)
+		var shape_value = province_shape_by_id.get(province_id, null)
+		if typeof(shape_value) != TYPE_DICTIONARY:
+			continue
+		var shape: Dictionary = shape_value
+		var border: PackedVector2Array = shape.get("border", PackedVector2Array())
+		if border.size() < 4:
+			continue
+		if province_overlay_nodes.has(province_id):
+			var old_node: Node = province_overlay_nodes[province_id]
+			if is_instance_valid(old_node):
+				old_node.queue_free()
+		var state: Dictionary = states.get(province_id, {})
+		var fill := Polygon2D.new()
+		var polygon := PackedVector2Array()
+		for point_index in range(border.size() - 1):
+			polygon.append(border[point_index])
+		fill.polygon = polygon
+		fill.color = _province_color(shape, state, _max_population_log, _max_income)
+		if map_mode == "political" or map_mode == "ownership":
+			var variation := float(posmod(province_id.hash(), 9) - 4) / 100.0
+			fill.color = fill.color.lightened(variation) if variation >= 0.0 else fill.color.darkened(absf(variation))
+		var outline := Line2D.new()
+		outline.points = border
+		outline.width = 0.62
+		outline.default_color = Color("#f4f1df", 0.72)
+		var overlay := Node2D.new()
+		overlay.add_child(fill)
+		overlay.add_child(outline)
+		province_overlay_root.add_child(overlay)
+		province_overlay_nodes[province_id] = overlay
+	province_overlay_root.queue_redraw()
 
 func _metric_color(value: float) -> Color:
 	var normalized := clampf(value, 0.0, 1.0)
@@ -56,6 +119,8 @@ func _province_color(shape: Dictionary, state: Dictionary, max_population_log: f
 	return base_color
 
 func _draw() -> void:
+	# Full redraws are reserved for initial load and map-mode changes.
+	_clear_province_overlays()
 	# Flat, readable atlas: no paper texture or decorative graticule.
 	draw_rect(Rect2(Vector2.ZERO, map_size), Color("#527f9a"))
 	for shape in render_shapes:
