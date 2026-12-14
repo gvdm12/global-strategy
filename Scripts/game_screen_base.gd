@@ -405,9 +405,21 @@ func _build_interface() -> void:
 	_show_page("Обзор")
 	page_panel.hide()
 
+func _animate_panel_in(panel: Control) -> void:
+	if panel == null:
+		return
+	var target_position := panel.position
+	panel.modulate.a = 0.0
+	panel.position = target_position + Vector2(0.0, 8.0)
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(panel, "modulate:a", 1.0, 0.18)
+	tween.tween_property(panel, "position", target_position, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
 func _show_page(page: String) -> void:
 	if page_body == null:
 		return
+	var was_visible := page_panel.visible
 	current_page = page
 	for nav_button in navigation_buttons:
 		var nav_page := str(nav_button.get_meta("page", nav_button.text))
@@ -452,6 +464,8 @@ func _show_page(page: String) -> void:
 			_build_guide()
 	_style_page_controls(page_body)
 	_refresh_header()
+	if page_panel.visible and not was_visible:
+		_animate_panel_in(page_panel)
 
 func _style_page_controls(root: Node) -> void:
 	for child in root.get_children():
