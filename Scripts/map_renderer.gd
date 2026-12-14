@@ -51,12 +51,18 @@ func _setup_id_shader() -> void:
 	if province_count <= 0:
 		return
 	_owner_ids.clear()
-	for owner_value in owner_colors.keys():
-		var owner_id := str(owner_value)
+	# Keep the palette limited to owners that actually appear on this map.
+	# Country profile colours may contain many nations absent from a historical scenario.
+	for shape in province_shapes:
+		var province_id := str(shape.get("id", ""))
+		var state: Dictionary = province_states.get(province_id, {})
+		var owner_id := str(state.get("owner", shape.get("owner", "")))
 		if not owner_id.is_empty() and not _owner_ids.has(owner_id):
 			_owner_ids.append(owner_id)
-	for shape in province_shapes:
-		var owner_id := str(shape.get("owner", ""))
+	for state_value in province_states.values():
+		if typeof(state_value) != TYPE_DICTIONARY:
+			continue
+		var owner_id := str(state_value.get("owner", ""))
 		if not owner_id.is_empty() and not _owner_ids.has(owner_id):
 			_owner_ids.append(owner_id)
 	_owner_ids.sort()
@@ -70,7 +76,7 @@ func _setup_id_shader() -> void:
 	_palette_image = Image.create(maxi(1, _owner_ids.size()), 1, false, Image.FORMAT_RGBA8)
 	for index in range(_owner_ids.size()):
 		var owner_id := _owner_ids[index]
-		var color: Color = owner_colors.get(owner_id, Color.from_hsv(float(posmod(owner_id.hash(), 360)) / 360.0, 0.38, 0.84))
+		var color := _get_owner_color(owner_id)
 		_palette_image.set_pixel(index, 0, color)
 	_palette_texture = ImageTexture.create_from_image(_palette_image)
 	_owner_image = Image.create(province_count + 1, 1, false, Image.FORMAT_RGBA8)
@@ -125,6 +131,12 @@ func _write_province_shader_data(numeric_id: int, shape: Dictionary, state: Dict
 	var owner_id := str(state.get("owner", shape.get("owner", "")))
 	var owner_index := int(_owner_index_by_id.get(owner_id, 255))
 	var flags := 0
+	var terrain_flags := 0
+	var terrain_text := str(shape.get("terrain", shape.get("biome", ""))).to_lower()
+	if terrain_text.contains("desert") or terrain_text.contains("arid"):
+		terrain_flags |= 1
+	if owner_id.is_empty() and not bool(state.get("owner_unknown", false)):
+		terrain_flags |= 2
 	var occupied_by := str(state.get("occupied_by", ""))
 	if not occupied_by.is_empty() and occupied_by != owner_id:
 		flags |= 1
@@ -134,7 +146,7 @@ func _write_province_shader_data(numeric_id: int, shape: Dictionary, state: Dict
 		flags |= 4
 	if bool(state.get("owner_unknown", false)):
 		owner_index = 255
-	_owner_image.set_pixel(numeric_id, 0, Color(float(owner_index) / 255.0, float(flags) / 255.0, 0.0, 1.0))
+	_owner_image.set_pixel(numeric_id, 0, Color(float(owner_index) / 255.0, float(flags) / 255.0, float(terrain_flags) / 255.0, 1.0))
 	_write_metric_data(numeric_id, shape, state)
 
 func _write_metric_data(numeric_id: int, shape: Dictionary, state: Dictionary) -> void:
@@ -162,6 +174,7 @@ func refresh_metric_texture() -> void:
 func set_map_mode(mode: String) -> void:
 	map_mode = mode
 	_refresh_shader_uniforms()
+	_request_map_render()
 	if _id_sprite == null:
 		queue_redraw()
 
@@ -171,6 +184,18 @@ func refresh_map_metrics(metrics: Dictionary) -> void:
 		refresh_metric_texture()
 	else:
 		queue_redraw()
+	_request_map_render()
+
+func _request_map_render() -> void:
+	var map_viewport := get_viewport() as SubViewport
+	if map_viewport != null:
+		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+func _get_owner_color(owner_id: String) -> Color:
+	if owner_colors.has(owner_id):
+		return owner_colors[owner_id]
+	var fallback := Color.from_hsv(float(posmod(owner_id.hash(), 360)) / 360.0, 0.38, 0.84)
+	return ScenarioNames.country_color(owner_id, fallback) if not owner_id.is_empty() else Color("#7d8992")
 
 func _refresh_shader_uniforms() -> void:
 	if _id_sprite == null or not is_instance_valid(_id_sprite):
@@ -182,6 +207,7 @@ func _refresh_shader_uniforms() -> void:
 	material.set_shader_parameter("owner_count", maxi(1, _owner_ids.size()))
 	material.set_shader_parameter("selected_province_id", float(_numeric_id_by_province.get(_selected_province_id, 0)))
 	material.set_shader_parameter("hovered_province_id", float(_numeric_id_by_province.get(_hovered_province_id, 0)))
+	_request_map_render()
 
 func set_zoom_level(value: float) -> void:
 	if _id_sprite == null:
@@ -222,7 +248,7 @@ func update_province_overlays(states: Dictionary, changed_ids: Array) -> void:
 				var new_index := _owner_ids.size()
 				_owner_ids.append(owner_id)
 				_owner_index_by_id[owner_id] = new_index
-				var color: Color = owner_colors.get(owner_id, Color.from_hsv(float(posmod(owner_id.hash(), 360)) / 360.0, 0.38, 0.84))
+				var color := _get_owner_color(owner_id)
 				var expanded_palette := Image.create(_owner_ids.size(), 1, false, Image.FORMAT_RGBA8)
 				for palette_index in range(_palette_image.get_width()):
 					expanded_palette.set_pixel(palette_index, 0, _palette_image.get_pixel(palette_index, 0))
@@ -234,9 +260,8 @@ func update_province_overlays(states: Dictionary, changed_ids: Array) -> void:
 		_owner_texture.update(_owner_image)
 		_metrics_texture.update(_metrics_image)
 		_refresh_shader_uniforms()
-		if changed_ids.size() > 0 and changed_ids.size() <= 5:
-			var changed_id := str(changed_ids[changed_ids.size() - 1])
-			call_deferred("_animate_owner_change", int(_numeric_id_by_province.get(changed_id, 0)))
+		# Only the compact owner/metric lookup textures are uploaded; map geometry stays untouched.
+		_request_map_render()
 		return
 	if province_overlay_root == null:
 		return
