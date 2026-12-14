@@ -52,6 +52,18 @@ assert "province_id_image.get_pixelv(pixel)" in world_map_data
 assert "duplicate(true)" not in block(map_canvas, "func _refresh_historical_province_shapes(", "func _rebuild_campaign_province_index()")
 assert "texture(id_map" in province_shader
 assert "selected_province_id" in province_shader and "hovered_province_id" in province_shader
+assert "terrain_flags" in province_shader and "national_radius" in province_shader
+assert "province_id_map_loaded" in block(map_canvas, "func _select_country_at(", "func _update_hovered_province(")
+click_body = block(map_canvas, "func _select_country_at(", "func _update_hovered_province(")
+assert "get_province_at(geographic_point)" in click_body
+assert "if province.is_empty() and not WorldMapData.province_id_map_loaded" in click_body
+assert "if WorldMapData.province_id_map_loaded:" in click_body
+shader_setup = block(map_renderer, "func _setup_id_shader() -> void:", "func _shader_map_mode() -> int:")
+assert "for state_value in province_states.values()" in shader_setup
+assert "for owner_value in owner_colors.keys()" not in shader_setup
+owner_update = block(map_renderer, "func update_province_overlays(", "func _animate_owner_change(")
+assert "_animate_owner_change" not in owner_update
+assert "_request_map_render()" in block(map_renderer, "func set_hovered_province_id(", "func _clear_province_overlays(")
 assert "Tools/generate_province_id_map.py" in source(".github/workflows/godot-validation.yml")
 
 page_refresh = block(ui_layer, "func _refresh_current_page() -> void:", "func _select_map_mode(mode: String) -> void:")
