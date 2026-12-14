@@ -48,6 +48,23 @@ func _ensure_loaded(scenario_id: String = "") -> void:
 	_province_names = parsed.get("provinces", {})
 	_country_colors = parsed.get("colors", {})
 
+func _scenario_data(scenario_id: String = "") -> Dictionary:
+	var target := scenario_id if not scenario_id.is_empty() else _current_scenario_id()
+	var historical = get_node_or_null("/root/Historical4X")
+	if historical != null:
+		var current_data: Dictionary = historical.get("data")
+		if str(current_data.get("scenario", {}).get("id", "")) == target:
+			return current_data
+	var path := ""
+	match target:
+		"world_1914": path = "res://Data/4x/scenario_1914.json"
+		"world_1936": path = "res://Data/4x/scenario_1936.json"
+		"world_2025": path = "res://Data/4x/scenario_2025.json"
+	if path.is_empty() or not FileAccess.file_exists(path):
+		return {}
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
+
 func country_name(country_id: String, fallback: String = "", scenario_id: String = "") -> String:
 	_ensure_loaded(scenario_id)
 	var entry = _country_names.get(country_id, {})
@@ -78,6 +95,29 @@ func province_name_is_verified(province_id: String, scenario_id: String = "") ->
 	var entry = _province_names.get(province_id, {})
 	return typeof(entry) == TYPE_DICTIONARY and bool(entry.get("verified", false))
 
+func province_name_status(province_id: String, scenario_id: String = "") -> String:
+	var target := scenario_id if not scenario_id.is_empty() else _current_scenario_id()
+	if target != "world_1914" and target != "world_1936":
+		return "not_applicable"
+	return "verified" if province_name_is_verified(province_id, target) else "unverified"
+
+func province_name_tooltip(province_id: String, scenario_id: String = "") -> String:
+	match province_name_status(province_id, scenario_id):
+		"verified": return "Историческое название подтверждено."
+		"unverified": return "Историческое название не подтверждено; сохранено исходное название провинции."
+		_: return "Используется название текущей карты."
+
+func country_name_is_verified(country_id: String, scenario_id: String = "") -> bool:
+	_ensure_loaded(scenario_id)
+	var entry = _country_names.get(country_id, {})
+	return typeof(entry) == TYPE_DICTIONARY and bool(entry.get("verified", false))
+
+func country_name_status(country_id: String, scenario_id: String = "") -> String:
+	var target := scenario_id if not scenario_id.is_empty() else _current_scenario_id()
+	if target != "world_1914" and target != "world_1936":
+		return "not_applicable"
+	return "verified" if country_name_is_verified(country_id, target) else "unverified"
+
 func country_name_for_map(map_name: String, fallback: String = "", scenario_id: String = "") -> String:
 	var iso3 := str(WorldMapData.country_iso3_by_map_name.get(map_name, ""))
 	var iso2 := str(WorldMapData.country_iso2_by_map_name.get(map_name, ""))
@@ -86,11 +126,14 @@ func country_name_for_map(map_name: String, fallback: String = "", scenario_id: 
 		result = country_name(iso2, "", scenario_id)
 	return result if not result.is_empty() else fallback
 
-func flag_code(country_id: String) -> String:
+func flag_code(country_id: String, scenario_id: String = "") -> String:
 	var code := country_id.to_upper()
 	if code.length() == 2:
 		return code
-	var scenario: Dictionary = Historical4X.data.get("scenario", {})
+	var scenario_data := _scenario_data(scenario_id)
+	var scenario: Dictionary = scenario_data.get("scenario", {})
+	if scenario.is_empty():
+		scenario = scenario_data
 	for nation_value in scenario.get("nations", []):
 		if typeof(nation_value) != TYPE_DICTIONARY:
 			continue
@@ -109,8 +152,8 @@ func flag_code(country_id: String) -> String:
 				return profile_code
 	return ""
 
-func flag_emoji(country_id: String) -> String:
-	var code := flag_code(country_id)
+func flag_emoji(country_id: String, scenario_id: String = "") -> String:
+	var code := flag_code(country_id, scenario_id)
 	if code.length() != 2:
 		return "⚑"
 	var first := code.unicode_at(0)
@@ -119,8 +162,11 @@ func flag_emoji(country_id: String) -> String:
 		return "⚑"
 	return String.chr(0x1F1E6 + first - 65) + String.chr(0x1F1E6 + second - 65)
 
-func leader_name(country_id: String, fallback: String = "", government: bool = false) -> String:
-	var scenario: Dictionary = Historical4X.data.get("scenario", {})
+func leader_name(country_id: String, fallback: String = "", government: bool = false, scenario_id: String = "") -> String:
+	var scenario_data := _scenario_data(scenario_id)
+	var scenario: Dictionary = scenario_data.get("scenario", {})
+	if scenario.is_empty():
+		scenario = scenario_data
 	var leaders: Dictionary = scenario.get("leaders", {})
 	var leader: Dictionary = leaders.get(country_id, {})
 	if leader.is_empty():
