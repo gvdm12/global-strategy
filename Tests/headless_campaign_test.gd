@@ -310,6 +310,61 @@ func _run() -> void:
 	if target_country_id.is_empty():
 		_fail("Could not find a neighboring foreign province for the selected scenario")
 		return
+	var diplomacy_test_state: Dictionary = campaign.duplicate(true)
+	var diplomacy_relations: Array = diplomacy_test_state.get("relations", [])
+	var diplomacy_relation_index := -1
+	for diplomacy_index in range(diplomacy_relations.size()):
+		if typeof(diplomacy_relations[diplomacy_index]) == TYPE_DICTIONARY and str(diplomacy_relations[diplomacy_index].get("id", "")) == target_country_id:
+			diplomacy_relation_index = diplomacy_index
+			break
+	if diplomacy_relation_index < 0:
+		_fail("Could not prepare a diplomatic action test relation")
+		return
+	var diplomacy_relation: Dictionary = diplomacy_relations[diplomacy_relation_index]
+	diplomacy_relation["status"] = "peace"
+	diplomacy_relation["trust"] = 90
+	diplomacy_relation["non_aggression"] = false
+	diplomacy_relation["trade"] = false
+	diplomacy_relation["guaranteed"] = false
+	diplomacy_relation["military_access"] = false
+	diplomacy_relations[diplomacy_relation_index] = diplomacy_relation
+	diplomacy_test_state["relations"] = diplomacy_relations
+	diplomacy_test_state["diplomacy_points"] = 20
+	var diplomacy_actions := [
+		{"id":"non_aggression","cost":2},
+		{"id":"alliance","cost":5},
+		{"id":"trade","cost":3},
+		{"id":"guarantee","cost":3},
+		{"id":"access","cost":2},
+		{"id":"gift","cost":2}
+	]
+	var expected_diplomacy_points := 20
+	for action_value in diplomacy_actions:
+		var action_id := str(action_value["id"])
+		if not Stage3Systems4X.diplomatic_action(diplomacy_test_state, target_country_id, action_id):
+			_fail("Diplomatic action was rejected despite valid conditions: " + action_id)
+			return
+		expected_diplomacy_points -= int(action_value["cost"])
+		if int(diplomacy_test_state.get("diplomacy_points", -1)) != expected_diplomacy_points:
+			_fail("Diplomatic action did not deduct the documented cost: " + action_id)
+			return
+	var vassal_test_state: Dictionary = campaign.duplicate(true)
+	vassal_test_state["diplomacy_points"] = 10
+	vassal_test_state["military_power"] = 200.0
+	var vassal_relations: Array = vassal_test_state.get("relations", [])
+	for vassal_index in range(vassal_relations.size()):
+		if typeof(vassal_relations[vassal_index]) != TYPE_DICTIONARY or str(vassal_relations[vassal_index].get("id", "")) != target_country_id:
+			continue
+		var vassal_relation: Dictionary = vassal_relations[vassal_index]
+		vassal_relation["status"] = "peace"
+		vassal_relation["trust"] = 95
+		vassal_relation["power"] = 40.0
+		vassal_relations[vassal_index] = vassal_relation
+		break
+	vassal_test_state["relations"] = vassal_relations
+	if not Stage3Systems4X.diplomatic_action(vassal_test_state, target_country_id, "vassal") or int(vassal_test_state.get("diplomacy_points", -1)) != 0:
+		_fail("Vassalization did not enforce its 10-point diplomatic cost")
+		return
 	if not historical.file_territorial_claim(target_country_id, target_province_id):
 		_fail("Could not file a territorial claim on a neighboring province")
 		return
