@@ -180,9 +180,10 @@ func _refresh_map_metrics() -> void:
 	own_metrics["diplomacy"] = 100.0
 	country_metrics[own_name] = own_metrics
 	country_metrics[own_id] = own_metrics
-	if map_viewport != null and map_viewport.get_child_count() > 0:
+	if map_viewport != null and map_viewport.get_child_count() > 0 and map_mode != "political" and map_mode != "ownership":
 		var renderer = map_viewport.get_child(0)
 		renderer.call("refresh_map_metrics", country_metrics)
+		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	# Province-state updates are driven only by the narrow ownership signal.
 
 func set_map_mode(mode: String) -> void:
@@ -190,7 +191,9 @@ func set_map_mode(mode: String) -> void:
 	if map_viewport != null and map_viewport.get_child_count() > 0:
 		var renderer = map_viewport.get_child(0)
 		renderer.call("set_map_mode", map_mode)
-		renderer.call("refresh_map_metrics", country_metrics)
+		if map_mode != "political" and map_mode != "ownership":
+			renderer.call("refresh_map_metrics", country_metrics)
+		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	queue_redraw()
 
 func _create_cached_map() -> void:
@@ -328,6 +331,7 @@ func _refresh_historical_province_shapes(changed_ids: Array = []) -> void:
 		renderer.call("update_province_overlays", states, changed_ids)
 	else:
 		renderer.call("update_province_overlays", states, province_ids)
+	map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	queue_redraw()
 
 func _rebuild_campaign_province_index() -> void:
