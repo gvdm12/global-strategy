@@ -136,6 +136,7 @@ func _ensure_map_context_panel() -> void:
 	if map_context_panel != null and is_instance_valid(map_context_panel):
 		return
 	map_context_panel = PanelContainer.new()
+	map_context_panel.name = "MapContextPanel"
 	map_context_panel.set_anchors_preset(Control.PRESET_CENTER_LEFT)
 	map_context_panel.offset_left = 10
 	map_context_panel.offset_top = -118
