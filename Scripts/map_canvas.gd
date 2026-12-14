@@ -271,22 +271,18 @@ func _draw() -> void:
 func _campaign_owner_colors(changed_ids: Array = []) -> Dictionary:
 	if campaign_owner_colors_cache.is_empty():
 		campaign_owner_colors_cache = WorldMapData.country_color_by_iso2.duplicate()
-		if changed_ids.is_empty():
-			for province_value in Historical4X.state.get("provinces", []):
-				if typeof(province_value) == TYPE_DICTIONARY:
-					_ensure_campaign_owner_color(str(province_value.get("owner", "")))
-		else:
-			for province_id_value in changed_ids:
-				var province: Dictionary = campaign_province_by_id.get(str(province_id_value), {})
-				_ensure_campaign_owner_color(str(province.get("owner", "")))
-	elif not changed_ids.is_empty():
+		if Historical4X.initialized:
+			for owner_value in campaign_owner_colors_cache.keys():
+				var owner_id := str(owner_value)
+				campaign_owner_colors_cache[owner_id] = ScenarioNames.country_color(owner_id, campaign_owner_colors_cache[owner_id])
+	if not changed_ids.is_empty():
 		for province_id_value in changed_ids:
 			var province: Dictionary = campaign_province_by_id.get(str(province_id_value), {})
 			_ensure_campaign_owner_color(str(province.get("owner", "")))
-	if Historical4X.initialized:
-		for owner_value in campaign_owner_colors_cache.keys():
-			var owner_id := str(owner_value)
-			campaign_owner_colors_cache[owner_id] = ScenarioNames.country_color(owner_id, campaign_owner_colors_cache[owner_id])
+	elif campaign_owner_colors_cache.is_empty() and Historical4X.initialized:
+		for province_value in Historical4X.state.get("provinces", []):
+			if typeof(province_value) == TYPE_DICTIONARY:
+				_ensure_campaign_owner_color(str(province_value.get("owner", "")))
 	return campaign_owner_colors_cache
 
 func _ensure_campaign_owner_color(owner_id: String) -> void:
@@ -364,7 +360,8 @@ func _draw_historical_province_overlay(map_size: Vector2, map_scale: float) -> v
 	if province.is_empty():
 		return
 	var points: PackedVector2Array = province.get("points", PackedVector2Array())
-	if points.size() < 3:
+	if points.size() < 3 or WorldMapData.province_id_map_loaded:
+		# The ID shader already renders the selected province without CPU polygon work.
 		return
 	var screen_points := PackedVector2Array()
 	for point in points:
@@ -715,21 +712,25 @@ func _select_country_at(mouse_position: Vector2) -> void:
 	var map_scale := _get_base_map_scale() * zoom_level
 	var transform_origin := (size - map_size * map_scale) * 0.5 + map_offset
 	var local_point := (mouse_position - transform_origin) / map_scale
-	if local_point.x < 0.0 or local_point.y < 0.0 or local_point.x > map_size.x or local_point.y > map_size.y:
+	if local_point.x < 0.0 or local_point.y < 0.0 or local_point.x >= map_size.x or local_point.y >= map_size.y:
 		empty_space_clicked.emit()
 		return
 	var map_uv := local_point / map_size
 	var geographic_point := Vector2(local_point.x / map_size.x * 360.0 - 180.0, 90.0 - local_point.y / map_size.y * 180.0)
 	var province_id := WorldMapData.get_province_id_at_map_uv(map_uv)
 	var province := WorldMapData.get_province_by_id(province_id) if not province_id.is_empty() else {}
-	if province.is_empty():
+	# The ID map is authoritative: a zero pixel is sea/unmapped land, not a reason
+	# to fall back to polygon searches on every click.
+	if province.is_empty() and not WorldMapData.province_id_map_loaded:
 		province = WorldMapData.get_province_at(geographic_point)
 	if not province.is_empty():
 		selected_historical_province_id = str(province.get("id", ""))
 		selected_country = str(province.get("country_name", ""))
 		if map_viewport != null and map_viewport.get_child_count() > 0:
 			map_viewport.get_child(0).call("set_selected_province_id", selected_historical_province_id)
+		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		_emit_local_regions(selected_country)
+		country_selected.emit(selected_country)
 		historical_province_selected.emit(selected_historical_province_id, ScenarioNames.province_name(selected_historical_province_id, str(province.get("name", "Провинция"))))
 		queue_redraw()
 		return
