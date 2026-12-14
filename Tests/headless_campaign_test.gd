@@ -396,6 +396,71 @@ func _run() -> void:
 	if float(battle_attacker.get("strength", 500.0)) >= 500.0 or int(battle_attacker.get("morale", 100)) >= 100:
 		_fail("Battle casualties or morale losses were not applied to the winning army")
 		return
+	var peace_test_state: Dictionary = campaign.duplicate(true)
+	peace_test_state["diplomacy_points"] = 10
+	for peace_relation_value in peace_test_state.get("relations", []):
+		if typeof(peace_relation_value) == TYPE_DICTIONARY and str(peace_relation_value.get("id", "")) == target_country_id:
+			peace_relation_value["status"] = "war"
+			peace_relation_value["peace_offer"] = {}
+	for peace_province_value in peace_test_state.get("provinces", []):
+		if typeof(peace_province_value) == TYPE_DICTIONARY and str(peace_province_value.get("id", "")) == target_province_id:
+			peace_province_value["occupied_by"] = player_id
+	var diplomacy_points_before_offer := int(peace_test_state.get("diplomacy_points", 0))
+	if not Diplomacy4X.offer_peace(peace_test_state, target_country_id, [target_province_id], 0.0, "annexation"):
+		_fail("Peace conference could not submit a selected occupied province")
+		return
+	var peace_relation: Dictionary = {}
+	for peace_relation_value in peace_test_state.get("relations", []):
+		if typeof(peace_relation_value) == TYPE_DICTIONARY and str(peace_relation_value.get("id", "")) == target_country_id:
+			peace_relation = peace_relation_value
+			break
+	var peace_offer: Dictionary = peace_relation.get("peace_offer", {})
+	if peace_offer.get("province_ids", []) != [target_province_id] or int(peace_test_state.get("diplomacy_points", 0)) != diplomacy_points_before_offer - 2:
+		_fail("Peace conference did not preserve province selection or spend diplomacy points")
+		return
+	for settlement_value in ["vassal", "contribution"]:
+		var settlement_state: Dictionary = campaign.duplicate(true)
+		settlement_state["diplomacy_points"] = 10
+		for settlement_relation_value in settlement_state.get("relations", []):
+			if typeof(settlement_relation_value) == TYPE_DICTIONARY and str(settlement_relation_value.get("id", "")) == target_country_id:
+				settlement_relation_value["status"] = "war"
+				settlement_relation_value["peace_offer"] = {}
+		var requested_reparations := 30.0 if settlement_value == "contribution" else 0.0
+		if not Diplomacy4X.offer_peace(settlement_state, target_country_id, [], requested_reparations, settlement_value):
+			_fail("Peace conference could not submit " + settlement_value + " settlement")
+			return
+		var settlement_relation: Dictionary = {}
+		for settlement_relation_value in settlement_state.get("relations", []):
+			if typeof(settlement_relation_value) == TYPE_DICTIONARY and str(settlement_relation_value.get("id", "")) == target_country_id:
+				settlement_relation = settlement_relation_value
+				break
+		var settlement_offer: Dictionary = settlement_relation.get("peace_offer", {})
+		if str(settlement_offer.get("settlement", "")) != settlement_value or float(settlement_offer.get("reparations", 0.0)) > 25.0:
+			_fail("Peace settlement type or reparations cap was not saved correctly")
+			return
+	var economy_test_state: Dictionary = campaign.duplicate(true)
+	var economy_resources: Dictionary = economy_test_state.get("resources", {})
+	economy_resources["gold"] = 500.0
+	economy_resources["materials"] = 500.0
+	economy_test_state["resources"] = economy_resources
+	if not Economy4X.queue_construction(economy_test_state, border_province_id, "market"):
+		_fail("Economy could not queue a market in an owned province")
+		return
+	if economy_test_state.get("construction_queue", []).is_empty() or str(economy_test_state["construction_queue"][0].get("province_id", "")) != border_province_id:
+		_fail("Construction queue did not retain the target province ID")
+		return
+	for _construction_month in range(2):
+		Economy4X.process_month(economy_test_state, historical.data)
+	var market_completed := false
+	for economy_province_value in economy_test_state.get("provinces", []):
+		if typeof(economy_province_value) != TYPE_DICTIONARY or str(economy_province_value.get("id", "")) != border_province_id:
+			continue
+		for building_value in economy_province_value.get("buildings", []):
+			if typeof(building_value) == TYPE_DICTIONARY and str(building_value.get("id", "")) == "market":
+				market_completed = true
+	if not market_completed:
+		_fail("Queued market did not complete after its construction time")
+		return
 	var debt_before := float(campaign.get("debt", 0.0))
 	if not historical.take_loan(25.0) or not is_equal_approx(float(campaign.get("debt", 0.0)), debt_before + 25.0):
 		_fail("Public loan did not increase saved debt")
