@@ -63,7 +63,7 @@ assert "func flag_code(" in service
 assert "func country_color(" in service
 assert "func _scenario_warning(" in preview
 assert "warning_text = _scenario_warning(scenario)" in preview
-assert "PРОВИНЦИЙ БЕЗ ПРОВЕРЕННОГО ВЛАДЕЛЬЦА" in preview
+assert "ПРОВИНЦИЙ БЕЗ ПРОВЕРЕННОГО ВЛАДЕЛЬЦА" in preview
 assert "ИСТОРИЧЕСКИЕ ВЛАДЕЛЬЦЫ ЧАСТИЧНО ПРИБЛИЗИТЕЛЬНЫ" in preview
 assert "ГРАНИЦЫ НЕ ПРОВЕРЕНЫ" in preview
 
