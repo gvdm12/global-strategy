@@ -218,7 +218,7 @@ func _build_historical_4x() -> void:
 		var claim_count := 0
 		for province_value in campaign.get("provinces", []):
 			if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("owner", "")) == target_id:
-				claim_select.add_item(str(province_value.get("name", province_value.get("id", "Провинция"))))
+				claim_select.add_item(ScenarioNames.province_name(str(province_value.get("id", "")), str(province_value.get("name", province_value.get("id", "Провинция")))))
 				claim_select.set_item_metadata(claim_count, str(province_value.get("id", "")))
 				claim_count += 1
 		claim_select.disabled = claim_count == 0
@@ -383,7 +383,7 @@ func _build_historical_4x() -> void:
 			civil_label = "Беспорядки"
 		elif civil_state == "rebellion":
 			civil_label = "Восстание"
-		society.add_child(_label("%s • счастье %.0f • недовольство %.0f • %s" % [str(social_province.get("name", social_province.get("id", "Провинция"))), float(social_province.get("happiness", average_happiness)), float(social_province.get("unrest", 0.0)), civil_label], 9, "#c7d0c8"))
+		society.add_child(_label("%s • счастье %.0f • недовольство %.0f • %s" % [ScenarioNames.province_name(str(social_province.get("id", "")), str(social_province.get("name", social_province.get("id", "Провинция")))), float(social_province.get("happiness", average_happiness)), float(social_province.get("unrest", 0.0)), civil_label], 9, "#c7d0c8"))
 		province_society_count += 1
 		if province_society_count >= 8:
 			break
@@ -427,7 +427,7 @@ func _build_historical_4x() -> void:
 		var location_name := location_id
 		for province_value in campaign.get("provinces", []):
 			if str(province_value.get("id", "")) == location_id:
-				location_name = str(province_value.get("name", location_id))
+				location_name = ScenarioNames.province_name(location_id, str(province_value.get("name", location_id)))
 				break
 		var army_row := VBoxContainer.new()
 		var supply_label := "снабжается" if bool(army_data.get("supplied", true)) else "без снабжения"
@@ -481,7 +481,7 @@ func _build_historical_4x() -> void:
 			var siege_name := str(siege.get("province_id", "Провинция"))
 			for province_value in campaign.get("provinces", []):
 				if str(province_value.get("id", "")) == siege_name:
-					siege_name = str(province_value.get("name", siege_name))
+					siege_name = ScenarioNames.province_name(siege_name, str(province_value.get("name", siege_name)))
 					break
 			siege_card.add_child(_label("%s • месяц осады %d/%d" % [siege_name, int(siege.get("months", 0)), int(siege.get("duration", 0))], 10, "#d9c58f"))
 	var province_card := _card("ПРОВИНЦИИ СЦЕНАРИЯ")
@@ -493,7 +493,7 @@ func _build_historical_4x() -> void:
 		var owner_mark := "НАША" if str(province.get("owner", "")) == str(campaign.get("player_id", "")) else str(province.get("owner", ""))
 		var occupation := str(province.get("occupied_by", ""))
 		var occupation_text := " • ОККУПИРОВАНО НАМИ" if occupation == str(campaign.get("player_id", "")) else (" • ОККУПИРОВАНО: " + occupation if not occupation.is_empty() else "")
-		province_card.add_child(_label("%s%s — %s%s • население %.1f млн • укрепления %d" % [marker, str(province.get("name", "")), owner_mark, occupation_text, float(province.get("population", 0.0)), int(province.get("fort_level", 0))], 9, "#c7d0c8"))
+		province_card.add_child(_label("%s%s — %s%s • население %.1f млн • укрепления %d" % [marker, ScenarioNames.province_name(str(province.get("id", "")), str(province.get("name", ""))), owner_mark, occupation_text, float(province.get("population", 0.0)), int(province.get("fort_level", 0))], 9, "#c7d0c8"))
 	if not selected_historical_province_id.is_empty():
 		for province_value in campaign.get("provinces", []):
 			if typeof(province_value) != TYPE_DICTIONARY:
@@ -502,7 +502,7 @@ func _build_historical_4x() -> void:
 			if str(selected_province.get("id", "")) != selected_historical_province_id:
 				continue
 			var selected_owner := str(selected_province.get("owner", ""))
-			var province_inspector := _card("ВЫБРАННАЯ ПРОВИНЦИЯ • " + str(selected_province.get("name", "")))
+			var province_inspector := _card("ВЫБРАННАЯ ПРОВИНЦИЯ • " + ScenarioNames.province_name(str(selected_province.get("id", "")), str(selected_province.get("name", ""))))
 			province_inspector.add_child(_label("ID: %s  •  Владелец: %s  •  Население: %.1f млн" % [selected_historical_province_id, selected_owner, float(selected_province.get("population", 0.0))], 11, "#e4e9e1"))
 			province_inspector.add_child(_label("Ресурсы: золото %.1f  •  продовольствие %.1f  •  материалы %.1f  •  укрепления %d" % [float(selected_province.get("gold", 0.0)), float(selected_province.get("food", 0.0)), float(selected_province.get("materials", 0.0)), int(selected_province.get("fort_level", 0))], 10, "#c7d0c8"))
 			if bool(selected_province.get("revolt_active", false)):
@@ -536,7 +536,7 @@ func _build_historical_4x() -> void:
 				selected_build_province = province_value
 				break
 		if not selected_build_province.is_empty() and str(selected_build_province.get("owner", "")) == str(campaign.get("player_id", "")):
-			var construction_card := _card("СТРОИТЕЛЬСТВО • " + str(selected_build_province.get("name", "")))
+			var construction_card := _card("СТРОИТЕЛЬСТВО • " + ScenarioNames.province_name(str(selected_build_province.get("id", "")), str(selected_build_province.get("name", ""))))
 			construction_card.add_child(_label("Стоимость оплачивается сразу. Завершение занимает несколько месяцев; каждый объект имеет содержание и меняет показатели провинции.", 10, "#aebfbd"))
 			for building in [
 				{"id":"farm","name":"Агрокомплекс","cost":"22 золота / 8 материалов"},
