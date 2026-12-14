@@ -54,7 +54,8 @@ assert "image_width < 4096 or image_height < 2048" in world_map_data
 assert "duplicate(true)" not in block(map_canvas, "func _refresh_historical_province_shapes(", "func _rebuild_campaign_province_index()")
 assert "texture(id_map" in province_shader
 assert "selected_province_id" in province_shader and "hovered_province_id" in province_shader
-assert "terrain_flags" in province_shader and "national_radius" in province_shader
+assert "terrain_flags" in province_shader and "float radius = clamp(3.0 / max(zoom_level, 1.0), 1.0, 3.0)" in province_shader
+assert "mix(fill, vec3(0.12, 0.17, 0.19), 0.84)" in province_shader
 assert "province_id_map_loaded" in block(map_canvas, "func _select_country_at(", "func _update_hovered_province(")
 assert "map_viewport.size = Vector2i(maxi(1, roundi(size.x)), maxi(1, roundi(size.y)))" in map_canvas
 assert "draw_texture_rect(map_texture, Rect2(Vector2.ZERO, size), false)" in map_canvas
