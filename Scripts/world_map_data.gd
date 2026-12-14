@@ -440,8 +440,12 @@ func _load_province_id_map() -> void:
 		push_warning("Province ID map texture could not be loaded: " + path)
 		return
 	var loaded_image := loaded_texture.get_image()
-	if loaded_image == null or loaded_image.is_empty() or not loaded_image.get_format() in [Image.FORMAT_RGB8, Image.FORMAT_RGBA8]:
-		push_warning("Province ID map is missing, empty, or not 8-bit RGB/RGBA: " + path)
+	if loaded_image == null or loaded_image.is_empty():
+		push_warning("Province ID map is missing or empty: " + path)
+		return
+	var image_format := loaded_image.get_format()
+	if image_format != Image.FORMAT_RGB8 and image_format != Image.FORMAT_RGBA8:
+		push_warning("Province ID map is not 8-bit RGB/RGBA: " + path)
 		return
 	province_id_image = loaded_image
 	province_id_map_loaded = province_id_image.get_width() > 0 and province_id_image.get_height() > 0
