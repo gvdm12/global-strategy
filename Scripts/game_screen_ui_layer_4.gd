@@ -187,6 +187,7 @@ func _on_map_empty_space_clicked() -> void:
 	selected_diplomacy_id = ""
 
 func _on_campaign_country_selected(country_name: String) -> void:
+	var handler_started := Time.get_ticks_usec()
 	var own_country := str(GameState.country_profile.get("map_name", GameState.country_state.country_name))
 	_ensure_map_context_panel()
 	_clear_map_context_actions()
@@ -206,6 +207,8 @@ func _on_campaign_country_selected(country_name: String) -> void:
 		_add_map_context_action("Торговля", "Дипломатия", "Открыть торговые соглашения и пошлины")
 		_add_map_context_action("Война и мир", "Дипломатия", "Военные отношения, конфликты и мирные предложения")
 	map_context_panel.show()
+	if map_view != null:
+		map_view.set("last_signal_handler_ms", float(Time.get_ticks_usec() - handler_started) / 1000.0)
 
 func _on_region_selected(region_id: String, region_name: String) -> void:
 	if not GameState.region_states.has(region_id):
@@ -230,10 +233,23 @@ func _on_historical_province_selected(province_id: String, province_name: String
 	map_context_panel.show()
 
 func _refresh_current_page() -> void:
+	# Rebuilding the active page recreates controls and theme resources.
+	# Keep the page tree stable; update only explicitly marked live values.
 	_refresh_header()
 	_refresh_log()
-	if page_panel != null and page_panel.visible:
-		_show_page(current_page)
+	_refresh_page_values()
+
+func _refresh_page_values() -> void:
+	if page_body == null or not page_panel.visible:
+		return
+	for node in page_body.find_children("*", "Label", true, false):
+		if not node.has_meta("world_dominion_value_key"):
+			continue
+		match str(node.get_meta("world_dominion_value_key")):
+			"turn":
+				node.text = "ХОД %d" % GameState.current_turn
+			"date":
+				node.text = "%02d.%04d" % [GameState.current_month, GameState.current_year]
 
 func _select_map_mode(mode: String) -> void:
 	if map_view != null:
