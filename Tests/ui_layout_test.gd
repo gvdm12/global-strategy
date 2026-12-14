@@ -31,7 +31,7 @@ func _run() -> void:
 	var screen := load("res://GameScreen.tscn").instantiate() as Control
 	test_viewport.add_child(screen)
 	await process_frame
-	screen.call("_show_page", "Обзор")
+	screen.call("_show_page", "Историческая 4X")
 	screen.call("_ensure_map_context_panel")
 	var context := screen.get("map_context_panel") as Control
 	var navigation := screen.get_node("NavigationPanel") as Control
@@ -55,6 +55,16 @@ func _run() -> void:
 			push_error("Map context popup overlaps navigation or page panel at %s" % resolution)
 			quit(1)
 			return
+		var page_rect := page_panel.get_global_rect()
+		for child in page_panel.find_children("*", "Control", true, false):
+			var child_control := child as Control
+			if child_control == null or not child_control.visible or child_control.size.x <= 0.0:
+				continue
+			var child_rect := child_control.get_global_rect()
+			if child_rect.position.x < page_rect.position.x - 1.0 or child_rect.end.x > page_rect.end.x + 1.0:
+				push_error("Historical 4X page child %s exceeds panel width at %s" % [child_control.name, resolution])
+				quit(1)
+				return
 		var bottom_nav := screen.get_node("BottomNavigationPanel") as Control
 		var advance := screen.get_node("AdvanceTurnButton") as Control
 		if bottom_nav.get_global_rect().intersects(advance.get_global_rect()):
