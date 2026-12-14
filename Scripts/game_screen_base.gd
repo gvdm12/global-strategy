@@ -3,6 +3,7 @@ extends Control
 const MAIN_MENU_SCENE := "res://MainMenu.tscn"
 const CITIES_PATH := "res://Data/world_cities.json"
 const MAP_CANVAS_SCRIPT = preload("res://Scripts/map_canvas.gd")
+const UI = preload("res://Scripts/strategy_theme.gd")
 const BUILDING_OPTIONS: Array[Dictionary] = [
 	{"id":"road", "name":"Дороги и транспорт", "category":"Инфраструктура", "cost":120.0, "income":1.0, "upkeep":0.4, "description":"Повышает инфраструктуру и доступность городов."},
 	{"id":"housing", "name":"Жилой квартал", "category":"Для населения", "cost":150.0, "income":1.8, "upkeep":0.5, "description":"Улучшает жилищные условия и настроение жителей."},
@@ -129,6 +130,8 @@ func _build_interface() -> void:
 	add_child(map_view)
 
 	var header := PanelContainer.new()
+	header.name = "TopStatusBar"
+	header.z_index = 8
 	header.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	header.offset_left = 10
 	header.offset_top = 8
@@ -150,6 +153,7 @@ func _build_interface() -> void:
 	identity.custom_minimum_size.x = 150
 	identity.add_child(_label(_country_flag(str(GameState.country_profile.get("id", ""))) + " " + GameState.country_state.country_name.to_upper(), 12, "#f2ead8"))
 	date_label = _label("", 10, "#d0bd8e")
+	date_label.tooltip_text = "Текущая дата кампании и номер хода"
 	identity.add_child(date_label)
 	header_row.add_child(identity)
 
@@ -191,16 +195,19 @@ func _build_interface() -> void:
 
 	var navigation_panel := PanelContainer.new()
 	navigation_panel.name = "NavigationPanel"
+	navigation_panel.z_index = 12
+	navigation_panel.clip_contents = true
 	navigation_panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	navigation_panel.offset_left = 10
 	navigation_panel.offset_top = 68
-	navigation_panel.offset_right = 200
+	navigation_panel.offset_right = 220
 	navigation_panel.offset_bottom = -66
-	navigation_panel.custom_minimum_size.x = 154
+	navigation_panel.custom_minimum_size.x = 210
 	navigation_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(navigation_panel, "#17252b", "#9b8455")
 	add_child(navigation_panel)
 	var navigation_column := VBoxContainer.new()
+	navigation_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	navigation_column.add_theme_constant_override("separation", 5)
 	navigation_panel.add_child(navigation_column)
 	var navigation_heading := HBoxContainer.new()
@@ -213,6 +220,7 @@ func _build_interface() -> void:
 	var navigation_scroll := ScrollContainer.new()
 	navigation_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	navigation_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	navigation_scroll.clip_contents = true
 	navigation_column.add_child(navigation_scroll)
 	var navigation := VBoxContainer.new()
 	navigation.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -222,7 +230,7 @@ func _build_interface() -> void:
 		var nav_button := _button(page)
 		nav_button.toggle_mode = true
 		nav_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		nav_button.custom_minimum_size = Vector2(180, 30)
+		nav_button.custom_minimum_size = Vector2(0, 34)
 		nav_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		nav_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		nav_button.add_theme_font_size_override("font_size", 9)
@@ -230,17 +238,24 @@ func _build_interface() -> void:
 		navigation.add_child(nav_button)
 		navigation_buttons.append(nav_button)
 	var back_button := _button("←  ВЫБОР СТРАНЫ")
-	back_button.custom_minimum_size = Vector2(180, 32)
+	back_button.custom_minimum_size = Vector2(0, 34)
+	back_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	back_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	back_button.pressed.connect(func(): get_tree().change_scene_to_file("res://WorldMap.tscn"))
 	navigation_column.add_child(back_button)
 	navigation_panel.hide()
-	menu_button.pressed.connect(func(): navigation_panel.visible = not navigation_panel.visible)
+	menu_button.pressed.connect(func():
+		navigation_panel.visible = not navigation_panel.visible
+		if map_context_panel != null and map_context_panel.visible:
+			_position_map_context_panel()
+	)
 
 	page_panel = PanelContainer.new()
 	page_panel.name = "PagePanel"
 	page_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	var panel_width := clampf(get_viewport_rect().size.x * 0.25, 300.0, 360.0)
+	var panel_width := clampf(size.x * 0.25, 320.0, 420.0)
+	page_panel.z_index = 10
+	page_panel.clip_contents = true
 	page_panel.offset_left = -panel_width - 10.0
 	page_panel.offset_top = 68
 	page_panel.offset_right = -10
@@ -269,16 +284,19 @@ func _build_interface() -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.clip_contents = true
 	panel_column.add_child(scroll)
 	page_body = VBoxContainer.new()
 	page_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page_body.clip_contents = true
 	page_body.add_theme_constant_override("separation", 7)
-	page_body.custom_minimum_size.x = panel_width - 28.0
+	page_body.custom_minimum_size.x = 0
 	scroll.add_child(page_body)
 	page_panel.hide()
 
 	event_bar = PanelContainer.new()
 	event_bar.name = "EventNotificationPanel"
+	event_bar.z_index = 20
 	event_bar.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	event_bar.offset_left = 10
 	event_bar.offset_top = 114
@@ -303,6 +321,7 @@ func _build_interface() -> void:
 
 	var modes_panel := PanelContainer.new()
 	modes_panel.name = "MapModesPanel"
+	modes_panel.z_index = 8
 	modes_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	modes_panel.offset_left = 10
 	modes_panel.offset_top = 68
@@ -334,6 +353,7 @@ func _build_interface() -> void:
 
 	var bottom_navigation_panel := PanelContainer.new()
 	bottom_navigation_panel.name = "BottomNavigationPanel"
+	bottom_navigation_panel.z_index = 8
 	bottom_navigation_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom_navigation_panel.offset_left = 10
 	bottom_navigation_panel.offset_top = -58
@@ -358,7 +378,7 @@ func _build_interface() -> void:
 		bottom_button.set_meta("page", page_name)
 		bottom_button.toggle_mode = true
 		bottom_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bottom_button.custom_minimum_size.y = 36
+		bottom_button.custom_minimum_size = Vector2(0, 36)
 		bottom_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		bottom_button.add_theme_font_size_override("font_size", 10)
 		bottom_button.pressed.connect(_show_page.bind(page_name))
@@ -366,6 +386,8 @@ func _build_interface() -> void:
 		navigation_buttons.append(bottom_button)
 
 	var zoom_panel := PanelContainer.new()
+	zoom_panel.name = "ZoomPanel"
+	zoom_panel.z_index = 8
 	zoom_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	zoom_panel.offset_left = -52
 	zoom_panel.offset_top = -154
@@ -391,6 +413,7 @@ func _build_interface() -> void:
 
 	var advance_button := _button("СЛЕДУЮЩИЙ ХОД  ▶")
 	advance_button.name = "AdvanceTurnButton"
+	advance_button.z_index = 16
 	advance_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	advance_button.offset_left = -205
 	advance_button.offset_top = -60
@@ -425,6 +448,8 @@ func _show_page(page: String) -> void:
 		var nav_page := str(nav_button.get_meta("page", nav_button.text))
 		nav_button.button_pressed = nav_page == page
 	page_panel.visible = true
+	if map_context_panel != null and map_context_panel.visible:
+		map_context_panel.hide()
 	page_title.text = page.to_upper()
 	for child in page_body.get_children():
 		page_body.remove_child(child)
