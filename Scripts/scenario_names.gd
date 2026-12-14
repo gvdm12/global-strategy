@@ -9,13 +9,14 @@ var _province_names: Dictionary = {}
 
 func _current_scenario_id() -> String:
 	var historical = get_node_or_null("/root/Historical4X")
-	if historical != null and bool(historical.get("initialized")):
-		var state: Dictionary = historical.get("state")
-		var scenario_id := str(state.get("scenario_id", ""))
-		if not scenario_id.is_empty():
-			return scenario_id
+	if historical != null:
 		var data: Dictionary = historical.get("data")
-		return str(data.get("scenario", {}).get("id", ""))
+		var data_scenario_id := str(data.get("scenario", {}).get("id", ""))
+		if not data_scenario_id.is_empty():
+			return data_scenario_id
+		if bool(historical.get("initialized")):
+			var state: Dictionary = historical.get("state")
+			return str(state.get("scenario_id", ""))
 	var game_state = get_node_or_null("/root/GameState")
 	return str(game_state.get("pending_scenario_id")) if game_state != null else ""
 
