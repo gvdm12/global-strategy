@@ -145,9 +145,15 @@ func _ensure_map_context_panel() -> void:
 	map_context_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(map_context_panel, "#202f34", "#c1a36b")
 	add_child(map_context_panel)
+	var context_scroll := ScrollContainer.new()
+	context_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	context_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	context_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	map_context_panel.add_child(context_scroll)
 	map_context_body = VBoxContainer.new()
+	map_context_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_context_body.add_theme_constant_override("separation", 5)
-	map_context_panel.add_child(map_context_body)
+	context_scroll.add_child(map_context_body)
 	map_context_title = _label("ВЫБРАНО", 12, "#e8d5a5")
 	map_context_body.add_child(map_context_title)
 	var close := _button("✕")
@@ -261,10 +267,23 @@ func _on_historical_province_selected(province_id: String, province_name: String
 	var player_id := str(Historical4X.state.get("player_id", "")) if Historical4X.initialized else str(GameState.country_state.country_id)
 	var owner_id := str(province.get("owner", ""))
 	var is_owned := owner_id == player_id
+	var relations: Array = Historical4X.state.get("relations", []) if Historical4X.initialized else GameState.relations
+	var owner_relation: Dictionary = {}
+	for relation_value in relations:
+		if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("id", "")) == owner_id:
+			owner_relation = relation_value
+			break
 	_ensure_map_context_panel()
 	_clear_map_context_actions()
-	map_context_title.text = province_name.to_upper()
-	var details := _label("Владелец: %s\nНаселение: %.2f млн\nДоход: %.2f\nФорт: %d" % [
+	if not is_owned and not owner_relation.is_empty():
+		selected_diplomacy_id = owner_id
+		var owner_name := str(owner_relation.get("name", province.get("owner_name", owner_id)))
+		map_context_title.text = _country_flag(owner_id) + "  " + owner_name.to_upper()
+		_append_country_map_summary(owner_name, owner_relation, false)
+	else:
+		map_context_title.text = province_name.to_upper()
+	var details := _label("Провинция: %s\nВладелец: %s\nНаселение: %.2f млн\nДоход: %.2f\nФорт: %d" % [
+		province_name,
 		str(province.get("owner_name", owner_id if not owner_id.is_empty() else "неизвестно")),
 		float(province.get("population", 0.0)),
 		float(province.get("income", province.get("gold", 0.0))),
@@ -276,7 +295,7 @@ func _on_historical_province_selected(province_id: String, province_name: String
 		_add_map_context_action("Построить", "Историческая 4X", "Строительство в выбранной провинции")
 		_add_map_context_action("Нанять", "Армия", "Формирование армии в выбранной провинции")
 		_add_map_context_action("Улучшить форт", "Историческая 4X", "Оборонительные улучшения провинции")
-	else:
+	elif not owner_relation.is_empty():
 		_add_map_context_action("Дипломатия", "Дипломатия", "Открыть отношения с владельцем провинции")
 	map_context_panel.show()
 
