@@ -53,6 +53,18 @@ func _run() -> void:
 			if not scenario_json.has(required_field):
 				_fail("Scenario field is missing: " + required_field + " in " + scenario_path)
 				return
+	var preview_script = load("res://Scripts/scenario_preview.gd").new()
+	for preview_case in [
+		["world_1914", "res://Data/4x/scenario_1914.json", "ПРОВИНЦИЙ"],
+		["world_1936", "res://Data/4x/scenario_1936.json", "ПРИБЛИЗИТЕЛЬНЫ"],
+		["world_2025", "res://Data/4x/scenario_2025.json", "НЕ ПРОВЕРЕНЫ"]
+	]:
+		var preview_data = JSON.parse_string(FileAccess.get_file_as_string(str(preview_case[1])))
+		preview_script.set("scenario_id", str(preview_case[0]))
+		var warning := str(preview_script.call("_scenario_warning", preview_data))
+		if warning.is_empty() or not warning.contains(str(preview_case[2])):
+			_fail("Scenario preview did not show the expected historical-data warning for " + str(preview_case[0]))
+			return
 	GameState.pending_scenario_id = "world_1914"
 	historical._load_data()
 	if str(historical.data.get("scenario", {}).get("id", "")) != "world_1914" or int(historical.data.get("scenario", {}).get("start_year", 0)) != 1914:
