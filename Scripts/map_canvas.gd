@@ -189,10 +189,9 @@ func set_map_mode(mode: String) -> void:
 	map_mode = mode
 	if map_viewport != null and map_viewport.get_child_count() > 0:
 		var renderer = map_viewport.get_child(0)
-		renderer.set("map_mode", map_mode)
-		renderer.set("map_metrics", country_metrics)
-		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-		renderer.queue_redraw()
+		renderer.call("set_map_mode", map_mode)
+		renderer.call("refresh_map_metrics", country_metrics)
+	queue_redraw()
 
 func _create_cached_map() -> void:
 	if not map_loaded:
