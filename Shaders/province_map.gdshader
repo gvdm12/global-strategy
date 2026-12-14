@@ -1,0 +1,104 @@
+shader_type canvas_item;
+
+uniform sampler2D id_map : filter_nearest, repeat_disable;
+uniform sampler2D province_owner_map : filter_nearest, repeat_disable;
+uniform sampler2D owner_palette : filter_nearest, repeat_disable;
+uniform sampler2D province_metrics : filter_nearest, repeat_disable;
+uniform int province_count = 3507;
+uniform int owner_count = 1;
+uniform int map_mode = 0;
+uniform float zoom_level = 1.0;
+uniform float border_alpha = 0.78;
+uniform float selected_province_id = 0.0;
+uniform float hovered_province_id = 0.0;
+
+float read_id(vec2 uv) {
+	vec3 encoded = texture(id_map, clamp(uv, vec2(0.0), vec2(1.0))).rgb;
+	return floor(encoded.r * 255.0 + 0.5) * 65536.0
+		+ floor(encoded.g * 255.0 + 0.5) * 256.0
+		+ floor(encoded.b * 255.0 + 0.5);
+}
+
+float read_owner(float province_id) {
+	if (province_id < 0.5 || province_id > float(province_count)) {
+		return -1.0;
+	}
+	float x = (province_id + 0.5) / float(province_count + 1);
+	return floor(texture(province_owner_map, vec2(x, 0.5)).r * 255.0 + 0.5);
+}
+
+vec3 palette_color(float owner_index) {
+	if (owner_index < 0.0) {
+		return vec3(0.32, 0.49, 0.59);
+	}
+	float x = (owner_index + 0.5) / float(max(owner_count, 1));
+	return texture(owner_palette, vec2(x, 0.5)).rgb;
+}
+
+vec3 metric_color(float value) {
+	vec3 low = vec3(0.55, 0.31, 0.29);
+	vec3 mid = vec3(0.82, 0.72, 0.44);
+	vec3 high = vec3(0.29, 0.57, 0.47);
+	value = clamp(value, 0.0, 1.0);
+	return value < 0.5 ? mix(low, mid, value * 2.0) : mix(mid, high, (value - 0.5) * 2.0);
+}
+
+void fragment() {
+	float province_id = read_id(UV);
+	if (province_id < 0.5) {
+		COLOR = vec4(0.32, 0.49, 0.59, 1.0);
+		return;
+	}
+	float owner_index = read_owner(province_id);
+	vec3 fill = palette_color(owner_index);
+	vec3 metric = texture(province_metrics, vec2((province_id + 0.5) / float(province_count + 1), 0.5)).rgb;
+
+	if (map_mode == 1 || map_mode == 2 || map_mode == 3 || map_mode == 5) {
+		fill = metric_color(metric.r);
+	} else if (map_mode == 4) {
+		if (metric.g > 0.5) {
+			fill = vec3(0.74, 0.32, 0.29);
+		} else if (metric.b > 0.5) {
+			fill = vec3(0.83, 0.61, 0.31);
+		} else {
+			fill *= 0.82;
+		}
+	}
+
+	vec2 texel = 1.0 / vec2(textureSize(id_map, 0));
+	float radius = clamp(1.0 / max(zoom_level, 1.0), 0.22, 1.0);
+	vec2 dx = vec2(texel.x * radius, 0.0);
+	vec2 dy = vec2(0.0, texel.y * radius);
+	float id_l = read_id(UV - dx);
+	float id_r = read_id(UV + dx);
+	float id_u = read_id(UV - dy);
+	float id_d = read_id(UV + dy);
+	float edge = 0.0;
+	float national_edge = 0.0;
+	float current_owner = owner_index;
+	float neighbor_ids[4] = float[4](id_l, id_r, id_u, id_d);
+	for (int i = 0; i < 4; i++) {
+		float neighbor_id = neighbor_ids[i];
+		if (neighbor_id > 0.5 && abs(neighbor_id - province_id) > 0.5) {
+			edge = 1.0;
+			float neighbor_owner = read_owner(neighbor_id);
+			if (abs(neighbor_owner - current_owner) > 0.5) {
+				national_edge = 1.0;
+			}
+		}
+	}
+
+	if (edge > 0.5) {
+		fill = mix(fill, vec3(0.91, 0.90, 0.82), 0.54 * border_alpha);
+	}
+	if (national_edge > 0.5) {
+		fill = mix(fill, vec3(0.12, 0.17, 0.19), 0.84);
+	}
+	if (province_id == selected_province_id) {
+		fill = mix(fill, vec3(1.0, 0.84, 0.39), 0.52);
+	}
+	if (province_id == hovered_province_id) {
+		fill = mix(fill, vec3(0.93, 0.96, 1.0), 0.24);
+	}
+	COLOR = vec4(fill, 1.0);
+}
