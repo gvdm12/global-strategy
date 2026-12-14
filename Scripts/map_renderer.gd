@@ -135,6 +135,10 @@ func _write_province_shader_data(numeric_id: int, shape: Dictionary, state: Dict
 	if bool(state.get("owner_unknown", false)):
 		owner_index = 255
 	_owner_image.set_pixel(numeric_id, 0, Color(float(owner_index) / 255.0, float(flags) / 255.0, 0.0, 1.0))
+	_write_metric_data(numeric_id, shape, state)
+
+func _write_metric_data(numeric_id: int, shape: Dictionary, state: Dictionary) -> void:
+	var owner_id := str(state.get("owner", shape.get("owner", "")))
 	var population := maxf(0.0, float(shape.get("population", 0.0)))
 	var income := maxf(0.0, float(shape.get("income", 0.0)))
 	var metrics: Dictionary = map_metrics.get(owner_id, map_metrics.get(str(shape.get("country_name", "")), {}))
@@ -143,6 +147,25 @@ func _write_province_shader_data(numeric_id: int, shape: Dictionary, state: Dict
 	var population_value := clampf(log(population + 1.0) / maxf(0.001, _max_population_log), 0.0, 1.0)
 	var income_value := clampf(income / maxf(0.001, _max_income), 0.0, 1.0)
 	_metrics_image.set_pixel(numeric_id, 0, Color(population_value, income_value, diplomacy, development))
+
+func refresh_metric_texture() -> void:
+	if _metrics_image == null or _metrics_texture == null:
+		return
+	for numeric_id in range(1, WorldMapData.province_id_by_numeric.size()):
+		var province_id := WorldMapData.province_id_by_numeric[numeric_id]
+		if province_id.is_empty():
+			continue
+		var shape: Dictionary = province_shape_by_id.get(province_id, WorldMapData.get_province_by_id(province_id))
+		_write_metric_data(numeric_id, shape, province_states.get(province_id, {}))
+	_metrics_texture.update(_metrics_image)
+
+func set_map_mode(mode: String) -> void:
+	map_mode = mode
+	_refresh_shader_uniforms()
+
+func refresh_map_metrics(metrics: Dictionary) -> void:
+	map_metrics = metrics
+	refresh_metric_texture()
 
 func _refresh_shader_uniforms() -> void:
 	if _id_sprite == null or not is_instance_valid(_id_sprite):
