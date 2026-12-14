@@ -763,8 +763,14 @@ static func _process_world_strategy(state: Dictionary, data: Dictionary) -> void
 		var truce_active := turn < int(pair.get("truce_until", 0))
 		var border_threat := int(owner_counts.get(a, 0)) > 0 and int(owner_counts.get(b, 0)) > 0
 		var common_threat := a_threat > 0.0 or b_threat > 0.0
-		if trust < 100:
-			trust = mini(100, trust + (2 if bool(pair.get("trade", false)) else 1))
+		var aggressive_rivalry := a_personality == "aggressor" or b_personality == "aggressor"
+		if bool(pair.get("trade", false)):
+			trust = mini(100, trust + 2)
+		elif aggressive_rivalry:
+			# Aggressive border rivals do not drift into automatic pacts just by waiting.
+			trust = maxi(0, trust - 1)
+		else:
+			trust = mini(100, trust + 1)
 		if not truce_active and border_threat:
 			if a_personality == "trader" or b_personality == "trader":
 				if not bool(pair.get("trade", false)) and trust >= 52 and _seeded_roll(a, turn, "trade:" + b, seed) < (18 if a_personality == "trader" or b_personality == "trader" else 5):
