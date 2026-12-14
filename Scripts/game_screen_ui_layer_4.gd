@@ -300,8 +300,16 @@ func _refresh_header() -> void:
 		diplomacy = int(historic.get("diplomacy_points", diplomacy))
 		stability = int(historic.get("stability", stability))
 		prestige = int(historic.get("prestige", prestige))
-	top_stats.text = "¤ %.1f  •  +%.1f/мес.  •  ✧ %d  •  ◆ %d  •  ★ %d" % [gold, income, diplomacy, stability, prestige]
-	top_stats.tooltip_text = "Казна: %.1f млн игровых единиц\nДоход за месяц: %.1f\nОчки дипломатии: %d\nСтабильность: %d/100\nОчки престижа: %d" % [gold, income, diplomacy, stability, prestige]
+	top_stats.text = "¤ %.1f" % gold
+	top_stats.tooltip_text = "Казна: %.1f млн игровых единиц" % gold
+	income_stats.text = "+%.1f/мес." % income
+	income_stats.tooltip_text = "Доход за месяц: %.1f млн" % income
+	diplomacy_stats.text = "✧ %d" % diplomacy
+	diplomacy_stats.tooltip_text = "Очки дипломатии: %d" % diplomacy
+	stability_stats.text = "◆ %d" % stability
+	stability_stats.tooltip_text = "Стабильность: %d/100" % stability
+	prestige_stats.text = "★ %d" % prestige
+	prestige_stats.tooltip_text = "Престиж: %d" % prestige
 
 func _refresh_log() -> void:
 	if log_body == null:
