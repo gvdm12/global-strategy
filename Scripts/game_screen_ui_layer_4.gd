@@ -208,16 +208,21 @@ func _ensure_campaign_outcome_panel(campaign: Dictionary, outcome: String) -> vo
 	var battle_history: Array = campaign.get("battle_history", [])
 	var stats: Dictionary = campaign.get("statistics", {})
 	var resources: Dictionary = campaign.get("resources", {})
-	var research_count := (campaign.get("completed_research", []) as Array).size()
+	var research_count := (campaign.get("completed_technologies", []) as Array).size()
+	var active_wars := 0
+	for relation_value in campaign.get("relations", []):
+		if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("status", "peace")) == "war":
+			active_wars += 1
 	var values := [
 		["Ходов", str(campaign.get("turn", 0))],
 		["Провинций", _format_number(int(campaign.get("owned_provinces", 0)))],
 		["Население", _format_number(int(campaign.get("population", 0)))],
 		["Армии", str(player_armies)],
+		["Активные войны", str(active_wars)],
 		["Победы в боях", str(stats.get("battles_won", 0))],
 		["Поражения в боях", str(stats.get("battles_lost", 0))],
 		["Потери", _format_number(int(stats.get("casualties_suffered", 0)))],
-		["Захвачено/построено зданий", str(buildings_total)],
+		["Зданий", str(buildings_total)],
 		["Исследования", str(research_count)],
 		["Казна", "%.1f" % float(resources.get("gold", 0.0))],
 		["Престиж", str(campaign.get("prestige", 0))],
