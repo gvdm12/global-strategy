@@ -519,13 +519,10 @@ func _build_event_journal() -> void:
 		entry.add_child(text_label)
 		page_body.add_child(entry)
 
-func _on_log_added(message: String) -> void:
+func _on_log_added(_message: String) -> void:
 	if event_bar == null or log_body == null:
 		return
-	for child in log_body.get_children():
-		log_body.remove_child(child)
-		child.queue_free()
-	log_body.add_child(_label("СОБЫТИЕ  •  " + message, 10, "#e8d5a5"))
+	_refresh_log()
 	event_bar.show()
 	if event_notification_timer != null:
 		event_notification_timer.start()
