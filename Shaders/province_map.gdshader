@@ -91,20 +91,13 @@ void fragment() {
 
 	vec2 texel = 1.0 / vec2(textureSize(id_map, 0));
 	// Keep province lines hairline-thin at close zoom and readable at world zoom.
-	float radius = clamp(2.5 / max(zoom_level, 1.0), 1.0, 2.5);
-	float national_radius = clamp(4.0 / max(zoom_level, 1.0), 1.0, 4.0);
+	float radius = clamp(3.0 / max(zoom_level, 1.0), 1.0, 3.0);
 	vec2 dx = vec2(texel.x * radius, 0.0);
 	vec2 dy = vec2(0.0, texel.y * radius);
-	vec2 national_dx = vec2(texel.x * national_radius, 0.0);
-	vec2 national_dy = vec2(0.0, texel.y * national_radius);
 	float id_l = read_id(UV - dx);
 	float id_r = read_id(UV + dx);
 	float id_u = read_id(UV - dy);
 	float id_d = read_id(UV + dy);
-	float national_l = read_owner(read_id(UV - national_dx));
-	float national_r = read_owner(read_id(UV + national_dx));
-	float national_u = read_owner(read_id(UV - national_dy));
-	float national_d = read_owner(read_id(UV + national_dy));
 	float edge = 0.0;
 	float national_edge = 0.0;
 	float current_owner = owner_index;
@@ -123,10 +116,6 @@ void fragment() {
 	if (abs(id_d - province_id) > 0.5) {
 		edge = 1.0;
 		if (abs(read_owner(id_d) - current_owner) > 0.5) { national_edge = 1.0; }
-	}
-	if (abs(national_l - current_owner) > 0.5 || abs(national_r - current_owner) > 0.5
-		|| abs(national_u - current_owner) > 0.5 || abs(national_d - current_owner) > 0.5) {
-		national_edge = 1.0;
 	}
 
 	if (edge > 0.5) {
