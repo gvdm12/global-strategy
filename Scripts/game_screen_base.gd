@@ -28,6 +28,10 @@ const BUILDING_OPTIONS: Array[Dictionary] = [
 var page_title: Label
 var page_body: VBoxContainer
 var top_stats: Label
+var income_stats: Label
+var diplomacy_stats: Label
+var stability_stats: Label
+var prestige_stats: Label
 var date_label: Label
 var log_body: VBoxContainer
 var page_panel: PanelContainer
@@ -46,6 +50,8 @@ var turn_speed := 1
 var auto_turn_button: Button
 var speed_button: Button
 var outcome_dialog_shown := false
+var event_notification_timer: Timer
+var event_notification_panel: PanelContainer
 
 func _number_or(value: Variant, fallback: float) -> float:
 	var value_type := typeof(value)
