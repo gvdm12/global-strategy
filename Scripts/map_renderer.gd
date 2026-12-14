@@ -42,6 +42,136 @@ func _ready() -> void:
 		_max_income = maxf(_max_income, float(shape.get("income", 0.0)))
 	_setup_id_shader()
 
+func _setup_id_shader() -> void:
+	if not WorldMapData.province_id_map_loaded or WorldMapData.province_id_image == null:
+		return
+	var source_image: Image = WorldMapData.province_id_image
+	_id_map_texture = ImageTexture.create_from_image(source_image)
+	var province_count := WorldMapData.province_id_by_numeric.size() - 1
+	if province_count <= 0:
+		return
+	_owner_ids.clear()
+	for owner_value in owner_colors.keys():
+		var owner_id := str(owner_value)
+		if not owner_id.is_empty() and not _owner_ids.has(owner_id):
+			_owner_ids.append(owner_id)
+	for shape in province_shapes:
+		var owner_id := str(shape.get("owner", ""))
+		if not owner_id.is_empty() and not _owner_ids.has(owner_id):
+			_owner_ids.append(owner_id)
+	_owner_ids.sort()
+	if _owner_ids.size() > 254:
+		push_warning("Province shader palette supports up to 254 owners; using legacy renderer.")
+		_id_map_texture = null
+		return
+	_owner_index_by_id.clear()
+	for index in range(_owner_ids.size()):
+		_owner_index_by_id[_owner_ids[index]] = index
+	_palette_image = Image.create(maxi(1, _owner_ids.size()), 1, false, Image.FORMAT_RGBA8)
+	for index in range(_owner_ids.size()):
+		var owner_id := _owner_ids[index]
+		var color: Color = owner_colors.get(owner_id, Color.from_hsv(float(posmod(owner_id.hash(), 360)) / 360.0, 0.38, 0.84))
+		_palette_image.set_pixel(index, 0, color)
+	_palette_texture = ImageTexture.create_from_image(_palette_image)
+	_owner_image = Image.create(province_count + 1, 1, false, Image.FORMAT_RGBA8)
+	_metrics_image = Image.create(province_count + 1, 1, false, Image.FORMAT_RGBA8)
+	_owner_image.fill(Color(1.0, 0.0, 0.0, 1.0))
+	_metrics_image.fill(Color(0.0, 0.0, 0.0, 1.0))
+	for numeric_id in range(1, province_count + 1):
+		var province_id := WorldMapData.province_id_by_numeric[numeric_id]
+		if province_id.is_empty():
+			continue
+		var shape: Dictionary = province_shape_by_id.get(province_id, WorldMapData.get_province_by_id(province_id))
+		var state: Dictionary = province_states.get(province_id, {})
+		_write_province_shader_data(numeric_id, shape, state)
+	_owner_texture = ImageTexture.create_from_image(_owner_image)
+	_metrics_texture = ImageTexture.create_from_image(_metrics_image)
+	var shader := load("res://Shaders/province_map.gdshader") as Shader
+	if shader == null:
+		push_warning("Province ID shader could not be loaded; using legacy map renderer.")
+		return
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("id_map", _id_map_texture)
+	material.set_shader_parameter("province_owner_map", _owner_texture)
+	material.set_shader_parameter("owner_palette", _palette_texture)
+	material.set_shader_parameter("province_metrics", _metrics_texture)
+	material.set_shader_parameter("province_count", province_count)
+	material.set_shader_parameter("owner_count", maxi(1, _owner_ids.size()))
+	material.set_shader_parameter("map_mode", _shader_map_mode())
+	material.set_shader_parameter("zoom_level", 1.0)
+	_id_sprite = Sprite2D.new()
+	_id_sprite.name = "ProvinceIdMap"
+	_id_sprite.centered = false
+	_id_sprite.texture = _id_map_texture
+	_id_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_id_sprite.material = material
+	_id_sprite.position = Vector2.ZERO
+	_id_sprite.scale = map_size / Vector2(source_image.get_width(), source_image.get_height())
+	add_child(_id_sprite)
+
+func _shader_map_mode() -> int:
+	match map_mode:
+		"population": return 1
+		"income", "economy": return 2
+		"diplomacy": return 3
+		"war": return 4
+		"development": return 5
+	return 0
+
+func _write_province_shader_data(numeric_id: int, shape: Dictionary, state: Dictionary) -> void:
+	if _owner_image == null or numeric_id <= 0 or numeric_id >= _owner_image.get_width():
+		return
+	var owner_id := str(state.get("owner", shape.get("owner", "")))
+	var owner_index := int(_owner_index_by_id.get(owner_id, 255))
+	var flags := 0
+	var occupied_by := str(state.get("occupied_by", ""))
+	if not occupied_by.is_empty() and occupied_by != owner_id:
+		flags |= 1
+	if bool(state.get("under_siege", false)):
+		flags |= 2
+	if bool(state.get("at_war", false)):
+		flags |= 4
+	if bool(state.get("owner_unknown", false)):
+		owner_index = 255
+	_owner_image.set_pixel(numeric_id, 0, Color(float(owner_index) / 255.0, float(flags) / 255.0, 0.0, 1.0))
+	var population := maxf(0.0, float(shape.get("population", 0.0)))
+	var income := maxf(0.0, float(shape.get("income", 0.0)))
+	var metrics: Dictionary = map_metrics.get(owner_id, map_metrics.get(str(shape.get("country_name", "")), {}))
+	var diplomacy := clampf(float(metrics.get("diplomacy", 50.0)) / 100.0, 0.0, 1.0)
+	var development := clampf(float(state.get("development", shape.get("development", 50.0))) / 100.0, 0.0, 1.0)
+	var population_value := clampf(log(population + 1.0) / maxf(0.001, _max_population_log), 0.0, 1.0)
+	var income_value := clampf(income / maxf(0.001, _max_income), 0.0, 1.0)
+	_metrics_image.set_pixel(numeric_id, 0, Color(population_value, income_value, diplomacy, development))
+
+func _refresh_shader_uniforms() -> void:
+	if _id_sprite == null or not is_instance_valid(_id_sprite):
+		return
+	var material := _id_sprite.material as ShaderMaterial
+	if material == null:
+		return
+	material.set_shader_parameter("map_mode", _shader_map_mode())
+	material.set_shader_parameter("owner_count", maxi(1, _owner_ids.size()))
+	material.set_shader_parameter("selected_province_id", float(_numeric_id_by_province.get(_selected_province_id, 0)))
+	material.set_shader_parameter("hovered_province_id", float(_numeric_id_by_province.get(_hovered_province_id, 0)))
+
+func set_zoom_level(value: float) -> void:
+	if _id_sprite == null:
+		return
+	var material := _id_sprite.material as ShaderMaterial
+	if material != null:
+		material.set_shader_parameter("zoom_level", maxf(1.0, value))
+
+func set_selected_province_id(province_id: String) -> void:
+	_selected_province_id = province_id
+	_refresh_shader_uniforms()
+
+func set_hovered_province_id(province_id: String) -> void:
+	if _hovered_province_id == province_id:
+		return
+	_hovered_province_id = province_id
+	_refresh_shader_uniforms()
+
 func _clear_province_overlays() -> void:
 	if province_overlay_root == null:
 		return
