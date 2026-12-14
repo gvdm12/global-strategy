@@ -746,133 +746,21 @@ func _card(_title: String) -> VBoxContainer:
 	return column
 
 func _label(text_value: String, font_size: int, color_value: String) -> Label:
-	var label := Label.new()
-	label.text = text_value
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", Color(color_value))
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var label := UI.label(text_value, font_size, Color(color_value))
+	if text_value.find("0") >= 0 or text_value.find("1") >= 0 or text_value.find("2") >= 0 or text_value.find("3") >= 0 or text_value.find("4") >= 0 or text_value.find("5") >= 0 or text_value.find("6") >= 0 or text_value.find("7") >= 0 or text_value.find("8") >= 0 or text_value.find("9") >= 0:
+		label.tooltip_text = text_value
 	return label
 
 func _button(text_value: String) -> Button:
 	var button := Button.new()
 	button.text = text_value
-	button.pressed.connect(func(): AudioFeedback.play("click"))
 	button.custom_minimum_size.y = 31
-	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", 11)
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color("#34464a")
-	normal.border_color = Color("#8e7a50")
-	normal.set_border_width_all(1)
-	normal.set_corner_radius_all(2)
-	normal.content_margin_left = 8
-	normal.content_margin_right = 8
-	normal.content_margin_top = 5
-	normal.content_margin_bottom = 5
-	var hover := normal.duplicate()
-	hover.bg_color = Color("#465b58")
-	hover.border_color = Color("#d7c18d")
-	var pressed := normal.duplicate()
-	pressed.bg_color = Color("#75613d")
-	pressed.border_color = Color("#e1cc99")
-	button.add_theme_stylebox_override("normal", normal)
-	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_stylebox_override("pressed", pressed)
-	button.add_theme_stylebox_override("hover_pressed", pressed)
-	button.add_theme_color_override("font_color", Color("#eee7d6"))
-	button.add_theme_color_override("font_hover_color", Color("#fffaf0"))
-	button.add_theme_color_override("font_pressed_color", Color("#fff0c8"))
+	UI.apply_button(button, "default", 11)
+	button.pressed.connect(func(): AudioFeedback.play("click"))
 	return button
 
 func _apply_panel_style(panel: PanelContainer, background: String, border_color: String) -> void:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(background)
-	style.border_color = Color(border_color)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(3)
-	style.content_margin_left = 10
-	style.content_margin_right = 10
-	style.content_margin_top = 9
-	style.content_margin_bottom = 9
-	panel.add_theme_stylebox_override("panel", style)
-
-# 4X action hooks are overridden by game_screen_ui_2.gd.
-func _refresh_4x_page() -> void:
-	pass
-
-func _set_4x_budget(_category: String, _value: float) -> void:
-	pass
-
-func _queue_4x_construction(_province_id: String, _building_id: String) -> void:
-	pass
-
-func _start_4x_research(_technology_id: String) -> void:
-	pass
-
-func _toggle_4x_law(_law_id: String) -> void:
-	pass
-
-func _improve_4x_relations(_target_id: String) -> void:
-	pass
-
-func _insult_4x_country(_target_id: String) -> void:
-	pass
-
-func _rival_4x_country(_target_id: String) -> void:
-	pass
-
-func _claim_4x_territory(_target_id: String, _province_id: String) -> void:
-	pass
-
-func _offer_4x_peace(_target_id: String) -> void:
-	pass
-
-func _diplomacy_4x_action(_target_id: String, _action: String) -> void:
-	pass
-
-func _recruit_4x_unit(_unit_id: String) -> void:
-	pass
-
-func _recruit_4x_unit_at(_unit_id: String, _province_id: String) -> void:
-	pass
-
-func _move_4x_army(_army_id: int, _target_id: String) -> void:
-	pass
-
-func _resolve_4x_event(_option_index: int) -> void:
-	pass
-
-func _set_4x_government(_form_id: String) -> void:
-	pass
-
-func _appoint_selected_4x_minister(_portfolio: String, _candidate_select: OptionButton, _candidate_ids: Array) -> void:
-	pass
-
-func _appoint_4x_minister(_portfolio: String, _candidate_id: String) -> void:
-	pass
-
-func _resolve_4x_political_event(_choice: String) -> void:
-	pass
-
-func _call_4x_no_confidence_vote() -> void:
-	pass
-
-func _resolve_4x_political_crisis(_action: String) -> void:
-	pass
-
-func _resolve_4x_social_tension(_action: String) -> void:
-	pass
-
-func _set_4x_difficulty(_level: String) -> void:
-	pass
-
-func _choose_4x_spirit(_choice_id: String) -> void:
-	pass
-
-func _button_action(text_value: String, target_page: String) -> Button:
-	var result := _button(text_value)
-	result.pressed.connect(func(): _show_page(target_page))
-	return result
+	panel.add_theme_stylebox_override("panel", UI.panel_style(Color(background), Color(border_color), 3, 10))
 
 func _format_number(value: int) -> String:
 	return str(value)
