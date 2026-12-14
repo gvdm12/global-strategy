@@ -63,7 +63,8 @@ assert "for state_value in province_states.values()" in shader_setup
 assert "for owner_value in owner_colors.keys()" not in shader_setup
 owner_update = block(map_renderer, "func update_province_overlays(", "func _animate_owner_change(")
 assert "_animate_owner_change" not in owner_update
-assert "_request_map_render()" in block(map_renderer, "func set_hovered_province_id(", "func _clear_province_overlays(")
+assert "_refresh_shader_uniforms()" in block(map_renderer, "func set_hovered_province_id(", "func _clear_province_overlays(")
+assert "_request_map_render()" in block(map_renderer, "func _refresh_shader_uniforms() -> void:", "func set_zoom_level(")
 assert "Tools/generate_province_id_map.py" in source(".github/workflows/godot-validation.yml")
 
 page_refresh = block(ui_layer, "func _refresh_current_page() -> void:", "func _select_map_mode(mode: String) -> void:")
