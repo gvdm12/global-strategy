@@ -449,8 +449,8 @@ func _update_page_panel_width() -> void:
 		page_body.update_minimum_size()
 		content_width = page_body.get_combined_minimum_size().x
 	var available_width := maxf(260.0, size.x - 20.0)
-	var desired_width := maxf(size.x * 0.25, content_width + 28.0)
-	var panel_width := clampf(desired_width, minf(320.0, available_width), minf(600.0, available_width))
+	var desired_width := maxf(520.0, maxf(size.x * 0.25, content_width + 28.0))
+	var panel_width := minf(desired_width, minf(600.0, available_width))
 	page_panel.offset_left = -panel_width - 10.0
 	page_panel.custom_minimum_size.x = panel_width
 
