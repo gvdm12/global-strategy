@@ -276,7 +276,9 @@ static func file_territorial_claim(state: Dictionary, target_id: String, provinc
 		relation["tension"] = mini(100, int(relation.get("tension", 0)) + 12)
 		relations[index] = relation
 		state["relations"] = relations
-		_add_news(state, "Заявлена территориальная претензия", "Правительство заявило претензию на провинцию %s, принадлежащую государству %s." % [str(target_province.get("name", province_id)), str(relation.get("name", target_id))])
+		var claim_province_name := ScenarioNames.province_name(province_id, str(target_province.get("name", province_id)), str(state.get("scenario_id", "")))
+		var claim_country_name := ScenarioNames.country_name(target_id, str(relation.get("name", target_id)), str(state.get("scenario_id", "")))
+		_add_news(state, "Заявлена территориальная претензия", "Правительство заявило претензию на провинцию %s, принадлежащую государству %s." % [claim_province_name, claim_country_name])
 		return true
 	return false
 
