@@ -14,7 +14,7 @@ func _build_construction() -> void:
 	var selected_province_id := ""
 	for province_value in provinces:
 		var province: Dictionary = province_value
-		province_select.add_item(str(province.get("name", province.get("id", "Провинция"))))
+		province_select.add_item(ScenarioNames.province_name(str(province.get("id", "")), str(province.get("name", province.get("id", "Провинция")))))
 		province_select.set_item_metadata(province_select.item_count - 1, str(province.get("id", "")))
 		if str(province.get("name", "")) == selected_city or (selected_city == str(GameState.country_profile.get("capital", "")) and bool(province.get("capital", false))):
 			selected_province_id = str(province.get("id", ""))
@@ -27,7 +27,7 @@ func _build_construction() -> void:
 		if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("id", "")) == selected_province_id:
 			selected_province = province_value
 			break
-	selected_city = str(selected_province.get("name", selected_city))
+	selected_city = ScenarioNames.province_name(str(selected_province.get("id", "")), str(selected_province.get("name", selected_city)))
 	province_select.item_selected.connect(func(index: int):
 		selected_city = province_select.get_item_text(index)
 		_show_page("Строительство")
@@ -247,7 +247,7 @@ func _build_regions() -> void:
 		return
 	var owner_id := str(region.get("owner_id", ""))
 	var is_owned := owner_id == GameState.country_state.country_id
-	var province_card := _card(str(region.get("name", "Провинция")).to_upper())
+	var province_card := _card(ScenarioNames.province_name(selected_region_id, str(region.get("name", "Провинция"))).to_upper())
 	province_card.add_child(_label("Страна происхождения: %s" % str(region.get("map_country", "неизвестно")), 10, "#aebfbd"))
 	province_card.add_child(_label("Текущий владелец: %s" % str(region.get("owner_name", "неизвестно")), 12, "#d9c58f"))
 	province_card.add_child(_label("Площадь: %.0f км²  •  Население: %s  •  Городов: %d" % [_number_or(region.get("area_km2", 0), 0.0), _format_number(roundi(_number_or(region.get("population", 0), 0.0))), roundi(_number_or(region.get("city_count", 0), 0.0))], 10, "#e4e9e1"))
@@ -362,7 +362,7 @@ func _build_army() -> void:
 			var location_name := location_id
 			for province_value in provinces:
 				if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("id", "")) == location_id:
-					location_name = str(province_value.get("name", location_id))
+					location_name = ScenarioNames.province_name(location_id, str(province_value.get("name", location_id)))
 					break
 			row.add_child(_label("%s  •  %s  •  Сила %.0f  •  Мораль %d/100" % [unit_name, location_name, float(army.get("strength", 0.0)), int(army.get("morale", 0))], 12, "#e4e9e1"))
 			if is_player_army:
@@ -393,7 +393,7 @@ func _build_army() -> void:
 				var destination_name := destination_id
 				for province_value in provinces:
 					if typeof(province_value) == TYPE_DICTIONARY and str(province_value.get("id", "")) == destination_id:
-						destination_name = str(province_value.get("name", destination_id))
+						destination_name = ScenarioNames.province_name(destination_id, str(province_value.get("name", destination_id)))
 						break
 				row.add_child(_label("Приказ: движение к %s" % destination_name, 10, "#d0bd8e"))
 			forces.add_child(row)
