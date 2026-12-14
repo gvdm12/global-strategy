@@ -368,6 +368,34 @@ func _run() -> void:
 	if not can_reach_target or not historical.move_army(merge_first, target_province_id):
 		_fail("Army movement did not use the generated province adjacency graph")
 		return
+	var battle_state: Dictionary = campaign.duplicate(true)
+	battle_state["statistics"] = {}
+	battle_state["battle_history"] = []
+	var battle_target: Dictionary = {}
+	for battle_province_value in battle_state.get("provinces", []):
+		if typeof(battle_province_value) == TYPE_DICTIONARY and str(battle_province_value.get("id", "")) == target_province_id:
+			battle_target = battle_province_value
+			break
+	if battle_target.is_empty():
+		_fail("Could not copy the target province for a battle simulation")
+		return
+	battle_target["fort_level"] = 0
+	battle_target["garrison"] = 0.0
+	battle_target["garrison_morale"] = 100
+	battle_target["terrain"] = "plains"
+	var battle_attacker := {"id":900001,"owner":player_id,"location":border_province_id,"destination":target_province_id,"unit_id":unit_id,"strength":500.0,"morale":100,"movement_progress":1}
+	var battle_defender := {"id":900002,"owner":target_country_id,"location":target_province_id,"unit_id":unit_id,"strength":30.0,"morale":55,"movement_progress":0}
+	battle_state["armies"] = [battle_attacker, battle_defender]
+	Military4X._resolve_province_battle(battle_state, battle_attacker, battle_target, target_province_id, historical.data)
+	if battle_state.get("battle_history", []).size() != 1 or int(battle_state.get("statistics", {}).get("battles_won", 0)) != 1:
+		_fail("Battle result was not recorded in the campaign statistics")
+		return
+	if str(battle_target.get("occupied_by", "")) != player_id or str(battle_attacker.get("location", "")) != target_province_id:
+		_fail("Winning a battle did not occupy the target province")
+		return
+	if float(battle_attacker.get("strength", 500.0)) >= 500.0 or int(battle_attacker.get("morale", 100)) >= 100:
+		_fail("Battle casualties or morale losses were not applied to the winning army")
+		return
 	var debt_before := float(campaign.get("debt", 0.0))
 	if not historical.take_loan(25.0) or not is_equal_approx(float(campaign.get("debt", 0.0)), debt_before + 25.0):
 		_fail("Public loan did not increase saved debt")
