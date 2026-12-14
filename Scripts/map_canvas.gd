@@ -479,7 +479,9 @@ func _draw_minimap(map_size: Vector2, transform_origin: Vector2, map_scale: floa
 				(geo_point.x + 180.0) / 360.0 * mini_size.x,
 				(90.0 - geo_point.y) / 180.0 * mini_size.y
 			))
-		draw_colored_polygon(mini_points, country.get("color", Color("#aeb9c4")))
+		var outline := mini_points.duplicate()
+		outline.append(mini_points[0])
+		draw_polyline(outline, country.get("color", Color("#aeb9c4")), 0.65, true)
 	var visible_left := clampf((0.0 - transform_origin.x) / (map_size.x * map_scale), 0.0, 1.0)
 	var visible_top := clampf((0.0 - transform_origin.y) / (map_size.y * map_scale), 0.0, 1.0)
 	var visible_right := clampf((size.x - transform_origin.x) / (map_size.x * map_scale), 0.0, 1.0)
