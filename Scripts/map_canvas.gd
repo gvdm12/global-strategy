@@ -199,6 +199,8 @@ func set_map_mode(mode: String) -> void:
 		renderer.call("set_map_mode", map_mode)
 		if map_mode != "political" and map_mode != "ownership":
 			renderer.call("refresh_map_metrics", country_metrics)
+		if map_mode == "war":
+			_refresh_historical_province_shapes()
 		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	queue_redraw()
 
@@ -339,17 +341,17 @@ func _refresh_historical_province_shapes(changed_ids: Array = []) -> void:
 		countries_at_war[player_id] = true
 	var province_ids: Array = changed_ids
 	if province_ids.is_empty():
-		_rebuild_campaign_province_index()
 		province_ids = campaign_province_by_id.keys()
 	var renderer = map_viewport.get_child(0)
 	var states: Dictionary = renderer.get("province_states")
+	var dirty_ids: Array[String] = []
 	for province_id_value in province_ids:
 		var province_id := str(province_id_value)
 		var province_value = campaign_province_by_id.get(province_id, null)
 		if typeof(province_value) != TYPE_DICTIONARY:
 			continue
 		var province: Dictionary = province_value
-		states[province_id] = {
+		var next_state := {
 			"owner": str(province.get("owner", "")),
 			"owner_unknown": bool(province.get("owner_unknown", false)),
 			"occupied_by": str(province.get("occupied_by", "")),
@@ -357,13 +359,16 @@ func _refresh_historical_province_shapes(changed_ids: Array = []) -> void:
 			"development": float(province.get("development", 45.0)),
 			"at_war": countries_at_war.has(str(province.get("owner", "")))
 		}
+		var old_state: Dictionary = states.get(province_id, {})
+		if not changed_ids.is_empty() or old_state != next_state:
+			states[province_id] = next_state
+			dirty_ids.append(province_id)
+	if dirty_ids.is_empty():
+		return
 	renderer.set("province_states", states)
-	renderer.set("owner_colors", _campaign_owner_colors(changed_ids))
+	renderer.set("owner_colors", _campaign_owner_colors(dirty_ids))
 	renderer.set("map_metrics", country_metrics)
-	if not changed_ids.is_empty():
-		renderer.call("update_province_overlays", states, changed_ids)
-	else:
-		renderer.call("update_province_overlays", states, province_ids)
+	renderer.call("update_province_overlays", states, dirty_ids)
 	map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	queue_redraw()
 
