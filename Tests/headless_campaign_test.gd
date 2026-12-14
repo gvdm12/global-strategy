@@ -880,8 +880,8 @@ func _run() -> void:
 	if int(ai_state.get("turn", 0)) < int(game_state.campaign_state.get("turn", 0)) + 100:
 		_fail("AI simulation did not advance all 100 turns")
 		return
-	if str(ai_state.get("scenario_id", "")) != "world_1936" and int(ai_metrics.get("wars_started", 0)) < 1:
-		_fail("World AI did not start any wars during the 100-turn simulation") 
+	if int(ai_metrics.get("wars_started", 0)) < 1:
+		_fail("Aggressive world AI did not start any wars during the 100-turn simulation") 
 		return
 	if countries_after_20.size() < maxi(5, int(float(initial_country_count) * 0.6)):
 		_fail("The world collapsed too quickly: too few countries remained after 20 turns")
