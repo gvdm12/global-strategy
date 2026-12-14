@@ -171,7 +171,8 @@ func _ensure_map_context_panel() -> void:
 func _append_country_map_summary(country_name: String, relation: Dictionary, own_country: bool) -> void:
 	var player_id := str(Historical4X.state.get("player_id", GameState.country_state.country_id)) if Historical4X.initialized else str(GameState.country_state.country_id)
 	var country_id := str(relation.get("id", player_id if own_country else ""))
-	var leader := str(relation.get("leader_name", relation.get("head_of_state_name", "неизвестно")))
+	var leader_fallback := str(relation.get("leader_name", relation.get("head_of_state_name", "неизвестно")))
+	var leader := ScenarioNames.leader_name(country_id, leader_fallback)
 	var population := float(relation.get("population", 0.0))
 	if own_country:
 		leader = GameState.president_name if not GameState.president_name.is_empty() else leader
@@ -235,7 +236,8 @@ func _on_campaign_country_selected(country_name: String) -> void:
 	_ensure_map_context_panel()
 	_clear_map_context_actions()
 	var country_id := str(selected_relation.get("id", ""))
-	map_context_title.text = (_country_flag(country_id) + "  " if not country_id.is_empty() else "") + country_name.to_upper()
+	var display_country_name := ScenarioNames.country_name(country_id, country_name)
+	map_context_title.text = (_country_flag(country_id) + "  " if not country_id.is_empty() else "") + display_country_name.to_upper()
 	_append_country_map_summary(country_name, selected_relation, own_selected)
 	if own_selected:
 		_add_map_context_action("Обзор страны", "Обзор", "Показатели и состояние вашего государства")
@@ -278,13 +280,14 @@ func _on_historical_province_selected(province_id: String, province_name: String
 	_clear_map_context_actions()
 	if not is_owned and not owner_relation.is_empty():
 		selected_diplomacy_id = owner_id
-		var owner_name := str(owner_relation.get("name", province.get("owner_name", owner_id)))
+		var owner_fallback := str(owner_relation.get("name", province.get("owner_name", owner_id)))
+		var owner_name := ScenarioNames.country_name(owner_id, owner_fallback)
 		map_context_title.text = _country_flag(owner_id) + "  " + owner_name.to_upper()
 		_append_country_map_summary(owner_name, owner_relation, false)
 	else:
-		map_context_title.text = province_name.to_upper()
+		map_context_title.text = ScenarioNames.province_name(province_id, province_name).to_upper()
 	var details := _label("Провинция: %s\nВладелец: %s\nНаселение: %.2f млн\nДоход: %.2f\nФорт: %d" % [
-		province_name,
+		ScenarioNames.province_name(province_id, province_name),
 		str(province.get("owner_name", owner_id if not owner_id.is_empty() else "неизвестно")),
 		float(province.get("population", 0.0)),
 		float(province.get("income", province.get("gold", 0.0))),
