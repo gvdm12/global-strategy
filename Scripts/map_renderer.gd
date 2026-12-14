@@ -180,6 +180,33 @@ func _clear_province_overlays() -> void:
 	province_overlay_nodes.clear()
 
 func update_province_overlays(states: Dictionary, changed_ids: Array) -> void:
+	province_states = states
+	if _id_sprite != null and _owner_image != null:
+		for province_id_value in changed_ids:
+			var province_id := str(province_id_value)
+			var numeric_id := int(_numeric_id_by_province.get(province_id, 0))
+			if numeric_id <= 0:
+				continue
+			var shape: Dictionary = province_shape_by_id.get(province_id, WorldMapData.get_province_by_id(province_id))
+			var state: Dictionary = states.get(province_id, {})
+			var owner_id := str(state.get("owner", shape.get("owner", "")))
+			if not owner_id.is_empty() and not _owner_index_by_id.has(owner_id) and _owner_ids.size() < 254:
+				var new_index := _owner_ids.size()
+				_owner_ids.append(owner_id)
+				_owner_index_by_id[owner_id] = new_index
+				var color: Color = owner_colors.get(owner_id, Color.from_hsv(float(posmod(owner_id.hash(), 360)) / 360.0, 0.38, 0.84))
+				var expanded_palette := Image.create(_owner_ids.size(), 1, false, Image.FORMAT_RGBA8)
+				for palette_index in range(_palette_image.get_width()):
+					expanded_palette.set_pixel(palette_index, 0, _palette_image.get_pixel(palette_index, 0))
+				expanded_palette.set_pixel(new_index, 0, color)
+				_palette_image = expanded_palette
+				_palette_texture = ImageTexture.create_from_image(_palette_image)
+				(_id_sprite.material as ShaderMaterial).set_shader_parameter("owner_palette", _palette_texture)
+			_write_province_shader_data(numeric_id, shape, state)
+		_owner_texture.update(_owner_image)
+		_metrics_texture.update(_metrics_image)
+		_refresh_shader_uniforms()
+		return
 	if province_overlay_root == null:
 		return
 	for province_id_value in changed_ids:
@@ -202,9 +229,6 @@ func update_province_overlays(states: Dictionary, changed_ids: Array) -> void:
 			polygon.append(border[point_index])
 		fill.polygon = polygon
 		fill.color = _province_color(shape, state, _max_population_log, _max_income)
-		if map_mode == "political" or map_mode == "ownership":
-			var variation := float(posmod(province_id.hash(), 9) - 4) / 100.0
-			fill.color = fill.color.lightened(variation) if variation >= 0.0 else fill.color.darkened(absf(variation))
 		var outline := Line2D.new()
 		outline.points = border
 		outline.width = 0.62
@@ -214,7 +238,6 @@ func update_province_overlays(states: Dictionary, changed_ids: Array) -> void:
 		overlay.add_child(outline)
 		province_overlay_root.add_child(overlay)
 		province_overlay_nodes[province_id] = overlay
-	province_overlay_root.queue_redraw()
 
 func _metric_color(value: float) -> Color:
 	var normalized := clampf(value, 0.0, 1.0)
@@ -264,6 +287,8 @@ func _province_color(shape: Dictionary, state: Dictionary, max_population_log: f
 	return base_color
 
 func _draw() -> void:
+	if _id_sprite != null:
+		return
 	# Full redraws are reserved for initial load and map-mode changes.
 	_clear_province_overlays()
 	# Flat, readable atlas: no paper texture or decorative graticule.
