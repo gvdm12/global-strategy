@@ -1,0 +1,184 @@
+{
+  "scenario_id": "world_1914",
+  "countries": {
+    "RUS": {
+      "name": "Российская империя",
+      "verified": true
+    },
+    "RU": {
+      "name": "Российская империя",
+      "verified": true
+    },
+    "DEU": {
+      "name": "Германская империя",
+      "verified": true
+    },
+    "DE": {
+      "name": "Германская империя",
+      "verified": true
+    },
+    "AUT": {
+      "name": "Австро-Венгрия",
+      "verified": true
+    },
+    "AT": {
+      "name": "Австро-Венгрия",
+      "verified": true
+    },
+    "TUR": {
+      "name": "Османская империя",
+      "verified": true
+    },
+    "TR": {
+      "name": "Османская империя",
+      "verified": true
+    },
+    "GBR": {
+      "name": "Соединённое Королевство",
+      "verified": true
+    },
+    "GB": {
+      "name": "Соединённое Королевство",
+      "verified": true
+    },
+    "FRA": {
+      "name": "Франция",
+      "verified": true
+    },
+    "FR": {
+      "name": "Франция",
+      "verified": true
+    },
+    "ITA": {
+      "name": "Королевство Италия",
+      "verified": true
+    },
+    "IT": {
+      "name": "Королевство Италия",
+      "verified": true
+    },
+    "JPN": {
+      "name": "Японская империя",
+      "verified": true
+    },
+    "JP": {
+      "name": "Японская империя",
+      "verified": true
+    },
+    "CHN": {
+      "name": "Империя Цин",
+      "verified": true
+    },
+    "CN": {
+      "name": "Империя Цин",
+      "verified": true
+    },
+    "SRB": {
+      "name": "Королевство Сербия",
+      "verified": true
+    },
+    "RS": {
+      "name": "Королевство Сербия",
+      "verified": true
+    },
+    "BGR": {
+      "name": "Царство Болгария",
+      "verified": true
+    },
+    "BG": {
+      "name": "Царство Болгария",
+      "verified": true
+    },
+    "ROM": {
+      "name": "Королевство Румыния",
+      "verified": true
+    },
+    "RO": {
+      "name": "Королевство Румыния",
+      "verified": true
+    },
+    "GRE": {
+      "name": "Королевство Греция",
+      "verified": true
+    },
+    "GR": {
+      "name": "Королевство Греция",
+      "verified": true
+    },
+    "BEL": {
+      "name": "Бельгия",
+      "verified": true
+    },
+    "BE": {
+      "name": "Бельгия",
+      "verified": true
+    },
+    "NLD": {
+      "name": "Нидерланды",
+      "verified": true
+    },
+    "NL": {
+      "name": "Нидерланды",
+      "verified": true
+    },
+    "DNK": {
+      "name": "Дания",
+      "verified": true
+    },
+    "DK": {
+      "name": "Дания",
+      "verified": true
+    },
+    "SWE": {
+      "name": "Швеция",
+      "verified": true
+    },
+    "SE": {
+      "name": "Швеция",
+      "verified": true
+    },
+    "NOR": {
+      "name": "Норвегия",
+      "verified": true
+    },
+    "NO": {
+      "name": "Норвегия",
+      "verified": true
+    },
+    "USA": {
+      "name": "Соединённые Штаты",
+      "verified": true
+    },
+    "US": {
+      "name": "Соединённые Штаты",
+      "verified": true
+    }
+  },
+  "provinces": {
+    "RUS-ADM1-045": {
+      "name": "Санкт-Петербург",
+      "verified": true,
+      "source_note": "Название города и губернии на начало сценария 1914 года."
+    },
+    "RUS-ADM1-051": {
+      "name": "Екатеринбург",
+      "verified": true,
+      "source_note": "Название города до переименования в Свердловск в 1924 году."
+    },
+    "RUS-ADM1-012": {
+      "name": "",
+      "verified": false,
+      "source_note": "Границы современной административной единицы не совпадают с проверенной губернской единицей 1914 года."
+    },
+    "RUS-ADM1-081": {
+      "name": "",
+      "verified": false,
+      "source_note": "Точное историческое название для соответствующей современной геометрии не подтверждено."
+    },
+    "KAZ-ADM1-016": {
+      "name": "",
+      "verified": false,
+      "source_note": "Нельзя достоверно приравнять современную административную геометрию к Акмолинскому уезду/области."
+    }
+  }
+}
