@@ -460,7 +460,7 @@ func _load_province_id_map() -> void:
 		push_warning("Province ID map must be a high-resolution 2:1 equirectangular texture (at least 4096x2048): " + path)
 		return
 	var expected_ids := province_id_by_numeric.size() - 1
-	if expected_ids <= 0 or expected_ids != provinces.size():
+	if expected_ids <= 0 or expected_ids < provinces.size():
 		push_warning("Province ID map index does not match the loaded province database: " + path)
 		return
 	province_id_image = loaded_image
