@@ -329,9 +329,8 @@ func _schedule_autosave() -> void:
 func _on_autosave_timeout() -> void:
 	if campaign_state.is_empty() or country_state == null:
 		return
-	if _autosave_thread != null and _autosave_thread.is_started():
-		_autosave_timer.start(0.5)
-		return
+	if _autosave_thread != null:
+		_finish_autosave_thread()
 	var payload := {
 		"version": SAVE_MIGRATOR.CURRENT_VERSION,
 		"campaign_state": campaign_state,
