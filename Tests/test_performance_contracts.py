@@ -49,6 +49,8 @@ assert "ImageTexture.create_from_image" in map_renderer
 assert "func get_province_id_at_map_uv" in world_map_data
 assert "get_province_id_at_map_uv(map_uv)" in map_canvas
 assert "province_id_image.get_pixelv(pixel)" in world_map_data
+assert "var has_2025_source := str(GameState.pending_scenario_id) == \"world_2025\" and _has_2025_map_files()" in world_map_data
+assert "image_width < 4096 or image_height < 2048" in world_map_data
 assert "duplicate(true)" not in block(map_canvas, "func _refresh_historical_province_shapes(", "func _rebuild_campaign_province_index()")
 assert "texture(id_map" in province_shader
 assert "selected_province_id" in province_shader and "hovered_province_id" in province_shader
