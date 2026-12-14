@@ -423,6 +423,8 @@ func _load_provinces() -> void:
 			"height": bounds.size.y,
 			"area_km2": _number_or(province.get("area_km2", 0.0))
 		})
+	while province_id_by_numeric.size() <= province_values.size():
+		province_id_by_numeric.append("")
 	provinces_loaded = provinces.size() >= 1500
 	_load_province_id_map()
 	if not provinces_loaded:
