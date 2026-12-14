@@ -271,8 +271,11 @@ func _refresh_peace_offer_controls() -> void:
 			selected_count += 1
 	peace_offer_scroll.visible = settlement_id == 0
 	peace_offer_reparations.get_parent().visible = settlement_id == 2
-	peace_offer_send.disabled = settlement_id == 0 and (selected_count == 0 or selected_count > 3)
-	if settlement_id == 0 and selected_count > 3:
+	var enough_diplomacy_points := int(Historical4X.state.get("diplomacy_points", 0)) >= 2
+	peace_offer_send.disabled = not enough_diplomacy_points or (settlement_id == 0 and (selected_count == 0 or selected_count > 3))
+	if not enough_diplomacy_points:
+		peace_offer_status.text = "Недостаточно очков дипломатии: требуется 2."
+	elif settlement_id == 0 and selected_count > 3:
 		peace_offer_status.text = "Можно запросить не более трёх провинций."
 	elif settlement_id == 0 and selected_count == 0:
 		peace_offer_status.text = "Выбери хотя бы одну оккупированную провинцию."
