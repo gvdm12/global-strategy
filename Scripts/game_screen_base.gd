@@ -727,6 +727,7 @@ func _label(text_value: String, font_size: int, color_value: String) -> Label:
 func _button(text_value: String) -> Button:
 	var button := Button.new()
 	button.text = text_value
+	button.pressed.connect(func(): AudioFeedback.play("click"))
 	button.custom_minimum_size.y = 31
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_size_override("font_size", 11)
