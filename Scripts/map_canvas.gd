@@ -322,11 +322,12 @@ func _build_initial_campaign_province_states() -> Dictionary:
 	return states
 
 func _ensure_campaign_owner_color(owner_id: String) -> void:
-	if owner_id.is_empty() or campaign_owner_colors_cache.has(owner_id):
+	if owner_id.is_empty():
 		return
 	var hue := float(posmod(owner_id.hash(), 360)) / 360.0
-	var fallback := Color.from_hsv(hue, 0.38, 0.84)
-	campaign_owner_colors_cache[owner_id] = ScenarioNames.country_color(owner_id, fallback)
+	var fallback: Color = campaign_owner_colors_cache.get(owner_id, Color.from_hsv(hue, 0.38, 0.84))
+	var scenario_id := str(Historical4X.state.get("scenario_id", "")) if Historical4X.initialized else ""
+	campaign_owner_colors_cache[owner_id] = ScenarioNames.country_color(owner_id, fallback, scenario_id)
 
 func _refresh_historical_province_shapes(changed_ids: Array = []) -> void:
 	if map_viewport == null or map_viewport.get_child_count() == 0 or not Historical4X.initialized:
