@@ -11,7 +11,7 @@ func _ready() -> void:
 	add_child(_player)
 	_music_player = AudioStreamPlayer.new()
 	_music_player.name = "GeneratedAmbientMusic"
-	_music_player.volume_db = -29.0
+	_music_player.volume_db = -20.0
 	_music_player.stream = _make_ambient_music()
 	add_child(_music_player)
 	_music_player.play()
@@ -45,7 +45,7 @@ func _make_ambient_music() -> AudioStreamWAV:
 			value += sin(float(phases[voice]) + float(voice) * 0.37) * (0.48 if voice == 0 else 0.22)
 		var edge_fade := clampf(minf(time, duration - time) / 0.16, 0.0, 1.0)
 		var slow_pulse := 0.78 + 0.22 * sin(TAU * time / 9.0)
-		var sample := value * 0.035 * edge_fade * slow_pulse
+		var sample := value * 0.12 * edge_fade * slow_pulse
 		var pcm := clampi(roundi(sample * 32767.0), -32768, 32767)
 		samples[index * 2] = pcm & 0xFF
 		samples[index * 2 + 1] = (pcm >> 8) & 0xFF
