@@ -154,11 +154,21 @@ func _build_interface() -> void:
 	stats_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_apply_panel_style(stats_panel, "#202f34", "#4d6060")
 	header_row.add_child(stats_panel)
-	top_stats = _label("", 10, "#e9e1cf")
-	top_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	top_stats.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	top_stats.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	stats_panel.add_child(top_stats)
+	var resource_row := HBoxContainer.new()
+	resource_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	resource_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	resource_row.add_theme_constant_override("separation", 14)
+	stats_panel.add_child(resource_row)
+	top_stats = _label("¤ 0", 10, "#e9e1cf")
+	income_stats = _label("+0/мес.", 10, "#d9e7d8")
+	diplomacy_stats = _label("✧ 0", 10, "#d9c58f")
+	stability_stats = _label("◆ 0", 10, "#d9e7d8")
+	prestige_stats = _label("★ 0", 10, "#e8d5a5")
+	for resource_label in [top_stats, income_stats, diplomacy_stats, stability_stats, prestige_stats]:
+		resource_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		resource_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		resource_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		resource_row.add_child(resource_label)
 
 	speed_button = _button("x1")
 	speed_button.custom_minimum_size = Vector2(42, 34)
