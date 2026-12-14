@@ -58,6 +58,15 @@ void fragment() {
 	vec3 fill = palette_color(owner_index);
 	vec4 metric = texture(province_metrics, vec2((province_id + 0.5) / float(province_count + 1), 0.5));
 
+	float terrain_flags = floor(read_owner_data(province_id).b * 255.0 + 0.5);
+	float desert = mod(terrain_flags, 2.0);
+	float neutral = mod(floor(terrain_flags / 2.0), 2.0);
+	if (map_mode == 0 && neutral > 0.5) {
+		fill = vec3(0.48, 0.51, 0.49);
+	} else if (map_mode == 0 && desert > 0.5) {
+		fill = vec3(0.76, 0.67, 0.48);
+	}
+
 	if (map_mode == 1) {
 		fill = metric_color(metric.r);
 	} else if (map_mode == 2) {
@@ -81,13 +90,21 @@ void fragment() {
 	}
 
 	vec2 texel = 1.0 / vec2(textureSize(id_map, 0));
-	float radius = clamp(3.0 / max(zoom_level, 1.0), 1.0, 3.0);
+	// Keep province lines hairline-thin at close zoom and readable at world zoom.
+	float radius = clamp(2.5 / max(zoom_level, 1.0), 1.0, 2.5);
+	float national_radius = clamp(4.0 / max(zoom_level, 1.0), 1.0, 4.0);
 	vec2 dx = vec2(texel.x * radius, 0.0);
 	vec2 dy = vec2(0.0, texel.y * radius);
+	vec2 national_dx = vec2(texel.x * national_radius, 0.0);
+	vec2 national_dy = vec2(0.0, texel.y * national_radius);
 	float id_l = read_id(UV - dx);
 	float id_r = read_id(UV + dx);
 	float id_u = read_id(UV - dy);
 	float id_d = read_id(UV + dy);
+	float national_l = read_owner(read_id(UV - national_dx));
+	float national_r = read_owner(read_id(UV + national_dx));
+	float national_u = read_owner(read_id(UV - national_dy));
+	float national_d = read_owner(read_id(UV + national_dy));
 	float edge = 0.0;
 	float national_edge = 0.0;
 	float current_owner = owner_index;
@@ -107,6 +124,10 @@ void fragment() {
 		edge = 1.0;
 		if (abs(read_owner(id_d) - current_owner) > 0.5) { national_edge = 1.0; }
 	}
+	if (abs(national_l - current_owner) > 0.5 || abs(national_r - current_owner) > 0.5
+		|| abs(national_u - current_owner) > 0.5 || abs(national_d - current_owner) > 0.5) {
+		national_edge = 1.0;
+	}
 
 	if (edge > 0.5) {
 		fill = mix(fill, vec3(0.91, 0.90, 0.82), 0.54 * border_alpha);
@@ -115,10 +136,10 @@ void fragment() {
 		fill = mix(fill, vec3(0.12, 0.17, 0.19), 0.84);
 	}
 	if (province_id == selected_province_id) {
-		fill = mix(fill, vec3(1.0, 0.84, 0.39), 0.52);
+		fill = mix(fill, vec3(1.0, 0.84, 0.39), 0.58);
 	}
 	if (province_id == hovered_province_id) {
-		fill = mix(fill, vec3(0.93, 0.96, 1.0), 0.24);
+		fill = mix(fill, vec3(0.93, 0.96, 1.0), 0.30);
 	}
 	if (province_id == changed_province_id && owner_change_flash > 0.0) {
 		fill = mix(fill, vec3(1.0, 0.82, 0.35), owner_change_flash * 0.58);
