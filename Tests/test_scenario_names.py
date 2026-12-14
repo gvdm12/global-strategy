@@ -63,5 +63,22 @@ assert "func flag_code(" in service
 assert "func country_color(" in service
 assert "func _scenario_warning(" in preview
 assert "warning_text = _scenario_warning(scenario)" in preview
+assert "PРОВИНЦИЙ БЕЗ ПРОВЕРЕННОГО ВЛАДЕЛЬЦА" in preview
+assert "ИСТОРИЧЕСКИЕ ВЛАДЕЛЬЦЫ ЧАСТИЧНО ПРИБЛИЗИТЕЛЬНЫ" in preview
+assert "ГРАНИЦЫ НЕ ПРОВЕРЕНЫ" in preview
+
+for relative in (
+    "Scripts/map_canvas.gd",
+    "Scripts/game_screen_ui_1.gd",
+    "Scripts/game_screen_ui_2.gd",
+    "Scripts/game_screen_ui_3.gd",
+    "Scripts/game_screen_ui_layer_4.gd",
+    "Scripts/4x/military_4x.gd",
+    "Scripts/4x/diplomacy_4x.gd",
+    "Scripts/4x/economy_4x.gd",
+    "Scripts/4x/stage3_systems_4x.gd",
+):
+    source = (ROOT / relative).read_text(encoding="utf-8")
+    assert "ScenarioNames." in source, relative
 
 print("Historical scenario names and accuracy warnings: PASS")
