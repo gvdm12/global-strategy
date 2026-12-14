@@ -309,8 +309,9 @@ func _submit_peace_offer() -> void:
 func _refresh_campaign_outcome_panel() -> void:
 	var campaign: Dictionary = Historical4X.state if Historical4X.initialized else {}
 	var outcome := str(campaign.get("outcome", ""))
-	if advance_button != null:
-		advance_button.disabled = not outcome.is_empty()
+	var next_turn_button := get_node_or_null("AdvanceTurnButton") as Button
+	if next_turn_button != null:
+		next_turn_button.disabled = not outcome.is_empty()
 	if outcome.is_empty():
 		outcome_panel_dismissed = false
 		if campaign_outcome_panel != null:
