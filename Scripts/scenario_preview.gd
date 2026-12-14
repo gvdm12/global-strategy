@@ -16,6 +16,7 @@ var scenario_id := "world_1936"
 var owner_by_province: Dictionary = {}
 var overlay_loaded := false
 var proxy_map := false
+var warning_text := ""
 var shapes: Array[Dictionary] = []
 
 func _ready() -> void:
@@ -55,6 +56,7 @@ func _load_scenario(value: String) -> void:
 					owner_by_province = owners_value
 					overlay_loaded = not owner_by_province.is_empty()
 	proxy_map = scenario_id == "world_2025" and not overlay_loaded
+	warning_text = _scenario_warning(scenario)
 	for province_value in WorldMapData.provinces:
 		if typeof(province_value) != TYPE_DICTIONARY:
 			continue
@@ -110,6 +112,23 @@ func _draw() -> void:
 			draw_colored_polygon(scaled_triangle, fill)
 		scaled.append(scaled[0])
 		draw_polyline(scaled, Color("#17242a", 0.62), 0.55, true)
-	if proxy_map:
-		draw_rect(Rect2(Vector2(8.0, 8.0), Vector2(minf(size.x - 16.0, 390.0), 24.0)), Color("#392f20", 0.92))
-		draw_string(ThemeDB.fallback_font, Vector2(16.0, 25.0), "2025 • ПРИБЛИЗИТЕЛЬНАЯ БАЗОВАЯ КАРТА, НЕ ПРОВЕРЕННЫЙ СРЕЗ", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#f0d7a0"))
+	if not warning_text.is_empty():
+		var warning_width := minf(size.x - 16.0, 470.0)
+		draw_rect(Rect2(Vector2(8.0, 8.0), Vector2(warning_width, 28.0)), Color("#392f20", 0.94))
+		draw_string(ThemeDB.fallback_font, Vector2(16.0, 26.0), warning_text, HORIZONTAL_ALIGNMENT_LEFT, warning_width - 12.0, 10, Color("#f0d7a0"))
+
+func _scenario_warning(scenario: Dictionary) -> String:
+	var coverage_value = scenario.get("province_owner_coverage", {})
+	var coverage: Dictionary = coverage_value if typeof(coverage_value) == TYPE_DICTIONARY else {}
+	var unknown := int(coverage.get("unknown", 0))
+	var accuracy := str(scenario.get("historical_accuracy", "")).to_lower()
+	var status := str(scenario.get("data_status", "")).to_lower()
+	if unknown > 0:
+		return "%d • %d ПРОВИНЦИЙ БЕЗ ПРОВЕРЕННОГО ВЛАДЕЛЬЦА" % [int(scenario.get("start_year", 0)), unknown]
+	if accuracy.contains("proxy") or accuracy.contains("not_yet_verified") or status.contains("partial"):
+		if scenario_id == "world_1936":
+			return "1936 • ИСТОРИЧЕСКИЕ ВЛАДЕЛЬЦЫ ЧАСТИЧНО ПРИБЛИЗИТЕЛЬНЫ"
+		if scenario_id == "world_2025":
+			return "2025 • ГРАНИЦЫ НЕ ПРОВЕРЕНЫ; КАРТА ПРИБЛИЗИТЕЛЬНАЯ"
+		return "%d • ИСТОРИЧЕСКИЕ ДАННЫЕ ЧАСТИЧНО ПРОВЕРЕНЫ" % int(scenario.get("start_year", 0))
+	return ""
