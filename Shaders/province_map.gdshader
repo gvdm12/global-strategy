@@ -11,6 +11,8 @@ uniform float zoom_level = 1.0;
 uniform float border_alpha = 0.78;
 uniform float selected_province_id = 0.0;
 uniform float hovered_province_id = 0.0;
+uniform float changed_province_id = 0.0;
+uniform float owner_change_flash = 0.0;
 
 float read_id(vec2 uv) {
 	vec3 encoded = texture(id_map, clamp(uv, vec2(0.0), vec2(1.0))).rgb;
@@ -117,6 +119,9 @@ void fragment() {
 	}
 	if (province_id == hovered_province_id) {
 		fill = mix(fill, vec3(0.93, 0.96, 1.0), 0.24);
+	}
+	if (province_id == changed_province_id && owner_change_flash > 0.0) {
+		fill = mix(fill, vec3(1.0, 0.82, 0.35), owner_change_flash * 0.58);
 	}
 	COLOR = vec4(fill, 1.0);
 	}
