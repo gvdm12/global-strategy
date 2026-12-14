@@ -320,6 +320,23 @@ func _run() -> void:
 	if campaign.get("armies", []).size() != before_recruit + 1:
 		_fail("Army merge did not remove the redundant stack")
 		return
+	var split_source: Dictionary = {}
+	for army_value in campaign.get("armies", []):
+		if typeof(army_value) == TYPE_DICTIONARY and int(army_value.get("id", -1)) == merge_first:
+			split_source = army_value
+			break
+	var split_strength_before := float(split_source.get("strength", 0.0))
+	var split_new_id := int(campaign.get("next_army_id", 1))
+	if not historical.split_army(merge_first):
+		_fail("Army stack could not be split")
+		return
+	var split_strength_after := 0.0
+	for army_value in campaign.get("armies", []):
+		if typeof(army_value) == TYPE_DICTIONARY and int(army_value.get("id", -1)) in [merge_first, split_new_id]:
+			split_strength_after += float(army_value.get("strength", 0.0))
+	if absf(split_strength_after - split_strength_before) > 0.1:
+		_fail("Army split did not preserve total stack strength")
+		return
 	var movement_options: Array = historical.movement_targets(merge_first)
 	var can_reach_target := false
 	for movement_value in movement_options:
