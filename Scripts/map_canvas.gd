@@ -656,18 +656,24 @@ func _clamp_map_offset() -> void:
 func zoom_in() -> void:
 	zoom_level = minf(zoom_level * 1.25, MAX_ZOOM)
 	_clamp_map_offset()
+	if map_viewport != null and map_viewport.get_child_count() > 0:
+		map_viewport.get_child(0).call("set_zoom_level", zoom_level)
 	_schedule_label_layout()
 	queue_redraw()
 
 func zoom_out() -> void:
 	zoom_level = maxf(zoom_level / 1.25, MIN_ZOOM)
 	_clamp_map_offset()
+	if map_viewport != null and map_viewport.get_child_count() > 0:
+		map_viewport.get_child(0).call("set_zoom_level", zoom_level)
 	_schedule_label_layout()
 	queue_redraw()
 
 func reset_view() -> void:
 	zoom_level = 1.0
 	map_offset = Vector2.ZERO
+	if map_viewport != null and map_viewport.get_child_count() > 0:
+		map_viewport.get_child(0).call("set_zoom_level", zoom_level)
 	_schedule_label_layout()
 	queue_redraw()
 
@@ -744,6 +750,18 @@ func _select_country_at(mouse_position: Vector2) -> void:
 			return
 	empty_space_clicked.emit()
 
+func _update_hovered_province(mouse_position: Vector2) -> void:
+	if map_viewport == null or map_viewport.get_child_count() == 0:
+		return
+	var map_size := _get_map_size()
+	var map_scale := _get_base_map_scale() * zoom_level
+	var transform_origin := (size - map_size * map_scale) * 0.5 + map_offset
+	var local_point := (mouse_position - transform_origin) / map_scale
+	var province_id := ""
+	if local_point.x >= 0.0 and local_point.y >= 0.0 and local_point.x < map_size.x and local_point.y < map_size.y:
+		province_id = WorldMapData.get_province_id_at_map_uv(local_point / map_size)
+	map_viewport.get_child(0).call("set_hovered_province_id", province_id)
+
 func _schedule_label_layout() -> void:
 	labels_ready = false
 	if label_settle_timer != null:
@@ -803,13 +821,16 @@ func _gui_input(event: InputEvent) -> void:
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			zoom_out()
 			accept_event()
-	elif event is InputEventMouseMotion and dragging:
-		map_offset += event.position - last_mouse_position
-		last_mouse_position = event.position
-		_clamp_map_offset()
-		_schedule_label_layout()
-		queue_redraw()
-		accept_event()
+	elif event is InputEventMouseMotion:
+		if dragging:
+			map_offset += event.position - last_mouse_position
+			last_mouse_position = event.position
+			_clamp_map_offset()
+			_schedule_label_layout()
+			queue_redraw()
+			accept_event()
+		else:
+			_update_hovered_province(event.position)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and is_node_ready():
