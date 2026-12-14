@@ -471,11 +471,7 @@ func _card(title: String) -> VBoxContainer:
 	return column
 
 func _label(text_value: String, font_size: int, color_value: String) -> Label:
-	var label := Label.new()
-	label.text = text_value
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", Color(color_value))
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var label := UI.label(text_value, font_size, Color(color_value))
 	if text_value.find("0") >= 0 or text_value.find("1") >= 0 or text_value.find("2") >= 0 or text_value.find("3") >= 0 or text_value.find("4") >= 0 or text_value.find("5") >= 0 or text_value.find("6") >= 0 or text_value.find("7") >= 0 or text_value.find("8") >= 0 or text_value.find("9") >= 0:
 		label.tooltip_text = text_value
 	return label
@@ -484,48 +480,12 @@ func _button(text_value: String) -> Button:
 	var button := Button.new()
 	button.text = text_value
 	button.custom_minimum_size.y = 31
-	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", 11)
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color("#304149")
-	normal.border_color = Color("#b99a5c")
-	normal.set_border_width_all(1)
-	normal.set_corner_radius_all(3)
-	normal.content_margin_left = 9
-	normal.content_margin_right = 9
-	normal.content_margin_top = 5
-	normal.content_margin_bottom = 5
-	var hover := normal.duplicate()
-	hover.bg_color = normal.bg_color.lightened(0.13)
-	hover.border_color = Color("#dfc78f")
-	var pressed := normal.duplicate()
-	pressed.bg_color = normal.bg_color.darkened(0.12)
-	pressed.border_color = Color("#dfc78f")
-	var disabled := normal.duplicate()
-	disabled.bg_color = Color("#17252b")
-	disabled.border_color = Color("#39484b")
-	button.add_theme_stylebox_override("normal", normal)
-	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_stylebox_override("pressed", pressed)
-	button.add_theme_stylebox_override("hover_pressed", pressed)
-	button.add_theme_stylebox_override("disabled", disabled)
-	button.add_theme_color_override("font_color", Color("#eee7d6"))
-	button.add_theme_color_override("font_hover_color", Color("#fff9e9"))
-	button.add_theme_color_override("font_pressed_color", Color("#dfc78f"))
-	button.add_theme_color_override("font_disabled_color", Color("#78827d"))
+	UI.apply_button(button, "default", 11)
+	button.pressed.connect(func(): AudioFeedback.play("click"))
 	return button
 
 func _apply_panel_style(panel: PanelContainer, background: String, border_color: String) -> void:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(background)
-	style.border_color = Color(border_color)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(3)
-	style.content_margin_left = 10
-	style.content_margin_right = 10
-	style.content_margin_top = 9
-	style.content_margin_bottom = 9
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", UI.panel_style(Color(background), Color(border_color), 3, 10))
 
 func _format_number(value: int) -> String:
 	var raw := str(value)
