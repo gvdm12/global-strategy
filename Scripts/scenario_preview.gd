@@ -34,6 +34,7 @@ func _load_scenario(value: String) -> void:
 	owner_by_province.clear()
 	overlay_loaded = false
 	proxy_map = false
+	warning_text = ""
 	shapes.clear()
 	var path: String = SCENARIOS.get(value, SCENARIOS["world_1936"])
 	if not FileAccess.file_exists(path):
