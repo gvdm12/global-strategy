@@ -218,6 +218,7 @@ func _build_interface() -> void:
 	navigation_heading.add_child(nav_close)
 	navigation_column.add_child(navigation_heading)
 	var navigation_scroll := ScrollContainer.new()
+	navigation_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	navigation_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	navigation_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	navigation_scroll.clip_contents = true
