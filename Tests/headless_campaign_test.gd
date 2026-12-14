@@ -737,6 +737,30 @@ func _run() -> void:
 					countries_after_20[str(province_value.get("owner", ""))] = true
 					if str(province_value.get("occupied_by", "")) != "":
 						countries_after_20[str(province_value.get("owner", ""))] = true
+	if int(ai_state.get("turn", 0)) != simulation_start_turn + 100:
+		_fail("Full-world 100-turn simulation did not advance exactly 100 turns")
+		return
+	var final_simulated_resources: Dictionary = ai_state.get("resources", {})
+	for resource_key in ["gold", "food", "materials", "oil", "coal"]:
+		var resource_amount := float(final_simulated_resources.get(resource_key, 0.0))
+		if is_nan(resource_amount) or is_inf(resource_amount):
+			_fail("100-turn simulation produced a non-finite " + resource_key + " balance")
+			return
+	var final_inflation := float(ai_state.get("inflation", 0.0))
+	var final_debt := float(ai_state.get("debt", 0.0))
+	if is_nan(final_inflation) or is_inf(final_inflation) or final_inflation < 0.0 or final_inflation > 50.0 or is_nan(final_debt) or is_inf(final_debt) or final_debt < 0.0:
+		_fail("100-turn simulation produced invalid inflation or debt")
+		return
+	for final_army_value in ai_state.get("armies", []):
+		if typeof(final_army_value) != TYPE_DICTIONARY:
+			_fail("100-turn simulation produced an invalid army record")
+			return
+		var final_army: Dictionary = final_army_value
+		var final_morale := float(final_army.get("morale", -1.0))
+		var final_strength := float(final_army.get("strength", -1.0))
+		if is_nan(final_morale) or is_inf(final_morale) or final_morale < 0.0 or final_morale > 100.0 or is_nan(final_strength) or is_inf(final_strength) or final_strength < 0.0:
+			_fail("100-turn simulation produced invalid army morale or strength")
+			return
 	var ai_metrics: Dictionary = ai_state.get("ai_metrics", {})
 	var final_owners: Dictionary = {}
 	var largest_country_provinces := 0
