@@ -51,11 +51,10 @@ void fragment() {
 	float province_id = read_id(UV);
 	if (province_id < 0.5) {
 		COLOR = vec4(0.32, 0.49, 0.59, 1.0);
-		return;
-	}
+	} else {
 	float owner_index = read_owner(province_id);
 	vec3 fill = palette_color(owner_index);
-	vec3 metric = texture(province_metrics, vec2((province_id + 0.5) / float(province_count + 1), 0.5)).rgb;
+	vec4 metric = texture(province_metrics, vec2((province_id + 0.5) / float(province_count + 1), 0.5));
 
 	if (map_mode == 1) {
 		fill = metric_color(metric.r);
@@ -120,4 +119,5 @@ void fragment() {
 		fill = mix(fill, vec3(0.93, 0.96, 1.0), 0.24);
 	}
 	COLOR = vec4(fill, 1.0);
+	}
 }
