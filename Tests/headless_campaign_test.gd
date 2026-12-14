@@ -67,6 +67,9 @@ func _run() -> void:
 	if ScenarioNames.country_color("DEU", Color.BLACK).is_equal_approx(Color.BLACK):
 		_fail("1914 German Empire map color was not loaded")
 		return
+	if ScenarioNames.leader_name("AUT", "unknown") != "Franz Joseph I":
+		_fail("1914 Austro-Hungarian leader was not resolved from scenario data")
+		return
 	if ScenarioNames.province_name("RUS-ADM1-051", "Sverdlovsk") != "Екатеринбург":
 		_fail("1914 Yekaterinburg historical province name was not resolved")
 		return
