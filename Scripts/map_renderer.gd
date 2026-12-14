@@ -317,8 +317,7 @@ func _province_color(shape: Dictionary, state: Dictionary, max_population_log: f
 func _draw() -> void:
 	if _id_sprite != null:
 		return
-	# Full redraws are reserved for initial load and map-mode changes.
-	_clear_province_overlays()
+	# Legacy polygon renderer is retained as a fallback until the ID-map asset is available.
 	# Flat, readable atlas: no paper texture or decorative graticule.
 	draw_rect(Rect2(Vector2.ZERO, map_size), Color("#527f9a"))
 	for shape in render_shapes:
