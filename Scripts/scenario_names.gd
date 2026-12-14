@@ -130,8 +130,13 @@ func leader_name(country_id: String, fallback: String = "", government: bool = f
 			if typeof(nation_value) != TYPE_DICTIONARY:
 				continue
 			var nation: Dictionary = nation_value
-			if str(nation.get("province_owner_id", "")) == country_id:
-				leader = leaders.get(str(nation.get("id", "")), {})
+			var nation_id := str(nation.get("id", ""))
+			if str(nation.get("province_owner_id", "")) == country_id or nation_id == country_id:
+				leader = leaders.get(nation_id, {})
+				if leader.is_empty() and not government and str(scenario.get("id", "")) == "world_1914":
+					var historical_leader := str(nation.get("leader", ""))
+					if not historical_leader.is_empty() and historical_leader.to_lower() != "unknown":
+						return historical_leader
 				if not leader.is_empty():
 					break
 	var key := "head_of_government" if government else "head_of_state"
