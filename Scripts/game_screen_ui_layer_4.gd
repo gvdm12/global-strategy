@@ -256,12 +256,28 @@ func _on_region_selected(region_id: String, region_name: String) -> void:
 
 func _on_historical_province_selected(province_id: String, province_name: String) -> void:
 	selected_historical_province_id = province_id
+	var province_index: Dictionary = map_view.get("campaign_province_by_id") if map_view != null else {}
+	var province: Dictionary = province_index.get(province_id, WorldMapData.get_province_by_id(province_id))
+	var player_id := str(Historical4X.state.get("player_id", "")) if Historical4X.initialized else str(GameState.country_state.country_id)
+	var owner_id := str(province.get("owner", ""))
+	var is_owned := owner_id == player_id
 	_ensure_map_context_panel()
 	_clear_map_context_actions()
 	map_context_title.text = province_name.to_upper()
-	_add_map_context_action("Построить", "Историческая 4X", "Строительство в выбранной провинции")
-	_add_map_context_action("Нанять", "Армия", "Формирование армии")
-	_add_map_context_action("Улучшить форт", "Историческая 4X", "Оборонительные улучшения провинции")
+	var details := _label("Владелец: %s\nНаселение: %.2f млн\nДоход: %.2f\nФорт: %d" % [
+		str(province.get("owner_name", owner_id if not owner_id.is_empty() else "неизвестно")),
+		float(province.get("population", 0.0)),
+		float(province.get("income", province.get("gold", 0.0))),
+		int(province.get("fort_level", 0))
+	], 10, "#d5d9cd")
+	details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	map_context_body.add_child(details)
+	if is_owned:
+		_add_map_context_action("Построить", "Историческая 4X", "Строительство в выбранной провинции")
+		_add_map_context_action("Нанять", "Армия", "Формирование армии в выбранной провинции")
+		_add_map_context_action("Улучшить форт", "Историческая 4X", "Оборонительные улучшения провинции")
+	else:
+		_add_map_context_action("Дипломатия", "Дипломатия", "Открыть отношения с владельцем провинции")
 	map_context_panel.show()
 
 func _refresh_current_page() -> void:
