@@ -885,7 +885,7 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 	elif event is InputEventMouseMotion:
 		if dragging:
-				map_offset += event.position - last_mouse_position
+			map_offset += event.position - last_mouse_position
 			last_mouse_position = event.position
 			_clamp_map_offset()
 			_update_map_renderer_transform()
