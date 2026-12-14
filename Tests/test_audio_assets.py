@@ -8,6 +8,8 @@ assets = (ROOT / "Docs/ASSETS.md").read_text(encoding="utf-8")
 
 assert "func _make_ambient_music() -> AudioStreamWAV:" in audio
 assert "AudioStreamWAV.LOOP_FORWARD" in audio
+assert "NOTIFICATION_PREDELETE" in audio
+assert "_music_player.stop()" in audio and "_player.stop()" in audio
 assert '"click"' in audio and '"recruit"' in audio
 assert '"war"' in audio and '"peace"' in audio
 assert "no external audio" not in audio.lower()
