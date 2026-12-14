@@ -7,6 +7,8 @@ const PROFILES_PATH := "res://Data/world_country_profiles.json"
 const PROVINCES_PATH := "res://Data/world_provinces.json"
 const DATA_2025_PATH := "res://Data/world_countries_2025.txt"
 const PROVINCES_2025_PATH := "res://Data/world_provinces_2025.json"
+const PROVINCE_ID_MAP_PATH := "res://Data/province_id_map.png"
+const PROVINCE_ID_MAP_2025_PATH := "res://Data/province_id_map_2025.png"
 const LAND_PALETTE: Array[Color] = [
 	Color("#8fbf72"), Color("#d6a35c"), Color("#78a9cf"), Color("#d47b6d"),
 	Color("#b08acb"), Color("#d7c36a"), Color("#64ad9b"), Color("#d28ba5"),
@@ -51,6 +53,10 @@ var province_label_data: Array[Dictionary] = []
 var province_render_shapes_cache: Array[Dictionary] = []
 var province_render_cache_size := Vector2.ZERO
 var provinces_loaded := false
+var province_id_image: Image
+var province_id_by_numeric: Array[String] = [""]
+var province_numeric_by_id: Dictionary = {}
+var province_id_map_loaded := false
 
 func _number_or(value: Variant, fallback: float = 0.0) -> float:
 	var value_type := typeof(value)
@@ -108,6 +114,10 @@ func _clear_loaded_data() -> void:
 	country_color_by_iso2.clear()
 	provinces.clear()
 	province_by_id.clear()
+	province_id_by_numeric = [""]
+	province_numeric_by_id.clear()
+	province_id_image = null
+	province_id_map_loaded = false
 	province_spatial_grid.clear()
 	province_label_data.clear()
 	province_render_shapes_cache.clear()
@@ -336,6 +346,10 @@ func _province_grid_key(column: int, row: int) -> String:
 func _load_provinces() -> void:
 	provinces.clear()
 	province_by_id.clear()
+	province_id_by_numeric = [""]
+	province_numeric_by_id.clear()
+	province_id_image = null
+	province_id_map_loaded = false
 	province_spatial_grid.clear()
 	province_label_data.clear()
 	var provinces_path := _active_provinces_path()
@@ -350,8 +364,10 @@ func _load_provinces() -> void:
 	if typeof(province_values) != TYPE_ARRAY:
 		push_error("В базе провинций отсутствует массив provinces.")
 		return
-	for province_value in province_values:
+	for source_index in range(province_values.size()):
+		var province_value = province_values[source_index]
 		if typeof(province_value) != TYPE_DICTIONARY:
+			province_id_by_numeric.append("")
 			continue
 		var source: Dictionary = province_value
 		var points := PackedVector2Array()
@@ -378,8 +394,15 @@ func _load_provinces() -> void:
 		province["bounds"] = Rect2(Vector2(min_x, min_y), Vector2(max_x - min_x, max_y - min_y))
 		province["center_point"] = center
 		var index := provinces.size()
+		var numeric_id := source_index + 1
+		province["numeric_id"] = numeric_id
 		provinces.append(province)
-		province_by_id[str(province.get("id", ""))] = index
+		var province_id := str(province.get("id", ""))
+		province_by_id[province_id] = index
+		while province_id_by_numeric.size() <= numeric_id:
+			province_id_by_numeric.append("")
+		province_id_by_numeric[numeric_id] = province_id
+		province_numeric_by_id[province_id] = numeric_id
 		var bounds: Rect2 = province["bounds"]
 		var min_column := clampi(floori((bounds.position.x + 180.0) / 360.0 * PROVINCE_GRID_COLUMNS), 0, PROVINCE_GRID_COLUMNS - 1)
 		var max_column := clampi(floori((bounds.end.x + 180.0) / 360.0 * PROVINCE_GRID_COLUMNS), 0, PROVINCE_GRID_COLUMNS - 1)
@@ -401,9 +424,41 @@ func _load_provinces() -> void:
 			"area_km2": _number_or(province.get("area_km2", 0.0))
 		})
 	provinces_loaded = provinces.size() >= 1500
+	_load_province_id_map()
 	if not provinces_loaded:
 		push_error("Локальная база содержит только %d провинций; ожидается не менее 1500." % provinces.size())
 	province_render_shapes_cache.clear()
+
+func _load_province_id_map() -> void:
+	var path := PROVINCE_ID_MAP_2025_PATH if str(GameState.pending_scenario_id) == "world_2025" else PROVINCE_ID_MAP_PATH
+	if not FileAccess.file_exists(path):
+		return
+	var loaded_image := Image.load_from_file(path)
+	if loaded_image == null or loaded_image.is_empty() or loaded_image.get_format() != Image.FORMAT_RGB8:
+		push_warning("Province ID map is missing, empty, or not RGB8: " + path)
+		return
+	province_id_image = loaded_image
+	province_id_map_loaded = province_id_image.get_width() > 0 and province_id_image.get_height() > 0
+
+func get_province_id_at_map_uv(map_uv: Vector2) -> String:
+	if not province_id_map_loaded or province_id_image == null:
+		return ""
+	if map_uv.x < 0.0 or map_uv.y < 0.0 or map_uv.x >= 1.0 or map_uv.y >= 1.0:
+		return ""
+	var pixel := Vector2i(
+		clampi(floori(map_uv.x * province_id_image.get_width()), 0, province_id_image.get_width() - 1),
+		clampi(floori(map_uv.y * province_id_image.get_height()), 0, province_id_image.get_height() - 1)
+	)
+	var encoded := province_id_image.get_pixelv(pixel)
+	var numeric_id := roundi(encoded.r * 255.0) * 65536 + roundi(encoded.g * 255.0) * 256 + roundi(encoded.b * 255.0)
+	if numeric_id <= 0 or numeric_id >= province_id_by_numeric.size():
+		return ""
+	return province_id_by_numeric[numeric_id]
+
+func get_province_by_numeric_id(numeric_id: int) -> Dictionary:
+	if numeric_id <= 0 or numeric_id >= province_id_by_numeric.size():
+		return {}
+	return get_province_by_id(province_id_by_numeric[numeric_id])
 
 func get_province_at(geographic_point: Vector2) -> Dictionary:
 	var column := clampi(floori((geographic_point.x + 180.0) / 360.0 * PROVINCE_GRID_COLUMNS), 0, PROVINCE_GRID_COLUMNS - 1)
