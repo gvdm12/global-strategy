@@ -561,6 +561,7 @@ func _on_campaign_country_selected(country_name: String) -> void:
 	var country_id := str(selected_relation.get("id", ""))
 	var display_country_name := ScenarioNames.country_name(country_id, country_name)
 	map_context_title.text = (_country_flag(country_id) + "  " if not country_id.is_empty() else "") + display_country_name.to_upper()
+	map_context_title.tooltip_text = ScenarioNames.country_name_tooltip(country_id)
 	_append_country_map_summary(country_name, selected_relation, own_selected)
 	if own_selected:
 		_add_map_context_action("Обзор страны", "Обзор", "Показатели и состояние вашего государства")
@@ -612,9 +613,11 @@ func _on_historical_province_selected(province_id: String, province_name: String
 		var relation_name_fallback := str(owner_relation.get("name", owner_fallback))
 		display_owner_name = ScenarioNames.country_name(owner_id, relation_name_fallback)
 		map_context_title.text = _country_flag(owner_id) + "  " + display_owner_name.to_upper()
+		map_context_title.tooltip_text = ScenarioNames.country_name_tooltip(owner_id)
 		_append_country_map_summary(display_owner_name, owner_relation, false)
 	else:
 		map_context_title.text = ScenarioNames.province_name(province_id, province_name).to_upper()
+		map_context_title.tooltip_text = ScenarioNames.province_name_tooltip(province_id)
 	var province_population := float(province.get("population_millions", province.get("population", 0.0)))
 	if province_population > 1000000.0:
 		province_population /= 1000000.0
