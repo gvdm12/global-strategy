@@ -257,6 +257,8 @@ func update_province_overlays(states: Dictionary, changed_ids: Array) -> void:
 				_palette_texture = ImageTexture.create_from_image(_palette_image)
 				(_id_sprite.material as ShaderMaterial).set_shader_parameter("owner_palette", _palette_texture)
 			_write_province_shader_data(numeric_id, shape, state)
+			if changed_ids.size() == 1:
+				_animate_owner_change(numeric_id)
 		_owner_texture.update(_owner_image)
 		_metrics_texture.update(_metrics_image)
 		_refresh_shader_uniforms()
