@@ -120,8 +120,6 @@ func flag_emoji(country_id: String) -> String:
 	return String.chr(0x1F1E6 + first - 65) + String.chr(0x1F1E6 + second - 65)
 
 func leader_name(country_id: String, fallback: String = "", government: bool = false) -> String:
-	if not Historical4X.initialized:
-		return fallback
 	var scenario: Dictionary = Historical4X.data.get("scenario", {})
 	var leaders: Dictionary = scenario.get("leaders", {})
 	var leader: Dictionary = leaders.get(country_id, {})
