@@ -496,7 +496,7 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 				if _label_is_free(label_rect, occupied_labels):
 					draw_string(font, point + Vector2(6, -3), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fff4d8"))
 
-	if zoom_level >= 1.0 and historical_1936:
+	if zoom_level >= 1.0 and historical_scenario:
 		_draw_historical_capital_labels(map_size, transform_origin, font, occupied_labels, capital_screen_points)
 
 	_draw_cached_country_names(map_size, transform_origin, font, occupied_labels)
@@ -510,7 +510,7 @@ func _draw_place_labels(map_size: Vector2, transform_origin: Vector2) -> void:
 	if zoom_level >= 4.8:
 		minimum_city_population = 1500000
 
-	if zoom_level >= 2.35 and not historical_1936:
+	if zoom_level >= 2.35 and not historical_scenario:
 		for city in city_points:
 			if roundi(_number_or(city.get("population", null), 0.0)) < minimum_city_population:
 				continue
