@@ -271,6 +271,16 @@ def main() -> int:
     output_path = args.output or ROOT / "Data" / "4x" / f"province_owners_{args.year}.json"
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if args.year == 1914:
+        scenario_path = ROOT / "Data" / "4x" / "scenario_1914.json"
+        if scenario_path.is_file():
+            scenario = json.loads(scenario_path.read_text(encoding="utf-8"))
+            scenario["province_owner_coverage"] = {
+                "matched": len(owners),
+                "unknown": len(provinces) - len(owners),
+                "ambiguous": len(ambiguous),
+            }
+            scenario_path.write_text(json.dumps(scenario, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"{args.year}: {len(owners)}/{len(provinces)} provinces assigned; {len(ambiguous)} ambiguous")
     print(f"Wrote {output_path}")
     return 0
