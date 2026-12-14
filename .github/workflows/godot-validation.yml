@@ -33,12 +33,13 @@ jobs:
           python Tools/generate_scenario_ownership.py --year 1914 --boundaries Data/4x/sources/world_1914.geojson --provinces Data/world_provinces.json --output Data/4x/province_owners_1914.json
           python Tests/test_scenario_ownership.py
           python Tests/test_scenario_names.py
+          python Tests/test_audio_assets.py
           if grep -R -nE 'HTTPRequest|https?://' Scripts --include='*.gd'; then exit 1; fi
       - name: Verify generated ID map is present
         run: test -s Data/province_id_map.png
       - name: Validate scenario data tooling and JSON
         run: |
-          python -m py_compile Tools/generate_scenario_ownership.py Tools/prepare_2025_world_map.py Tools/generate_world_provinces.py Tools/generate_province_id_map.py Tests/test_world_provinces.py Tests/test_province_id_map.py Tests/test_scenario_ownership.py Tests/test_performance_contracts.py Tests/test_scenario_names.py
+          python -m py_compile Tools/generate_scenario_ownership.py Tools/prepare_2025_world_map.py Tools/generate_world_provinces.py Tools/generate_province_id_map.py Tests/test_world_provinces.py Tests/test_province_id_map.py Tests/test_scenario_ownership.py Tests/test_performance_contracts.py Tests/test_scenario_names.py Tests/test_audio_assets.py
           python -m json.tool Data/4x/scenario_1936.json > /dev/null
           python -m json.tool Data/4x/province_owners_1936.json > /dev/null
           python -m json.tool Data/4x/scenario_1914.json > /dev/null
