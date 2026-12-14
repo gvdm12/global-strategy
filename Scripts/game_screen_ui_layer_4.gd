@@ -250,6 +250,26 @@ func _refresh_page_values() -> void:
 				node.text = "ХОД %d" % GameState.current_turn
 			"date":
 				node.text = "%02d.%04d" % [GameState.current_month, GameState.current_year]
+			"overview_head":
+				node.text = "%s: %s" % [GameState.head_of_state_title, GameState.president_name]
+			"overview_government_head":
+				node.text = "%s: %s" % [GameState.head_of_government_title, GameState.head_of_government_name]
+			"overview_government":
+				node.text = "Правительство: " + GameState.government_name
+			"overview_course":
+				node.text = "Политический курс: " + GameState.political_course
+			"overview_population":
+				node.text = "Население: " + _format_number(GameState.country_state.population) + " человек
+			"overview_stability":
+				node.text = "Стабильность: %d/100     Доверие: %d/100     Счастье: %d/100" % [GameState.country_state.stability, GameState.government_trust, GameState.happiness]
+			"overview_development":
+				node.text = "Развитие: %d     Промышленность: %d     Сельское хозяйство: %d     Инфраструктура: %d" % [GameState.country_state.development, GameState.country_state.industry, GameState.country_state.agriculture, GameState.country_state.infrastructure]
+			"overview_treasury":
+				node.text = "Казна: %s млн игровых единиц" % _format_number(roundi(GameState.country_state.treasury))
+			"overview_income":
+				node.text = "Доходы за месяц: %.1f млн     Расходы: %.1f млн" % [GameState.monthly_income, GameState.monthly_expenses]
+			"overview_tax":
+				node.text = "Налоговая ставка: %d%%" % GameState.tax_rate
 
 func _select_map_mode(mode: String) -> void:
 	if map_view != null:
