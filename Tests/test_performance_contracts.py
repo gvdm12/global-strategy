@@ -54,6 +54,10 @@ assert "texture(id_map" in province_shader
 assert "selected_province_id" in province_shader and "hovered_province_id" in province_shader
 assert "terrain_flags" in province_shader and "national_radius" in province_shader
 assert "province_id_map_loaded" in block(map_canvas, "func _select_country_at(", "func _update_hovered_province(")
+assert "map_viewport.size = Vector2i(maxi(1, roundi(size.x)), maxi(1, roundi(size.y)))" in map_canvas
+assert "draw_texture_rect(map_texture, Rect2(Vector2.ZERO, size), false)" in map_canvas
+assert "renderer.scale = Vector2.ONE * map_scale" in map_canvas
+assert "map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE" in block(map_canvas, "func _update_map_renderer_transform()", "func zoom_in()")
 click_body = block(map_canvas, "func _select_country_at(", "func _update_hovered_province(")
 assert "get_province_at(geographic_point)" in click_body
 assert "if province.is_empty() and not WorldMapData.province_id_map_loaded" in click_body
