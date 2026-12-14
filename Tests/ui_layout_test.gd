@@ -152,6 +152,14 @@ func _run() -> void:
 		push_error("Selecting an occupied province did not enable the annexation offer")
 		quit(1)
 		return
+	peace_campaign["diplomacy_points"] = 0
+	screen.call("_refresh_peace_offer_controls")
+	if not (screen.get("peace_offer_send") as Button).disabled:
+		push_error("Peace offer remained enabled without the required diplomacy points")
+		quit(1)
+		return
+	peace_campaign["diplomacy_points"] = 10
+	screen.call("_refresh_peace_offer_controls")
 	peace_panel.hide()
 	print("UI responsive layout, outcome screen and peace selection: PASS")
 	quit(0)
