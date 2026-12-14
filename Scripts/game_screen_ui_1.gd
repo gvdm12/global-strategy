@@ -501,7 +501,11 @@ func _build_historical_4x() -> void:
 		var owner_mark := "НАША" if owner_id == str(campaign.get("player_id", "")) else ScenarioNames.country_name(owner_id, owner_id)
 		var occupation := str(province.get("occupied_by", ""))
 		var occupation_text := " • ОККУПИРОВАНО НАМИ" if occupation == str(campaign.get("player_id", "")) else (" • ОККУПИРОВАНО: " + occupation if not occupation.is_empty() else "")
-		province_card.add_child(_label("%s%s — %s%s • население %.1f млн • укрепления %d" % [marker, ScenarioNames.province_name(str(province.get("id", "")), str(province.get("name", ""))), owner_mark, occupation_text, float(province.get("population", 0.0)), int(province.get("fort_level", 0))], 9, "#c7d0c8"))
+		var province_id := str(province.get("id", ""))
+		var province_display_name := ScenarioNames.province_name(province_id, str(province.get("name", "")))
+		var province_label := _label("%s%s — %s%s • население %.1f млн • укрепления %d" % [marker, province_display_name, owner_mark, occupation_text, float(province.get("population", 0.0)), int(province.get("fort_level", 0))], 9, "#c7d0c8")
+		province_label.tooltip_text = ScenarioNames.province_name_tooltip(province_id)
+		province_card.add_child(province_label)
 	if not selected_historical_province_id.is_empty():
 		for province_value in campaign.get("provinces", []):
 			if typeof(province_value) != TYPE_DICTIONARY:
@@ -510,7 +514,9 @@ func _build_historical_4x() -> void:
 			if str(selected_province.get("id", "")) != selected_historical_province_id:
 				continue
 			var selected_owner := str(selected_province.get("owner", ""))
-			var province_inspector := _card("ВЫБРАННАЯ ПРОВИНЦИЯ • " + ScenarioNames.province_name(str(selected_province.get("id", "")), str(selected_province.get("name", ""))))
+			var selected_name_id := str(selected_province.get("id", ""))
+			var province_inspector := _card("ВЫБРАННАЯ ПРОВИНЦИЯ • " + ScenarioNames.province_name(selected_name_id, str(selected_province.get("name", ""))))
+			province_inspector.tooltip_text = ScenarioNames.province_name_tooltip(selected_name_id)
 			var selected_owner_name := ScenarioNames.country_name(selected_owner, selected_owner)
 			province_inspector.add_child(_label("ID: %s  •  Владелец: %s  •  Население: %.1f млн" % [selected_historical_province_id, selected_owner_name, float(selected_province.get("population", 0.0))], 11, "#e4e9e1"))
 			province_inspector.add_child(_label("Ресурсы: золото %.1f  •  продовольствие %.1f  •  материалы %.1f  •  укрепления %d" % [float(selected_province.get("gold", 0.0)), float(selected_province.get("food", 0.0)), float(selected_province.get("materials", 0.0)), int(selected_province.get("fort_level", 0))], 10, "#c7d0c8"))
@@ -545,7 +551,9 @@ func _build_historical_4x() -> void:
 				selected_build_province = province_value
 				break
 		if not selected_build_province.is_empty() and str(selected_build_province.get("owner", "")) == str(campaign.get("player_id", "")):
-			var construction_card := _card("СТРОИТЕЛЬСТВО • " + ScenarioNames.province_name(str(selected_build_province.get("id", "")), str(selected_build_province.get("name", ""))))
+			var construction_name_id := str(selected_build_province.get("id", ""))
+			var construction_card := _card("СТРОИТЕЛЬСТВО • " + ScenarioNames.province_name(construction_name_id, str(selected_build_province.get("name", ""))))
+			construction_card.tooltip_text = ScenarioNames.province_name_tooltip(construction_name_id)
 			construction_card.add_child(_label("Стоимость оплачивается сразу. Завершение занимает несколько месяцев; каждый объект имеет содержание и меняет показатели провинции.", 10, "#aebfbd"))
 			for building in [
 				{"id":"farm","name":"Агрокомплекс","cost":"22 золота / 8 материалов"},
