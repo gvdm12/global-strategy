@@ -329,6 +329,9 @@ func _run() -> void:
 	diplomacy_relation["military_access"] = false
 	diplomacy_relations[diplomacy_relation_index] = diplomacy_relation
 	diplomacy_test_state["relations"] = diplomacy_relations
+	var diplomacy_test_resources: Dictionary = diplomacy_test_state.get("resources", {}).duplicate(true)
+	diplomacy_test_resources["gold"] = 100.0
+	diplomacy_test_state["resources"] = diplomacy_test_resources
 	diplomacy_test_state["diplomacy_points"] = 20
 	var diplomacy_actions := [
 		{"id":"non_aggression","cost":2},
