@@ -19,17 +19,21 @@ float read_id(vec2 uv) {
 		+ floor(encoded.b * 255.0 + 0.5);
 }
 
-float read_owner(float province_id) {
+vec4 read_owner_data(float province_id) {
 	if (province_id < 0.5 || province_id > float(province_count)) {
-		return -1.0;
+		return vec4(1.0, 0.0, 0.0, 1.0);
 	}
 	float x = (province_id + 0.5) / float(province_count + 1);
-	return floor(texture(province_owner_map, vec2(x, 0.5)).r * 255.0 + 0.5);
+	return texture(province_owner_map, vec2(x, 0.5));
+}
+
+float read_owner(float province_id) {
+	return floor(read_owner_data(province_id).r * 255.0 + 0.5);
 }
 
 vec3 palette_color(float owner_index) {
-	if (owner_index < 0.0) {
-		return vec3(0.32, 0.49, 0.59);
+	if (owner_index >= 254.5) {
+		return vec3(0.48, 0.53, 0.56);
 	}
 	float x = (owner_index + 0.5) / float(max(owner_count, 1));
 	return texture(owner_palette, vec2(x, 0.5)).rgb;
@@ -56,9 +60,13 @@ void fragment() {
 	if (map_mode == 1 || map_mode == 2 || map_mode == 3 || map_mode == 5) {
 		fill = metric_color(metric.r);
 	} else if (map_mode == 4) {
-		if (metric.g > 0.5) {
+		float flags = floor(read_owner_data(province_id).g * 255.0 + 0.5);
+		float occupied = mod(flags, 2.0);
+		float siege = mod(floor(flags / 2.0), 2.0);
+		float at_war = mod(floor(flags / 4.0), 2.0);
+		if (occupied > 0.5) {
 			fill = vec3(0.74, 0.32, 0.29);
-		} else if (metric.b > 0.5) {
+		} else if (siege > 0.5 || at_war > 0.5) {
 			fill = vec3(0.83, 0.61, 0.31);
 		} else {
 			fill *= 0.82;
