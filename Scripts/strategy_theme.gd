@@ -47,7 +47,7 @@ static func apply_button(button: Button, variant: String = "default", font_size:
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_size_override("font_size", font_size)
 	var bg := PANEL_RAISED
-	var border := Color("#6c7b78")
+	var border := GOLD
 	var text_color := TEXT
 	if variant == "gold":
 		bg = Color("#76613b")
