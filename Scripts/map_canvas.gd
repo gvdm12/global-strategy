@@ -309,6 +309,7 @@ func _refresh_historical_province_shapes(changed_ids: Array = []) -> void:
 		var province: Dictionary = province_value
 		states[province_id] = {
 			"owner": str(province.get("owner", "")),
+			"owner_unknown": bool(province.get("owner_unknown", false)),
 			"occupied_by": str(province.get("occupied_by", "")),
 			"under_siege": bool(province.get("under_siege", false)),
 			"development": float(province.get("development", 45.0)),
@@ -317,13 +318,10 @@ func _refresh_historical_province_shapes(changed_ids: Array = []) -> void:
 	renderer.set("province_states", states)
 	renderer.set("owner_colors", _campaign_owner_colors(changed_ids))
 	renderer.set("map_metrics", country_metrics)
-	renderer.set("map_mode", map_mode)
 	if not changed_ids.is_empty():
 		renderer.call("update_province_overlays", states, changed_ids)
 	else:
-		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-		renderer.queue_redraw()
-	map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		renderer.call("update_province_overlays", states, province_ids)
 	queue_redraw()
 
 func _rebuild_campaign_province_index() -> void:
