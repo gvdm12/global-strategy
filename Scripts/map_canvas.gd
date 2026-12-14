@@ -339,10 +339,9 @@ func _rebuild_campaign_province_index() -> void:
 			campaign_province_by_id[str(province.get("id", ""))] = province
 
 func _on_turn_ended() -> void:
-	if map_mode == "war" and map_viewport != null and map_viewport.get_child_count() > 0:
-		var renderer = map_viewport.get_child(0)
-		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-		renderer.queue_redraw()
+	# War overlays also depend on siege/occupation flags, not only ownership.
+	if map_mode == "war":
+		_refresh_historical_province_shapes()
 	queue_redraw()
 
 func _refresh_changed_province_shapes(province_ids: Array) -> void:
