@@ -757,6 +757,9 @@ func _select_country_at(mouse_position: Vector2) -> void:
 		historical_province_selected.emit(selected_historical_province_id, ScenarioNames.province_name(selected_historical_province_id, str(province.get("name", "Провинция"))))
 		queue_redraw()
 		return
+	if WorldMapData.province_id_map_loaded:
+		empty_space_clicked.emit()
+		return
 	var grid_column := clampi(floori((geographic_point.x + 180.0) / 360.0 * MAP_GRID_COLUMNS), 0, MAP_GRID_COLUMNS - 1)
 	var grid_row := clampi(floori((90.0 - geographic_point.y) / 180.0 * MAP_GRID_ROWS), 0, MAP_GRID_ROWS - 1)
 	var candidates: Array = country_spatial_grid.get("%d:%d" % [grid_column, grid_row], [])
