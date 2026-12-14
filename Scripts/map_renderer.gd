@@ -12,6 +12,19 @@ var province_shape_by_id: Dictionary = {}
 var province_overlay_nodes: Dictionary = {}
 var _max_population_log := 1.0
 var _max_income := 1.0
+var _id_sprite: Sprite2D
+var _id_map_texture: ImageTexture
+var _owner_image: Image
+var _owner_texture: ImageTexture
+var _palette_image: Image
+var _palette_texture: ImageTexture
+var _metrics_image: Image
+var _metrics_texture: ImageTexture
+var _owner_ids: Array[String] = []
+var _owner_index_by_id: Dictionary = {}
+var _numeric_id_by_province: Dictionary = {}
+var _selected_province_id := ""
+var _hovered_province_id := ""
 
 func _ready() -> void:
 	province_overlay_root = Node2D.new()
@@ -24,8 +37,10 @@ func _ready() -> void:
 		var province_id := str(shape.get("id", ""))
 		if not province_id.is_empty():
 			province_shape_by_id[province_id] = shape
+			_numeric_id_by_province[province_id] = int(shape.get("numeric_id", WorldMapData.province_numeric_by_id.get(province_id, 0)))
 		_max_population_log = maxf(_max_population_log, log(maxf(0.0, float(shape.get("population", 0.0))) + 1.0))
 		_max_income = maxf(_max_income, float(shape.get("income", 0.0)))
+	_setup_id_shader()
 
 func _clear_province_overlays() -> void:
 	if province_overlay_root == null:
