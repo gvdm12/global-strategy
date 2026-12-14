@@ -770,6 +770,9 @@ func _update_hovered_province(mouse_position: Vector2) -> void:
 	var province_id := ""
 	if local_point.x >= 0.0 and local_point.y >= 0.0 and local_point.x < map_size.x and local_point.y < map_size.y:
 		province_id = WorldMapData.get_province_id_at_map_uv(local_point / map_size)
+		if province_id.is_empty() and not WorldMapData.province_id_map_loaded:
+			var geographic_point := Vector2(local_point.x / map_size.x * 360.0 - 180.0, 90.0 - local_point.y / map_size.y * 180.0)
+			province_id = str(WorldMapData.get_province_at(geographic_point).get("id", ""))
 	map_viewport.get_child(0).call("set_hovered_province_id", province_id)
 
 func _schedule_label_layout() -> void:
