@@ -199,10 +199,7 @@ func _close_map_context_panel() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
-		if page_panel != null:
-			var panel_width := clampf(size.x * 0.25, 320.0, 420.0)
-			page_panel.offset_left = -panel_width - 10.0
-			page_panel.custom_minimum_size.x = panel_width
+		_update_page_panel_width()
 		_position_map_context_panel_if_visible()
 
 func _append_country_map_summary(country_name: String, relation: Dictionary, own_country: bool) -> void:
