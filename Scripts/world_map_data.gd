@@ -53,6 +53,7 @@ var province_label_data: Array[Dictionary] = []
 var province_render_shapes_cache: Array[Dictionary] = []
 var province_render_cache_size := Vector2.ZERO
 var provinces_loaded := false
+var last_load_time_ms := 0.0
 var province_id_image: Image
 var province_id_by_numeric: Array[String] = [""]
 var province_numeric_by_id: Dictionary = {}
@@ -129,6 +130,7 @@ func ensure_loaded() -> void:
 	var requested_scenario := str(GameState.pending_scenario_id)
 	if loaded and loaded_scenario_id == requested_scenario:
 		return
+	var load_started_usec := Time.get_ticks_usec()
 	if loaded:
 		_clear_loaded_data()
 		loaded = false
@@ -141,6 +143,8 @@ func ensure_loaded() -> void:
 	_load_capitals()
 	loaded = true
 	loaded_scenario_id = requested_scenario
+	last_load_time_ms = float(Time.get_ticks_usec() - load_started_usec) / 1000.0
+	print("WorldMapData load: %.1f ms (%d provinces, ID map: %s)" % [last_load_time_ms, provinces.size(), str(province_id_map_loaded)])
 
 func _get_country_color(country_name: String) -> Color:
 	if country_color_by_name.has(country_name):
