@@ -4,7 +4,7 @@ This file is the release checklist for every non-code asset used by World Domini
 
 ## Audio
 
-No music, voice recordings, or third-party audio files are bundled. Short UI, recruitment, war and peace tones are synthesized from code at runtime.
+No third-party music, voice recordings, or external audio files are bundled. The ambient music bed and short UI, recruitment, war and peace tones are synthesized from project code at runtime.
 
 | Asset | Source / author | Licence | Status |
 |---|---|---|---|
@@ -12,7 +12,7 @@ No music, voice recordings, or third-party audio files are bundled. Short UI, re
 | UI click tone | Generated at runtime by `Scripts/audio_feedback.gd` | Original procedural synthesis; no external samples | Implemented |
 | Recruitment / war / peace tones | Generated at runtime by `Scripts/audio_feedback.gd` | Original procedural synthesis; no external samples | Implemented |
 
-The current generated tones are original code-generated signals and contain no external samples. Do not add downloaded audio unless its provenance and commercial-use rights are documented here. Future sounds should be original project recordings/compositions or assets with an explicit licence that permits the intended distribution.
+The ambient pad and generated tones are original code-generated signals and contain no external samples or third-party composition. Do not add downloaded audio unless its provenance and commercial-use rights are documented here. Future sounds should be original project recordings/compositions or assets with an explicit licence that permits the intended distribution.
 
 ## Visual and data assets
 
