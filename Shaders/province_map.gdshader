@@ -80,7 +80,7 @@ void fragment() {
 	}
 
 	vec2 texel = 1.0 / vec2(textureSize(id_map, 0));
-	float radius = clamp(1.0 / max(zoom_level, 1.0), 0.22, 1.0);
+	float radius = clamp(3.0 / max(zoom_level, 1.0), 1.0, 3.0);
 	vec2 dx = vec2(texel.x * radius, 0.0);
 	vec2 dy = vec2(0.0, texel.y * radius);
 	float id_l = read_id(UV - dx);
