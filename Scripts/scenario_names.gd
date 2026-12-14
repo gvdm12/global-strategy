@@ -76,6 +76,40 @@ func country_name_for_map(map_name: String, fallback: String = "", scenario_id: 
 		result = country_name(iso2, "", scenario_id)
 	return result if not result.is_empty() else fallback
 
+func flag_code(country_id: String) -> String:
+	var code := country_id.to_upper()
+	if code.length() == 2:
+		return code
+	if Historical4X.initialized:
+		var scenario: Dictionary = Historical4X.data.get("scenario", {})
+		for nation_value in scenario.get("nations", []):
+			if typeof(nation_value) != TYPE_DICTIONARY:
+				continue
+			var nation: Dictionary = nation_value
+			if str(nation.get("id", "")).to_upper() == code:
+				var owner_code := str(nation.get("province_owner_id", "")).to_upper()
+				if owner_code.length() == 2:
+					return owner_code
+	for profile_value in WorldMapData.country_profiles:
+		if typeof(profile_value) != TYPE_DICTIONARY:
+			continue
+		var profile: Dictionary = profile_value
+		if str(profile.get("iso3", "")).to_upper() == code:
+			var profile_code := str(profile.get("id", "")).to_upper()
+			if profile_code.length() == 2:
+				return profile_code
+	return ""
+
+func flag_emoji(country_id: String) -> String:
+	var code := flag_code(country_id)
+	if code.length() != 2:
+		return "⚑"
+	var first := code.unicode_at(0)
+	var second := code.unicode_at(1)
+	if first < 65 or first > 90 or second < 65 or second > 90:
+		return "⚑"
+	return String.chr(0x1F1E6 + first - 65) + String.chr(0x1F1E6 + second - 65)
+
 func leader_name(country_id: String, fallback: String = "", government: bool = false) -> String:
 	if not Historical4X.initialized:
 		return fallback
