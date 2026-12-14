@@ -16,6 +16,15 @@ func _ready() -> void:
 	add_child(_music_player)
 	_music_player.play()
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		if _music_player != null:
+			_music_player.stop()
+			_music_player.stream = null
+		if _player != null:
+			_player.stop()
+			_player.stream = null
+
 func _make_ambient_music() -> AudioStreamWAV:
 	# Original, sample-free ambient bed: a slow four-chord pad generated at runtime.
 	var chords := [
