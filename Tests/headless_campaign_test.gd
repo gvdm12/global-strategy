@@ -552,7 +552,7 @@ func _run() -> void:
 		_fail("Legacy diplomacy UI is not using the canonical relation array")
 		return
 
-	print("TEST: deterministic 60-turn world AI simulation")
+	print("TEST: deterministic 100-turn world AI simulation")
 	var ai_state: Dictionary = game_state.campaign_state.duplicate(true)
 	ai_state["ai_seed"] = 73421
 	AI4X.initialize_world(ai_state)
@@ -580,7 +580,7 @@ func _run() -> void:
 		_fail("Identical AI seeds produced different military or territorial results")
 		return
 	var countries_after_20: Dictionary = {}
-	for ai_turn in range(60):
+	for ai_turn in range(100):
 		TurnManager4X.advance(ai_state, historical.data)
 		if ai_turn == 19:
 			for province_value in ai_state.get("provinces", []):
@@ -604,20 +604,20 @@ func _run() -> void:
 		final_province_count += 1
 	for owner_value in owner_totals.keys():
 		largest_country_provinces = maxi(largest_country_provinces, int(owner_totals[owner_value]))
-	if int(ai_state.get("turn", 0)) < int(game_state.campaign_state.get("turn", 0)) + 60:
-		_fail("AI simulation did not advance all 60 turns")
+	if int(ai_state.get("turn", 0)) < int(game_state.campaign_state.get("turn", 0)) + 100:
+		_fail("AI simulation did not advance all 100 turns")
 		return
 	if str(ai_state.get("scenario_id", "")) != "world_1936" and int(ai_metrics.get("wars_started", 0)) < 1:
-		_fail("World AI did not start any wars during the 60-turn simulation") 
+		_fail("World AI did not start any wars during the 100-turn simulation") 
 		return
 	if countries_after_20.size() < maxi(5, int(float(initial_country_count) * 0.6)):
 		_fail("The world collapsed too quickly: too few countries remained after 20 turns")
 		return
 	if final_province_count > 0 and float(largest_country_provinces) / float(final_province_count) > 0.55:
-		_fail("The world collapsed into a single dominant country during the 60-turn simulation")
+		_fail("The world collapsed into a single dominant country during the 100-turn simulation")
 		return
-	print("AI 60-TURN SUMMARY: wars=%d captures=%d alliances=%d countries=%d->%d" % [int(ai_metrics.get("wars_started", 0)), int(ai_metrics.get("provinces_captured", 0)), int(ai_metrics.get("alliances_formed", 0)), initial_country_count, final_owners.size()])
-	if int(ai_metrics.get("turns_simulated", 0)) < 60:
+	print("AI 100-TURN SUMMARY: wars=%d captures=%d alliances=%d countries=%d->%d" % [int(ai_metrics.get("wars_started", 0)), int(ai_metrics.get("provinces_captured", 0)), int(ai_metrics.get("alliances_formed", 0)), initial_country_count, final_owners.size()])
+	if int(ai_metrics.get("turns_simulated", 0)) < 100:
 		_fail("AI did not make a strategic decision every turn")
 		return
 	print("TEST: 60-turn simulations for 1914 and 2025 scenario rosters")
