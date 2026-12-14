@@ -253,7 +253,8 @@ static func _process_construction(state: Dictionary) -> void:
 				"research_center":
 					state["science"] = float(state.get("science", 4.0)) + 0.7
 			provinces[index] = province
-			state["last_construction_report"] = "Завершено строительство: %s — %s." % [str(province.get("name", province_id)), str(project.get("name", "объект"))]
+			var completed_province_name := ScenarioNames.province_name(province_id, str(province.get("name", province_id)), str(state.get("scenario_id", "")))
+			state["last_construction_report"] = "Завершено строительство: %s — %s." % [completed_province_name, str(project.get("name", "объект"))]
 			break
 	state["provinces"] = provinces
 	state["construction_queue"] = remaining
