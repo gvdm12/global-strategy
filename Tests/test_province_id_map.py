@@ -54,7 +54,7 @@ def main():
     generated_asset = ROOT / "Data" / "province_id_map.png"
     assert generated_asset.is_file(), "the game must ship a generated province ID map"
     header = generated_asset.read_bytes()[:24]
-    assert header[:8] == b"\\x89PNG\\r\\n\\x1a\\n"
+    assert header[:8] == bytes((137, 80, 78, 71, 13, 10, 26, 10))
     asset_width, asset_height = struct.unpack(">II", header[16:24])
     assert asset_width >= 8192 and asset_height >= 4096, (
         f"ID map must retain high zoom detail, got {asset_width}x{asset_height}"
