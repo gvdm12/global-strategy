@@ -26,6 +26,7 @@ jobs:
         run: |
           python Tools/generate_world_provinces.py
           python Tests/test_world_provinces.py
+          python Tests/test_performance_contracts.py
           python -c "import json; d=json.load(open('Data/world_provinces.json', encoding='utf-8')); n=len(d.get('provinces', [])); assert n >= 1500, f'Unexpected province count: {n}'; print(f'Validated {n} local provinces')"
           python Tools/generate_scenario_ownership.py --year 1914 --boundaries Data/4x/sources/world_1914.geojson --provinces Data/world_provinces.json --output Data/4x/province_owners_1914.json
           if grep -R -nE 'HTTPRequest|https?://' Scripts --include='*.gd'; then exit 1; fi
@@ -41,7 +42,7 @@ jobs:
           fi
       - name: Validate scenario data tooling and JSON
         run: |
-          python -m py_compile Tools/generate_scenario_ownership.py Tools/prepare_2025_world_map.py Tools/generate_world_provinces.py Tests/test_world_provinces.py
+          python -m py_compile Tools/generate_scenario_ownership.py Tools/prepare_2025_world_map.py Tools/generate_world_provinces.py Tests/test_world_provinces.py Tests/test_performance_contracts.py
           python -m json.tool Data/4x/scenario_1936.json > /dev/null
           python -m json.tool Data/4x/province_owners_1936.json > /dev/null
           python -m json.tool Data/4x/scenario_1914.json > /dev/null
