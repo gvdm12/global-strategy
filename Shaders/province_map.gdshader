@@ -90,16 +90,21 @@ void fragment() {
 	float edge = 0.0;
 	float national_edge = 0.0;
 	float current_owner = owner_index;
-	float neighbor_ids[4] = float[4](id_l, id_r, id_u, id_d);
-	for (int i = 0; i < 4; i++) {
-		float neighbor_id = neighbor_ids[i];
-		if (neighbor_id > 0.5 && abs(neighbor_id - province_id) > 0.5) {
-			edge = 1.0;
-			float neighbor_owner = read_owner(neighbor_id);
-			if (abs(neighbor_owner - current_owner) > 0.5) {
-				national_edge = 1.0;
-			}
-		}
+	if (abs(id_l - province_id) > 0.5) {
+		edge = 1.0;
+		if (abs(read_owner(id_l) - current_owner) > 0.5) { national_edge = 1.0; }
+	}
+	if (abs(id_r - province_id) > 0.5) {
+		edge = 1.0;
+		if (abs(read_owner(id_r) - current_owner) > 0.5) { national_edge = 1.0; }
+	}
+	if (abs(id_u - province_id) > 0.5) {
+		edge = 1.0;
+		if (abs(read_owner(id_u) - current_owner) > 0.5) { national_edge = 1.0; }
+	}
+	if (abs(id_d - province_id) > 0.5) {
+		edge = 1.0;
+		if (abs(read_owner(id_d) - current_owner) > 0.5) { national_edge = 1.0; }
 	}
 
 	if (edge > 0.5) {
