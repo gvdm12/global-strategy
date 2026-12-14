@@ -88,5 +88,27 @@ func _run() -> void:
 				return
 		print("UI LAYOUT PASS: %dx%d" % [resolution.x, resolution.y])
 
-	print("UI responsive layout: PASS")
+	var outcome_state: Dictionary = Historical4X.state
+	outcome_state["outcome"] = "victory"
+	outcome_state["victory_reason"] = "Headless layout test"
+	screen.call("_refresh_current_page")
+	await process_frame
+	var outcome_panel := screen.get_node_or_null("CampaignOutcomePanel") as Control
+	var advance_button := screen.get_node("AdvanceTurnButton") as Button
+	if outcome_panel == null or not _inside(outcome_panel.get_global_rect(), test_viewport.size):
+		push_error("Campaign outcome screen is outside the viewport")
+		quit(1)
+		return
+	if not advance_button.disabled:
+		push_error("Next-turn button remained enabled after campaign victory")
+		quit(1)
+		return
+	outcome_state["outcome"] = ""
+	screen.call("_refresh_current_page")
+	await process_frame
+	if outcome_panel.visible or advance_button.disabled:
+		push_error("Campaign outcome screen did not reset after outcome cleared")
+		quit(1)
+		return
+	print("UI responsive layout and campaign outcome screen: PASS")
 	quit(0)
