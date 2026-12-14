@@ -91,7 +91,7 @@ void fragment() {
 
 	vec2 texel = 1.0 / vec2(textureSize(id_map, 0));
 	// Keep province lines hairline-thin at close zoom and readable at world zoom.
-	float radius = clamp(3.0 / max(zoom_level, 1.0), 1.0, 3.0);
+	float radius = clamp(2.0 / max(zoom_level, 1.0), 1.0, 2.0);
 	vec2 dx = vec2(texel.x * radius, 0.0);
 	vec2 dy = vec2(0.0, texel.y * radius);
 	float id_l = read_id(UV - dx);
@@ -116,6 +116,21 @@ void fragment() {
 	if (abs(id_d - province_id) > 0.5) {
 		edge = 1.0;
 		if (abs(read_owner(id_d) - current_owner) > 0.5) { national_edge = 1.0; }
+	}
+
+	// Only sample the wider neighborhood on an internal province edge.
+	// This makes national borders thicker without extra texture fetches on land interiors.
+	if (edge > 0.5 && national_edge < 0.5) {
+		float far_l = read_id(UV - dx * 2.0);
+		float far_r = read_id(UV + dx * 2.0);
+		float far_u = read_id(UV - dy * 2.0);
+		float far_d = read_id(UV + dy * 2.0);
+		if ((abs(far_l - province_id) > 0.5 && abs(read_owner(far_l) - current_owner) > 0.5)
+			|| (abs(far_r - province_id) > 0.5 && abs(read_owner(far_r) - current_owner) > 0.5)
+			|| (abs(far_u - province_id) > 0.5 && abs(read_owner(far_u) - current_owner) > 0.5)
+			|| (abs(far_d - province_id) > 0.5 && abs(read_owner(far_d) - current_owner) > 0.5)) {
+			national_edge = 1.0;
+		}
 	}
 
 	if (edge > 0.5) {
