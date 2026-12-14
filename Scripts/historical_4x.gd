@@ -826,6 +826,12 @@ func merge_armies(first_id: int, second_id: int) -> bool:
 		campaign_changed.emit()
 	return result
 
+func split_army(army_id: int, split_ratio: float = 0.5) -> bool:
+	var result := MILITARY_SCRIPT.split_army(state, army_id, split_ratio)
+	if result:
+		campaign_changed.emit()
+	return result
+
 func disband_army(army_id: int) -> bool:
 	var result := MILITARY_SCRIPT.disband(state, army_id)
 	if result:
