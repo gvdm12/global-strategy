@@ -201,8 +201,14 @@ func _create_cached_map() -> void:
 		queue_redraw()
 		return
 	var map_size := _get_map_size()
-	var shapes_for_renderer: Array[Dictionary] = WorldMapData.get_render_shapes(map_size)
-	var provinces_for_renderer: Array[Dictionary] = WorldMapData.get_province_render_shapes(map_size)
+	var shapes_for_renderer: Array[Dictionary] = []
+	var provinces_for_renderer: Array[Dictionary] = []
+	if WorldMapData.province_id_map_loaded:
+		# The ID texture supplies all province fills and borders; avoid triangulating 3,500 polygons.
+		provinces_for_renderer = WorldMapData.provinces
+	else:
+		shapes_for_renderer = WorldMapData.get_render_shapes(map_size)
+		provinces_for_renderer = WorldMapData.get_province_render_shapes(map_size)
 	map_viewport = SubViewport.new()
 	map_viewport.size = Vector2i(roundi(map_size.x), roundi(map_size.y))
 	map_viewport.transparent_bg = false
