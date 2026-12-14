@@ -228,7 +228,7 @@ static func _record_battle_result(state: Dictionary, attacker: Dictionary, defen
 	history.push_front({
 		"turn":int(state.get("turn", 1)),
 		"province_id":province_id,
-		"province_name":str(defender.get("name", province_id)),
+		"province_name":ScenarioNames.province_name(province_id, str(defender.get("name", province_id)), str(state.get("scenario_id", ""))),
 		"attacker_id":attacker_id,
 		"defender_id":defender_id,
 		"winner_id":winner_id,
