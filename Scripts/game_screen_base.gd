@@ -190,6 +190,7 @@ func _build_interface() -> void:
 	add_child(turn_timer)
 
 	var navigation_panel := PanelContainer.new()
+	navigation_panel.name = "NavigationPanel"
 	navigation_panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	navigation_panel.offset_left = 10
 	navigation_panel.offset_top = 68
@@ -237,6 +238,7 @@ func _build_interface() -> void:
 	menu_button.pressed.connect(func(): navigation_panel.visible = not navigation_panel.visible)
 
 	page_panel = PanelContainer.new()
+	page_panel.name = "PagePanel"
 	page_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
 	var panel_width := clampf(get_viewport_rect().size.x * 0.25, 300.0, 360.0)
 	page_panel.offset_left = -panel_width - 10.0
@@ -276,6 +278,7 @@ func _build_interface() -> void:
 	page_panel.hide()
 
 	event_bar = PanelContainer.new()
+	event_bar.name = "EventNotificationPanel"
 	event_bar.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	event_bar.offset_left = 10
 	event_bar.offset_top = 114
@@ -297,6 +300,7 @@ func _build_interface() -> void:
 	add_child(event_notification_timer)
 
 	var modes_panel := PanelContainer.new()
+	modes_panel.name = "MapModesPanel"
 	modes_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	modes_panel.offset_left = 10
 	modes_panel.offset_top = 68
@@ -327,6 +331,7 @@ func _build_interface() -> void:
 	_select_map_mode("political")
 
 	var bottom_navigation_panel := PanelContainer.new()
+	bottom_navigation_panel.name = "BottomNavigationPanel"
 	bottom_navigation_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom_navigation_panel.offset_left = 10
 	bottom_navigation_panel.offset_top = -58
@@ -383,6 +388,7 @@ func _build_interface() -> void:
 		zoom_column.add_child(zoom_button)
 
 	var advance_button := _button("СЛЕДУЮЩИЙ ХОД  ▶")
+	advance_button.name = "AdvanceTurnButton"
 	advance_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	advance_button.offset_left = -205
 	advance_button.offset_top = -60
