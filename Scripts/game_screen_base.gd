@@ -52,6 +52,7 @@ var speed_button: Button
 var outcome_dialog_shown := false
 var event_notification_timer: Timer
 var event_notification_panel: PanelContainer
+var event_bar: PanelContainer
 
 func _number_or(value: Variant, fallback: float) -> float:
 	var value_type := typeof(value)
@@ -71,6 +72,8 @@ func _ready() -> void:
 		GameState.ui_dirty.connect(_refresh_current_page)
 	if not Historical4X.campaign_changed.is_connected(_refresh_current_page):
 		Historical4X.campaign_changed.connect(_refresh_current_page)
+	if not GameState.log_added.is_connected(_on_log_added):
+		GameState.log_added.connect(_on_log_added)
 	_load_cities()
 	_build_interface()
 	turn_speed = clampi(int(GameState.auto_turn_speed), 1, 5)
@@ -190,7 +193,7 @@ func _build_interface() -> void:
 	navigation_panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	navigation_panel.offset_left = 10
 	navigation_panel.offset_top = 68
-	navigation_panel.offset_right = 164
+	navigation_panel.offset_right = 200
 	navigation_panel.offset_bottom = -66
 	navigation_panel.custom_minimum_size.x = 154
 	navigation_panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -218,13 +221,16 @@ func _build_interface() -> void:
 		var nav_button := _button(page)
 		nav_button.toggle_mode = true
 		nav_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		nav_button.custom_minimum_size.y = 30
-		nav_button.add_theme_font_size_override("font_size", 10)
+		nav_button.custom_minimum_size = Vector2(180, 30)
+		nav_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		nav_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		nav_button.add_theme_font_size_override("font_size", 9)
 		nav_button.pressed.connect(_show_page.bind(page))
 		navigation.add_child(nav_button)
 		navigation_buttons.append(nav_button)
 	var back_button := _button("←  ВЫБОР СТРАНЫ")
-	back_button.custom_minimum_size.y = 32
+	back_button.custom_minimum_size = Vector2(180, 32)
+	back_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	back_button.pressed.connect(func(): get_tree().change_scene_to_file("res://WorldMap.tscn"))
 	navigation_column.add_child(back_button)
 	navigation_panel.hide()
@@ -269,12 +275,12 @@ func _build_interface() -> void:
 	scroll.add_child(page_body)
 	page_panel.hide()
 
-	var event_bar := PanelContainer.new()
-	event_bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	event_bar = PanelContainer.new()
+	event_bar.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	event_bar.offset_left = 10
-	event_bar.offset_top = -54
+	event_bar.offset_top = 114
 	event_bar.offset_right = 360
-	event_bar.offset_bottom = -10
+	event_bar.offset_bottom = 158
 	event_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_apply_panel_style(event_bar, "#17252b", "#746343")
 	add_child(event_bar)
@@ -282,13 +288,20 @@ func _build_interface() -> void:
 	log_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	event_bar.add_child(log_body)
 	_refresh_log()
+	event_bar.hide()
+	event_notification_panel = event_bar
+	event_notification_timer = Timer.new()
+	event_notification_timer.one_shot = true
+	event_notification_timer.wait_time = 5.0
+	event_notification_timer.timeout.connect(func(): event_bar.hide())
+	add_child(event_notification_timer)
 
 	var modes_panel := PanelContainer.new()
-	modes_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	modes_panel.offset_left = 380
-	modes_panel.offset_top = -48
-	modes_panel.offset_right = 760
-	modes_panel.offset_bottom = -10
+	modes_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	modes_panel.offset_left = 10
+	modes_panel.offset_top = 68
+	modes_panel.offset_right = 390
+	modes_panel.offset_bottom = 108
 	modes_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_panel_style(modes_panel, "#17252b", "#9b8455")
 	add_child(modes_panel)
@@ -312,6 +325,38 @@ func _build_interface() -> void:
 		modes_row.add_child(mode_button)
 		map_mode_buttons.append(mode_button)
 	_select_map_mode("political")
+
+	var bottom_navigation_panel := PanelContainer.new()
+	bottom_navigation_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bottom_navigation_panel.offset_left = 10
+	bottom_navigation_panel.offset_top = -58
+	bottom_navigation_panel.offset_right = -220
+	bottom_navigation_panel.offset_bottom = -8
+	_apply_panel_style(bottom_navigation_panel, "#17252b", "#9b8455")
+	add_child(bottom_navigation_panel)
+	var bottom_navigation := HBoxContainer.new()
+	bottom_navigation.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom_navigation.add_theme_constant_override("separation", 5)
+	bottom_navigation_panel.add_child(bottom_navigation)
+	for entry in [
+		{"label":"♜  Политика", "page":"Политика"},
+		{"label":"¤  Экономика", "page":"Экономика"},
+		{"label":"⚑  Армия", "page":"Армия"},
+		{"label":"✧  Дипломатия", "page":"Дипломатия"},
+		{"label":"⌘  Исследования", "page":"Исследования"},
+		{"label":"▤  События", "page":"Журнал событий"}
+	]:
+		var page_name := str(entry["page"])
+		var bottom_button := _button(str(entry["label"]))
+		bottom_button.set_meta("page", page_name)
+		bottom_button.toggle_mode = true
+		bottom_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bottom_button.custom_minimum_size.y = 36
+		bottom_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		bottom_button.add_theme_font_size_override("font_size", 10)
+		bottom_button.pressed.connect(_show_page.bind(page_name))
+		bottom_navigation.add_child(bottom_button)
+		navigation_buttons.append(bottom_button)
 
 	var zoom_panel := PanelContainer.new()
 	zoom_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -357,7 +402,8 @@ func _show_page(page: String) -> void:
 		return
 	current_page = page
 	for nav_button in navigation_buttons:
-		nav_button.button_pressed = nav_button.text == page
+		var nav_page := str(nav_button.get_meta("page", nav_button.text))
+		nav_button.button_pressed = nav_page == page
 	page_panel.visible = true
 	page_title.text = page.to_upper()
 	for child in page_body.get_children():
