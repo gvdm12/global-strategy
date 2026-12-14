@@ -223,6 +223,7 @@ func _create_cached_map() -> void:
 	renderer.set("map_size", map_size)
 	renderer.set("render_shapes", shapes_for_renderer)
 	renderer.set("province_shapes", provinces_for_renderer)
+	renderer.set("province_states", _build_initial_campaign_province_states())
 	renderer.set("owner_colors", _campaign_owner_colors())
 	renderer.set("map_metrics", country_metrics)
 	renderer.set("map_mode", map_mode)
@@ -271,19 +272,41 @@ func _draw() -> void:
 func _campaign_owner_colors(changed_ids: Array = []) -> Dictionary:
 	if campaign_owner_colors_cache.is_empty():
 		campaign_owner_colors_cache = WorldMapData.country_color_by_iso2.duplicate()
-		if Historical4X.initialized:
-			for owner_value in campaign_owner_colors_cache.keys():
-				var owner_id := str(owner_value)
-				campaign_owner_colors_cache[owner_id] = ScenarioNames.country_color(owner_id, campaign_owner_colors_cache[owner_id])
-	if not changed_ids.is_empty():
-		for province_id_value in changed_ids:
-			var province: Dictionary = campaign_province_by_id.get(str(province_id_value), {})
-			_ensure_campaign_owner_color(str(province.get("owner", "")))
-	elif campaign_owner_colors_cache.is_empty() and Historical4X.initialized:
-		for province_value in Historical4X.state.get("provinces", []):
-			if typeof(province_value) == TYPE_DICTIONARY:
-				_ensure_campaign_owner_color(str(province_value.get("owner", "")))
+	if Historical4X.initialized:
+		if changed_ids.is_empty():
+			for province_value in Historical4X.state.get("provinces", []):
+				if typeof(province_value) == TYPE_DICTIONARY:
+					_ensure_campaign_owner_color(str(province_value.get("owner", "")))
+		else:
+			for province_id_value in changed_ids:
+				var province: Dictionary = campaign_province_by_id.get(str(province_id_value), {})
+				_ensure_campaign_owner_color(str(province.get("owner", "")))
 	return campaign_owner_colors_cache
+
+func _build_initial_campaign_province_states() -> Dictionary:
+	var states: Dictionary = {}
+	if not Historical4X.initialized:
+		return states
+	_rebuild_campaign_province_index()
+	var countries_at_war: Dictionary = {}
+	var player_id := str(Historical4X.state.get("player_id", ""))
+	for relation_value in Historical4X.state.get("relations", []):
+		if typeof(relation_value) == TYPE_DICTIONARY and str(relation_value.get("status", "")) == "war":
+			countries_at_war[str(relation_value.get("id", ""))] = true
+	if not countries_at_war.is_empty():
+		countries_at_war[player_id] = true
+	for province_id_value in campaign_province_by_id.keys():
+		var province_id := str(province_id_value)
+		var province: Dictionary = campaign_province_by_id[province_id]
+		states[province_id] = {
+			"owner": str(province.get("owner", "")),
+			"owner_unknown": bool(province.get("owner_unknown", false)),
+			"occupied_by": str(province.get("occupied_by", "")),
+			"under_siege": bool(province.get("under_siege", false)),
+			"development": float(province.get("development", 45.0)),
+			"at_war": countries_at_war.has(str(province.get("owner", "")))
+		}
+	return states
 
 func _ensure_campaign_owner_color(owner_id: String) -> void:
 	if owner_id.is_empty() or campaign_owner_colors_cache.has(owner_id):
