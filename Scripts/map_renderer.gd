@@ -234,6 +234,9 @@ func update_province_overlays(states: Dictionary, changed_ids: Array) -> void:
 		_owner_texture.update(_owner_image)
 		_metrics_texture.update(_metrics_image)
 		_refresh_shader_uniforms()
+		if changed_ids.size() > 0 and changed_ids.size() <= 5:
+			var changed_id := str(changed_ids[changed_ids.size() - 1])
+			call_deferred("_animate_owner_change", int(_numeric_id_by_province.get(changed_id, 0)))
 		return
 	if province_overlay_root == null:
 		return
@@ -266,6 +269,25 @@ func update_province_overlays(states: Dictionary, changed_ids: Array) -> void:
 		overlay.add_child(outline)
 		province_overlay_root.add_child(overlay)
 		province_overlay_nodes[province_id] = overlay
+
+func _animate_owner_change(numeric_id: int) -> void:
+	if _id_sprite == null or numeric_id <= 0:
+		return
+	var material := _id_sprite.material as ShaderMaterial
+	var map_viewport := get_viewport() as SubViewport
+	if material == null or map_viewport == null:
+		return
+	material.set_shader_parameter("changed_province_id", float(numeric_id))
+	material.set_shader_parameter("owner_change_flash", 1.0)
+	map_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var tween := create_tween()
+	tween.tween_method(func(value: float) -> void:
+		material.set_shader_parameter("owner_change_flash", value)
+	, 1.0, 0.0, 0.42)
+	tween.tween_callback(func() -> void:
+		material.set_shader_parameter("changed_province_id", 0.0)
+		map_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	)
 
 func _metric_color(value: float) -> Color:
 	var normalized := clampf(value, 0.0, 1.0)
