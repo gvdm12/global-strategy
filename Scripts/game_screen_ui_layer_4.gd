@@ -393,10 +393,12 @@ func _refresh_log() -> void:
 	for child in log_body.get_children():
 		log_body.remove_child(child)
 		child.queue_free()
-	if GameState.event_log.is_empty():
-		log_body.add_child(_label("Мирная обстановка • ожидаются события", 10, "#b8c8c6"))
-	else:
-		log_body.add_child(_label("ПОСЛЕДНЕЕ СОБЫТИЕ  •  " + GameState.event_log[0], 10, "#d0d9d2"))
+	var message := "Мирная обстановка • ожидаются события" if GameState.event_log.is_empty() else "ПОСЛЕДНЕЕ СОБЫТИЕ  •  " + str(GameState.event_log[0])
+	var notification_label := _label(message, 10, "#d0d9d2")
+	notification_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	notification_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	notification_label.custom_minimum_size = Vector2(320, 22)
+	log_body.add_child(notification_label)
 
 func _select_city(city: String) -> void:
 	selected_city = city
