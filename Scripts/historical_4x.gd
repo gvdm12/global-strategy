@@ -668,6 +668,7 @@ func justify_war(target_id: String, reason: String, province_id: String = "") ->
 func declare_war(target_id: String) -> bool:
 	var result := STAGE3_SCRIPT.declare_war(state, target_id)
 	if result:
+		AudioFeedback.play("war")
 		campaign_changed.emit()
 	return result
 
@@ -715,6 +716,7 @@ func recruit(unit_id: String, province_id: String = "") -> bool:
 		if str(unit.get("id", "")) == unit_id and str(unit.get("era", "industrial")) == str(state.get("era", "industrial")):
 			var result := MILITARY_SCRIPT.recruit(state, unit, province_id)
 			if result:
+				AudioFeedback.play("recruit")
 				campaign_changed.emit()
 			return result
 	return false
@@ -926,6 +928,7 @@ func file_territorial_claim(target_id: String, province_id: String) -> bool:
 func offer_peace(target_id: String, province_ids: Array = [], reparations: float = 0.0, settlement: String = "annexation") -> bool:
 	var result := DIPLOMACY_SCRIPT.offer_peace(state, target_id, province_ids, reparations, settlement)
 	if result:
+		AudioFeedback.play("peace")
 		campaign_changed.emit()
 	return result
 
