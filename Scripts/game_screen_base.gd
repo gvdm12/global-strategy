@@ -61,8 +61,8 @@ func _ready() -> void:
 	if GameState.country_state == null:
 		get_tree().change_scene_to_file(MAIN_MENU_SCENE)
 		return
-	if not GameState.state_changed.is_connected(_refresh_current_page):
-		GameState.state_changed.connect(_refresh_current_page)
+	if not GameState.ui_dirty.is_connected(_refresh_current_page):
+		GameState.ui_dirty.connect(_refresh_current_page)
 	if not Historical4X.campaign_changed.is_connected(_refresh_current_page):
 		Historical4X.campaign_changed.connect(_refresh_current_page)
 	_load_cities()
@@ -73,8 +73,8 @@ func _ready() -> void:
 	if turn_timer != null:
 		turn_timer.wait_time = 3.0 / float(turn_speed)
 	_refresh_header()
-	if not GameState.state_changed.is_connected(_show_campaign_outcome):
-		GameState.state_changed.connect(_show_campaign_outcome)
+	if not GameState.ui_dirty.is_connected(_show_campaign_outcome):
+		GameState.ui_dirty.connect(_show_campaign_outcome)
 	_show_campaign_outcome()
 
 func _load_cities() -> void:
