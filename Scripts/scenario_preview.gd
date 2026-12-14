@@ -94,7 +94,8 @@ func _draw() -> void:
 		for point in points:
 			scaled.append(Vector2(point.x * size.x, point.y * size.y))
 		var owner := str(shape.get("owner", ""))
-		var fill := Color("#52636a") if owner.is_empty() else PALETTE[absi(owner.hash()) % PALETTE.size()]
+		var fallback_color := PALETTE[absi(owner.hash()) % PALETTE.size()]
+		var fill := Color("#52636a") if owner.is_empty() else ScenarioNames.country_color(owner, fallback_color, scenario_id)
 		var triangles: Array = shape.get("triangles", [])
 		for triangle_value in triangles:
 			var triangle: PackedVector2Array = triangle_value
