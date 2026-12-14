@@ -497,7 +497,8 @@ func _build_historical_4x() -> void:
 			continue
 		var province: Dictionary = province_value
 		var marker := "★ " if bool(province.get("capital", false)) else ""
-		var owner_mark := "НАША" if str(province.get("owner", "")) == str(campaign.get("player_id", "")) else str(province.get("owner", ""))
+		var owner_id := str(province.get("owner", ""))
+		var owner_mark := "НАША" if owner_id == str(campaign.get("player_id", "")) else ScenarioNames.country_name(owner_id, owner_id)
 		var occupation := str(province.get("occupied_by", ""))
 		var occupation_text := " • ОККУПИРОВАНО НАМИ" if occupation == str(campaign.get("player_id", "")) else (" • ОККУПИРОВАНО: " + occupation if not occupation.is_empty() else "")
 		province_card.add_child(_label("%s%s — %s%s • население %.1f млн • укрепления %d" % [marker, ScenarioNames.province_name(str(province.get("id", "")), str(province.get("name", ""))), owner_mark, occupation_text, float(province.get("population", 0.0)), int(province.get("fort_level", 0))], 9, "#c7d0c8"))
@@ -510,7 +511,8 @@ func _build_historical_4x() -> void:
 				continue
 			var selected_owner := str(selected_province.get("owner", ""))
 			var province_inspector := _card("ВЫБРАННАЯ ПРОВИНЦИЯ • " + ScenarioNames.province_name(str(selected_province.get("id", "")), str(selected_province.get("name", ""))))
-			province_inspector.add_child(_label("ID: %s  •  Владелец: %s  •  Население: %.1f млн" % [selected_historical_province_id, selected_owner, float(selected_province.get("population", 0.0))], 11, "#e4e9e1"))
+			var selected_owner_name := ScenarioNames.country_name(selected_owner, selected_owner)
+			province_inspector.add_child(_label("ID: %s  •  Владелец: %s  •  Население: %.1f млн" % [selected_historical_province_id, selected_owner_name, float(selected_province.get("population", 0.0))], 11, "#e4e9e1"))
 			province_inspector.add_child(_label("Ресурсы: золото %.1f  •  продовольствие %.1f  •  материалы %.1f  •  укрепления %d" % [float(selected_province.get("gold", 0.0)), float(selected_province.get("food", 0.0)), float(selected_province.get("materials", 0.0)), int(selected_province.get("fort_level", 0))], 10, "#c7d0c8"))
 			if bool(selected_province.get("revolt_active", false)):
 				province_inspector.add_child(_label("ВОССТАНИЕ: действует повстанческий отряд • сила %.0f" % float(selected_province.get("revolt_strength", 0.0)), 10, "#e5a078"))
