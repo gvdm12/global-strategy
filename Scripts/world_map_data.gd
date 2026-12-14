@@ -436,7 +436,10 @@ func _load_provinces() -> void:
 	province_render_shapes_cache.clear()
 
 func _load_province_id_map() -> void:
-	var path := PROVINCE_ID_MAP_2025_PATH if str(GameState.pending_scenario_id) == "world_2025" else PROVINCE_ID_MAP_PATH
+	# If 2025 source boundaries are unavailable, _active_provinces_path()
+	# deliberately falls back to the base data and must use its matching ID map.
+	var has_2025_source := str(GameState.pending_scenario_id) == "world_2025" and _has_2025_map_files()
+	var path := PROVINCE_ID_MAP_2025_PATH if has_2025_source else PROVINCE_ID_MAP_PATH
 	if not ResourceLoader.exists(path):
 		return
 	var loaded_texture := ResourceLoader.load(path) as Texture2D
@@ -449,10 +452,19 @@ func _load_province_id_map() -> void:
 		return
 	var image_format := loaded_image.get_format()
 	if image_format != Image.FORMAT_RGB8 and image_format != Image.FORMAT_RGBA8:
-		push_warning("Province ID map is not 8-bit RGB/RGBA: " + path)
+		push_warning("Province ID map is not lossless 8-bit RGB/RGBA: " + path)
+		return
+	var image_width := loaded_image.get_width()
+	var image_height := loaded_image.get_height()
+	if image_width < 4096 or image_height < 2048 or absf(float(image_width) / float(image_height) - 2.0) > 0.01:
+		push_warning("Province ID map must be a high-resolution 2:1 equirectangular texture (at least 4096x2048): " + path)
+		return
+	var expected_ids := province_id_by_numeric.size() - 1
+	if expected_ids <= 0 or expected_ids != provinces.size():
+		push_warning("Province ID map index does not match the loaded province database: " + path)
 		return
 	province_id_image = loaded_image
-	province_id_map_loaded = province_id_image.get_width() > 0 and province_id_image.get_height() > 0
+	province_id_map_loaded = image_width > 0 and image_height > 0
 
 func get_province_id_at_map_uv(map_uv: Vector2) -> String:
 	if not province_id_map_loaded or province_id_image == null:
