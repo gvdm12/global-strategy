@@ -283,13 +283,18 @@ func _campaign_owner_colors(changed_ids: Array = []) -> Dictionary:
 		for province_id_value in changed_ids:
 			var province: Dictionary = campaign_province_by_id.get(str(province_id_value), {})
 			_ensure_campaign_owner_color(str(province.get("owner", "")))
+	if Historical4X.initialized:
+		for owner_value in campaign_owner_colors_cache.keys():
+			var owner_id := str(owner_value)
+			campaign_owner_colors_cache[owner_id] = ScenarioNames.country_color(owner_id, campaign_owner_colors_cache[owner_id])
 	return campaign_owner_colors_cache
 
 func _ensure_campaign_owner_color(owner_id: String) -> void:
 	if owner_id.is_empty() or campaign_owner_colors_cache.has(owner_id):
 		return
 	var hue := float(posmod(owner_id.hash(), 360)) / 360.0
-	campaign_owner_colors_cache[owner_id] = Color.from_hsv(hue, 0.38, 0.84)
+	var fallback := Color.from_hsv(hue, 0.38, 0.84)
+	campaign_owner_colors_cache[owner_id] = ScenarioNames.country_color(owner_id, fallback)
 
 func _refresh_historical_province_shapes(changed_ids: Array = []) -> void:
 	if map_viewport == null or map_viewport.get_child_count() == 0 or not Historical4X.initialized:
