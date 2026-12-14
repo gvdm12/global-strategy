@@ -47,8 +47,8 @@ assert names_1936["provinces"]["KAZ-ADM1-016"]["verified"] is False
 assert names_1936["provinces"]["KAZ-ADM1-016"]["name"] == ""
 
 coverage_1914 = scenario_1914.get("province_owner_coverage", {})
-assert int(coverage_1914.get("matched", 0)) == 1559
-assert int(coverage_1914.get("unknown", 0)) == 1046
+assert int(coverage_1914.get("matched", 0)) == 3242
+assert int(coverage_1914.get("unknown", 0)) == 265
 assert "approximate" in scenario_1914.get("historical_accuracy", "")
 assert "proxy" in scenario_1936.get("historical_accuracy", "")
 assert "not_yet_verified" in scenario_2025.get("historical_accuracy", "")
