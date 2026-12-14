@@ -186,7 +186,7 @@ func start_campaign(player_id: String, selected_profile: Dictionary = {}) -> voi
 				"id": relation_id,
 				"name": ScenarioNames.country_name(nation_iso3, str(nation.get("name", "unknown")), str(scenario.get("id", ""))) if is_1914 or is_1936 else str(nation_profile.get("name", nation.get("name", "unknown"))),
 				"map_name": str(nation.get("name", "unknown")) if is_1914 or is_1936 else str(nation_profile.get("map_name", nation_profile.get("name", "unknown"))),
-				"leader_name": str(historical_leader.get("head_of_state", "unknown")) if is_1936 else str(nation_profile.get("leader_name", "unknown")),
+				"leader_name": str(nation.get("leader", "unknown")) if is_1914 else (str(historical_leader.get("head_of_state", "unknown")) if is_1936 else str(nation_profile.get("leader_name", "unknown"))),
 				"head_of_state": str(historical_leader.get("head_of_state", "unknown")) if is_1936 else "",
 				"head_of_state_title": str(historical_leader.get("head_of_state_title", "unknown")) if is_1936 else "",
 				"head_of_government": str(historical_leader.get("head_of_government", "unknown")) if is_1936 else "",
